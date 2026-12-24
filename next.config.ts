@@ -6,8 +6,9 @@ const config: NextConfig = {
   agentRules: false,
   devIndicators: false,
   serverExternalPackages: ["puppeteer-core", "@sparticuz/chromium", "sharp"],
-  // The PDF embeds these fonts, reading them from disk.
-  outputFileTracingIncludes: { "/api/documents/[id]/pdf": ["./node_modules/@fontsource/{tinos,arimo,source-serif-4,figtree}/files/*-latin*-{400,700}-*.woff2", "./node_modules/@sparticuz/chromium/bin/**"] },
+  // The PDF embeds these fonts, reading them from disk, and needs a browser on hosts that have none.
+  // The star stands for [id], which would be read as a pattern here.
+  outputFileTracingIncludes: { "/api/documents/*/pdf": ["./node_modules/@fontsource/{tinos,arimo,source-serif-4,figtree}/files/*-latin*-{400,700}-*.woff2", "./node_modules/@sparticuz/chromium/bin/**"] },
   experimental: { agentUpgrade: false, serverActions: { bodySizeLimit: "9mb" } },
   async headers() {
     return [{

@@ -1,16 +1,17 @@
 import "server-only";
 import { existsSync } from "node:fs";
-import puppeteer, { type Browser } from "puppeteer-core";
+import puppeteer, { type Browser, type Page } from "puppeteer-core";
 
 const LOCAL = [process.env.CHROMIUM_PATH, "/usr/bin/chromium", "/usr/bin/google-chrome", "/opt/pw-browsers/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"];
 const holder = globalThis as unknown as { latterlyBrowser?: Promise<Browser> };
 
 async function launch(): Promise<Browser> {
-  const local = LOCAL.find((p) => p && existsSync(p));
+  // Serverless hosts have no browser of their own. PDF_BROWSER=bundled tries that one on Linux.
+  const local = process.env.PDF_BROWSER === "bundled" ? undefined : LOCAL.find((p) => p && existsSync(p));
   if (local) return puppeteer.launch({ executablePath: local, args: ["--no-sandbox", "--disable-dev-shm-usage", "--font-render-hinting=none"] });
-  // Serverless hosts have no browser of their own.
   const chromium = (await import("@sparticuz/chromium")).default;
-  return puppeteer.launch({ executablePath: await chromium.executablePath(), args: chromium.args });
+  chromium.setGraphicsMode = false; // Pages have no 3D, and leaving it out starts faster.
+  return puppeteer.launch({ headless: "shell", executablePath: await chromium.executablePath(), args: await puppeteer.defaultArgs({ args: [...chromium.args, "--font-render-hinting=none"], headless: "shell" }) });
 }
 
 async function browser(): Promise<Browser> {
@@ -20,8 +21,17 @@ async function browser(): Promise<Browser> {
   return holder.latterlyBrowser;
 }
 
+async function newPage(): Promise<Page> {
+  try { return await (await browser()).newPage(); }
+  catch {
+    // A browser kept from an earlier request can die while the host sleeps. Start another, once.
+    holder.latterlyBrowser = undefined;
+    return (await browser()).newPage();
+  }
+}
+
 export async function htmlToPdf(html: string, size: { w: number; h: number }): Promise<Buffer> {
-  const page = await (await browser()).newPage();
+  const page = await newPage();
   try {
     // The page carries its own fonts and pictures. It has no reason to reach the network.
     await page.setRequestInterception(true);

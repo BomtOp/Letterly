@@ -32,7 +32,9 @@ None of this is in the code. Names, logos and signatures live only in your datab
 
 ## Put it online
 
-The app needs a host that runs a Docker container, such as Render, Railway or Fly. The image carries its own Chromium for PDFs, so give it at least 1 GB of memory.
+**Free, on Vercel.** Import this repository at https://vercel.com/new and add the variables from `.env.example`. `NEXT_PUBLIC_SITE_URL` and `CHROMIUM_PATH` can be left out. Vercel's free plan is for personal, non-commercial use. A free Supabase project pauses after about a week without use; open its dashboard and resume it.
+
+**Or anywhere that runs Docker**, with at least 1 GB of memory.
 
 ```sh
 docker build -t latterly \
