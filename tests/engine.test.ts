@@ -14,6 +14,7 @@ import { chromeHtml, flowHtml } from "@/engine/render";
 import { standaloneHtml } from "@/engine/standalone";
 import type { DocumentData } from "@/engine/types";
 import { removeBackground } from "@/lib/cutout";
+import { liftInk } from "@/lib/ink";
 import { htmlToPdf } from "@/lib/pdf";
 import { TEMPLATES } from "../supabase/templates";
 
@@ -105,6 +106,40 @@ describe("logos", () => {
     const dark = (await removeBackground(await png('<rect width="200" height="200" fill="#161616"/><circle cx="100" cy="100" r="60" fill="none" stroke="#e55" stroke-width="30"/>')))!;
     expect([await alpha(dark, 3, 3), await alpha(dark, 100, 100), await alpha(dark, 40, 100)]).toEqual([0, 0, 255]);
     expect(await removeBackground(cut)).toBeNull();
+  });
+});
+
+describe("the writer's signature", () => {
+  const close = "Yours faithfully,\n\n**{{sender.name}}**\n{{sender.designation}}";
+  const signed = { sender: { image: "data:image/png;base64,AA", on: "" } };
+  const make = (body: string, more: Partial<DocumentData> = {}) => {
+    const d = doc(body, { signed, ...more });
+    d.context.sender = { name: "Asha", designation: "Coordinator", roll_no: "", year_section: "", email: "", phone: "", department: null };
+    return d;
+  };
+  it("goes above the name that closes the letter, once", () => {
+    const html = flowHtml(make(`I am {{sender.name}}.\n\n${close}`), url);
+    expect(html.match(/doc-mine/g)).toHaveLength(1);
+    expect(html).toMatch(/<p><span class="doc-mine"[^>]*><img[^>]*><\/span><strong>Asha<\/strong><br>Coordinator<\/p>$/);
+    expect(flowHtml(make("**Prepared by:**\n{{sender.name}}"), url)).toMatch(/<br><span class="doc-mine"/);
+  });
+  it("stays off when it is switched off, missing, or has a space of its own", () => {
+    expect(flowHtml(make(close, { layout: mergeLayout({ sign: false }) }), url)).not.toContain("doc-mine");
+    expect(flowHtml(make(close, { signed: undefined }), url)).not.toContain("doc-mine");
+    const d = make(`${close}\n\n[signatures:left]`);
+    d.context.signatories = [{ person_id: "sender", name: "Asha", line: "Coordinator" }];
+    const html = flowHtml(d, url);
+    expect(html).not.toContain("doc-mine"); expect(html.match(/alt="Signature"/g)).toHaveLength(1);
+  });
+  it("is lifted off a photo of paper, leaving specks and shadows behind", async () => {
+    const photo = (ink: string) => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900"><defs><linearGradient id="g"><stop stop-color="#dfe1ea"/><stop offset="1" stop-color="#8d90a0"/></linearGradient></defs><rect width="900" height="900" fill="url(#g)"/>${ink}</svg>`)).jpeg().toBuffer();
+    const cut = (await liftInk(await photo('<path d="M200 500 Q300 200 400 500 T700 420" fill="none" stroke="#1d2a55" stroke-width="8"/><circle cx="820" cy="80" r="3" fill="#333"/>')))!;
+    const { data, info } = await sharp(cut).raw().toBuffer({ resolveWithObject: true });
+    expect(info.width).toBeGreaterThan(480); expect(info.width).toBeLessThan(540);
+    expect(data[3]).toBe(0);
+    let on = 0; for (let i = 3; i < data.length; i += 4) if (data[i] > 200) on++;
+    expect(on / (info.width * info.height)).toBeLessThan(0.12);
+    expect(await liftInk(await photo(""))).toBeNull();
   });
 });
 

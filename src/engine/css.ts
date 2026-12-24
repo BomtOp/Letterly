@@ -42,7 +42,9 @@ export const DOCUMENT_CSS = `
 .doc-sign-space{height:15mm;display:flex;align-items:flex-end}
 .doc-signs[data-align=center] .doc-sign-space,.doc-signs[data-align=spread] .doc-sign-space{justify-content:center}
 .doc-sign-space img{max-height:14mm;max-width:48mm;display:block}
-.doc-sign-space small{font:500 7.5pt/1.3 Figtree,sans-serif;color:#4a4562}
+.doc-mine{display:block;height:14mm;margin-bottom:1mm;text-align:left}
+.doc-mine img{height:14mm;max-width:52mm;object-fit:contain;object-position:left bottom;display:block}
+.doc-mine small,.doc-sign-space small{font:500 7.5pt/1.3 Figtree,sans-serif;color:#4a4562}
 .doc-sign b{display:block;font-weight:700}
 .doc-photo{margin:0 0 5mm;display:flex;justify-content:center}
 .doc-photo img{display:block;max-width:100%;max-height:116mm;width:auto;height:auto;object-fit:contain}

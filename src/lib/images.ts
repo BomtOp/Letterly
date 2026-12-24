@@ -2,6 +2,7 @@ import "server-only";
 import sharp from "sharp";
 import { Problem } from "./action";
 import { removeBackground } from "./cutout";
+import { liftInk } from "./ink";
 
 /** Read the picture and write a new one. Whatever else was in the file, including where a photo was taken, is left behind. */
 export async function readImage(file: File, use: "logo" | "signature" | "photo" | "enclosure", clear = false): Promise<{ data: Buffer; w: number; h: number }> {
@@ -13,6 +14,11 @@ export async function readImage(file: File, use: "logo" | "signature" | "photo" 
     const { format } = await opened.metadata();
     if (!format || !["png", "jpeg", "webp"].includes(format)) throw new Problem("Use a PNG, JPG or WebP picture.");
     let img = opened.rotate();
+    if (use === "signature") {
+      const ink = await liftInk(await img.png().toBuffer());
+      if (!ink) throw new Problem("No signature showed up in that picture. Use dark ink on plain paper, close up.");
+      img = sharp(ink);
+    }
     if (use === "photo") img = img.resize(480, 480, { fit: "cover", position: "attention" });
     else if (use === "enclosure") img = img.resize(1800, 1800, { fit: "inside", withoutEnlargement: true });
     else {

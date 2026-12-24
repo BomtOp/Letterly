@@ -124,6 +124,37 @@ export async function uploadAsset(form: FormData): Promise<Result<{ id: string; 
   }
 }
 
+/* ---- your own signature ---- */
+export async function saveMySignature(form: FormData): Promise<Result> {
+  try {
+    const me = await getMe();
+    if (!me?.active) throw new Problem("Sign in again to carry on.");
+    const file = form.get("file");
+    if (!(file instanceof File)) throw new Problem("Choose a picture first.");
+    const img = await readImage(file, "signature");
+    const path = `own/${randomUUID()}.png`, admin = adminDb();
+    const up = await admin.storage.from("signatures").upload(path, img.data, { contentType: "image/png" });
+    if (up.error) throw new Problem("The signature didn't upload. Try again.");
+    const { data, error } = await admin.from("assets").insert({ kind: "signature", name: me.full_name || "Signature", bucket: "signatures", path, width: img.w, height: img.h, created_by: me.id }).select("id").single();
+    check(error);
+    check((await admin.from("profiles").update({ signature_asset_id: data!.id }).eq("id", me.id)).error);
+    if (me.signature_asset_id) await admin.from("assets").update({ archived: true }).eq("id", me.signature_asset_id);
+    fresh();
+    return { ok: true, data: undefined };
+  } catch (e) {
+    if (e instanceof Problem) return { ok: false, error: e.message };
+    console.error(e);
+    return { ok: false, error: "The signature didn't upload. Try again." };
+  }
+}
+const forget = action(z.object({}), async (_, me) => {
+  const admin = adminDb();
+  check((await admin.from("profiles").update({ signature_asset_id: null }).eq("id", me.id)).error);
+  if (me.signature_asset_id) check((await admin.from("assets").update({ archived: true }).eq("id", me.signature_asset_id)).error);
+  fresh();
+});
+export async function removeMySignature() { return forget({}); }
+
 const mayManage = async (assetId: string) => {
   const me = await getMe();
   const admin = adminDb();

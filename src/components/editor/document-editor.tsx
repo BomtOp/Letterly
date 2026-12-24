@@ -26,14 +26,14 @@ import { cn } from "@/lib/utils";
 import { isOffice, isStaff } from "@/lib/words";
 
 type Props = {
-  id: string; initial: DocumentData; links: Record<string, string>; college: College; people: Person[]; photos: Record<string, string>; me: Profile; ai: boolean; needsRecipient: boolean; canDelete: boolean;
+  id: string; initial: DocumentData; signature?: string; links: Record<string, string>; college: College; people: Person[]; photos: Record<string, string>; me: Profile; ai: boolean; needsRecipient: boolean; canDelete: boolean;
   start: { recipient_id: string | null; club_id: string | null; club2_id: string | null; department_id: string | null; letterhead_id: string | null }; versions: Version[]; changes?: { who: string; text: string }; unstaffed?: string | null;
 };
 type Patch = Omit<Parameters<typeof saveDocument>[0], "id">;
 const TABS = [{ id: "fill", label: "Fill in", icon: TextCursorInput }, { id: "page", label: "Page", icon: FileText }, { id: "write", label: "Write", icon: Sparkles }, { id: "layout", label: "Layout", icon: PanelsTopLeft }, { id: "history", label: "Versions", icon: History }] as const;
 type Tab = (typeof TABS)[number]["id"];
 
-export function DocumentEditor({ id, initial, links: firstLinks, college, people, photos, me, ai, needsRecipient, canDelete, start, versions, changes, unstaffed }: Props) {
+export function DocumentEditor({ id, initial, signature, links: firstLinks, college, people, photos, me, ai, needsRecipient, canDelete, start, versions, changes, unstaffed }: Props) {
   const router = useRouter();
   const [title, setTitle] = useState(initial.title);
   const [content, setContent] = useState<DocContent>(initial.content);
@@ -49,9 +49,9 @@ export function DocumentEditor({ id, initial, links: firstLinks, college, people
   const [busy, setBusy] = useState("");
 
   const data = useMemo<DocumentData>(() => ({
-    title, content, fields: initial.fields, values, layout, date, ref: null, files,
+    title, content, fields: initial.fields, values, layout, date, ref: null, files, signed: signature ? { sender: { image: signature, on: "" } } : undefined,
     context: contextFor(college, me, layout, { ...pick, recipient: people.find((p) => p.id === pick.recipient_id), people }),
-  }), [title, content, initial.fields, values, layout, date, files, college, me, pick, people]);
+  }), [title, content, initial.fields, values, layout, date, files, signature, college, me, pick, people]);
 
   /* Saving: changes gather for a moment, then go in order, one request at a time. */
   const patch = useRef<Patch>({});
@@ -214,7 +214,7 @@ export function DocumentEditor({ id, initial, links: firstLinks, college, people
                 {mine.length > 0 && <p className="rounded-control bg-sand-soft p-3.5 text-sm">This letter also uses {mine.map((k) => resolveField(k, data).label.toLowerCase()).join(", ")}. <Link href="/account" className="font-semibold underline underline-offset-4">Add it to your details</Link></p>}
               </div>
             </div>
-            {tab === "layout" && <LayoutPanel layout={layout} onChange={onLayout} college={college} people={people} letterheadId={pick.letterhead_id} onLetterhead={onLetterhead} context={data.context} canDrag />}
+            {tab === "layout" && <LayoutPanel layout={layout} onChange={onLayout} college={college} people={people} letterheadId={pick.letterhead_id} onLetterhead={onLetterhead} context={data.context} canDrag canSign={!!signature} />}
             <div hidden={tab !== "write"}><WritePanel id={id} editor={editor} fields={initial.fields} ready={ai} onValues={(v) => setValues((old) => { const next = { ...old, ...v }; change({ values: next }); return next; })} /></div>
             {tab === "history" && <Section title="Versions"><HistoryPanel id={id} versions={versions} before={flush} canRestore /></Section>}
           </div>

@@ -6,7 +6,7 @@ import StarterKit from "@tiptap/starter-kit";
 import TextAlign from "@tiptap/extension-text-align";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import { resolveField } from "@/engine/fields";
-import { blocksHtml, dropEmptyLines, esc, expand, marksSpace, signaturesHtml } from "@/engine/render";
+import { blocksHtml, dropEmptyLines, esc, expand, marksSpace, mineHtml, signaturesHtml, signSpot } from "@/engine/render";
 import type { DocumentData, Node } from "@/engine/types";
 
 /** What the page shows but the text doesn't hold: answers, logos and signatures. Views redraw when it changes. */
@@ -89,6 +89,15 @@ export function extensions(live: Live) {
 }
 
 export const pages = new PluginKey<{ breaks: Decoration[] }>("pages");
+/** Where the writer's signature goes, by the same rule as the PDF. */
+function mine(doc: PMNode, d: DocumentData): number | null {
+  const content = { type: "doc" as const, content: (doc.toJSON().content ?? []) as Node[] };
+  const spot = signSpot({ ...d, content });
+  if (!spot) return null;
+  let pos: number | null = null;
+  doc.forEach((p, off, i) => { p.forEach((_, inner, k) => { if (content.content[i].content?.[k] === spot) pos = off + 1 + inner; }); });
+  return pos;
+}
 /** Draws the logos beside the first lines, opens the gaps between pages, and hides address lines with nothing in them. */
 function pageMarks(live: Live) {
   return Extension.create({
@@ -109,6 +118,11 @@ function pageMarks(live: Live) {
           const html = marksSpace(live.data.layout, live.data);
           if (html) list.push(Decoration.widget(0, () => { const t = document.createElement("template"); t.innerHTML = `<div class="doc-marks" style="display:contents">${html}</div>`; return t.content.firstElementChild as HTMLElement; }, { side: -10, key: html, ignoreSelection: true }));
           const c = live.data.context;
+          const at = mine(state.doc, live.data);
+          if (at !== null) {
+            const sign = mineHtml(live.data.signed!.sender);
+            list.push(Decoration.widget(at, () => { const t = document.createElement("template"); t.innerHTML = sign; return t.content.firstElementChild as HTMLElement; }, { side: -1, key: `mine${sign.length}`, ignoreSelection: true }));
+          }
           state.doc.forEach((p, at) => {
             if (p.type.name !== "paragraph" || !p.childCount) return;
             const nodes: (Node & { i: number })[] = [];

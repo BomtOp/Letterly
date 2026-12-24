@@ -12,6 +12,7 @@ export const DEFAULT_LAYOUT: Layout = {
   marksBox: { show: true, side: "right", top: 34.5, edge: 12.5, height: 26, gap: 3 },
   frame: { show: true, inset: { top: 11.4, right: 11, bottom: 8.4, left: 11 } },
   footer: { show: true, text: "", pageNumbers: false, align: "left", bottom: 9 },
+  sign: true,
   signatures: [],
 };
 
@@ -83,6 +84,7 @@ export function mergeLayout(...parts: unknown[]): Layout {
         align: oneOf(t.align, ["left", "center", "right"], out.footer.align),
         bottom: num(t.bottom, out.footer.bottom, 0, 40),
       },
+      sign: typeof p.sign === "boolean" ? p.sign : out.sign,
       signatures: Array.isArray(p.signatures)
         ? p.signatures.filter(isObject).slice(0, 6).flatMap((s): Layout["signatures"] =>
             typeof s.person_id === "string" && s.person_id ? [{ person_id: s.person_id }]

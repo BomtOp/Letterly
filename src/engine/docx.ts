@@ -15,7 +15,7 @@ const ALIGN: Record<string, (typeof AlignmentType)[keyof typeof AlignmentType]> 
   left: AlignmentType.LEFT, center: AlignmentType.CENTER, right: AlignmentType.RIGHT, justify: AlignmentType.JUSTIFIED,
 };
 
-/** The Word copy is for editing, so it leaves signature spaces empty. Only the PDF carries signatures. */
+/** The Word copy is for editing, so it leaves signature spaces empty. Only the PDF carries signatures, the writer's included. */
 export async function toDocx(d: DocumentData, image: (path: string) => Promise<Buffer>): Promise<Buffer> {
   const l = d.layout;
   const font = FONTS[l.font].word;

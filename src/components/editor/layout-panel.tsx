@@ -22,8 +22,8 @@ function Num({ label, value, onChange, min, max, step = 0.5, unit = "mm" }: { la
   );
 }
 
-export function LayoutPanel({ layout, onChange, college, people, letterheadId, onLetterhead, context, canDrag }: {
-  layout: Layout; onChange: (l: Layout) => void; college: College; people: Person[]; letterheadId?: string | null; onLetterhead?: (id: string) => void; context: Context; canDrag?: boolean;
+export function LayoutPanel({ layout, onChange, college, people, letterheadId, onLetterhead, context, canDrag, canSign }: {
+  layout: Layout; onChange: (l: Layout) => void; college: College; people: Person[]; letterheadId?: string | null; onLetterhead?: (id: string) => void; context: Context; canDrag?: boolean; canSign?: boolean;
 }) {
   const set = (p: Partial<Layout>) => onChange({ ...layout, ...p });
   const marks = layout.marks;
@@ -76,6 +76,7 @@ export function LayoutPanel({ layout, onChange, college, people, letterheadId, o
         </div>}
       </Section>
       <Section title="Signatures">
+        {canSign && <Toggle label="My signature above my name" checked={layout.sign} onChange={(sign) => set({ sign })} />}
         {signers.length > 0 && <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">{signers.map((s, i) => (
           <li key={i} className={item}><span className="min-w-0 flex-1 truncate" title={signer(s)}>{signer(s)}</span>
             {i > 0 && <button className={tiny} aria-label="Move forward" onClick={() => set({ signatures: swap(signers, i) })}><ArrowUp /></button>}<button className={tiny} aria-label={`Remove ${signer(s)}`} onClick={() => set({ signatures: signers.filter((_, k) => k !== i) })}><X /></button></li>
@@ -88,7 +89,7 @@ export function LayoutPanel({ layout, onChange, college, people, letterheadId, o
             {people.filter((p) => !signers.some((s) => s.person_id === p.id)).map((p) => <MenuItem key={p.id} onSelect={() => set({ signatures: [...signers, { person_id: p.id }] })}><span><b className="block text-sm font-semibold">{p.name}</b><span className="text-[13px] text-mute">{p.designation}</span></span></MenuItem>)}
           </div>
         </Menu>
-        <p className="text-[13px] leading-snug text-mute">A signature is added only when that person approves the document. In the text, use Insert to choose where it goes.</p>
+        <p className="text-[13px] leading-snug text-mute">Anyone else&rsquo;s signature is added only when they approve the document. In the text, use Insert to choose where it goes.</p>
       </Section>
       <Section title="Text">
         <div className="grid grid-cols-[1fr_5.5rem_5.5rem] items-end gap-2.5">
