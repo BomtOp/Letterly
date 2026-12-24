@@ -10,6 +10,7 @@ import { Dialog } from "./ui/dialog";
 import { Field, Input } from "./ui/field";
 import { Select } from "./ui/select";
 import { removePerson, savePerson, uploadAsset } from "@/lib/actions/library";
+import { shrink } from "@/lib/shrink";
 import type { College, Person } from "@/lib/context";
 import { keysOf, PERSON_CATEGORIES, type PersonCategory } from "@/lib/words";
 
@@ -62,7 +63,7 @@ function PersonForm({ person: p, college, accounts, onDone }: { person: Person |
     e.preventDefault();
     if (!v.category) return void toast.error("Choose which group they belong to.");
     setBusy("save");
-    const send = async (kind: "photo" | "signature", file: File) => { const f = new FormData(); f.set("kind", kind); f.set("name", v.name || "Person"); f.set("file", file); f.set("use", "false"); return uploadAsset(f); };
+    const send = async (kind: "photo" | "signature", file: File) => { const f = new FormData(); f.set("kind", kind); f.set("name", v.name || "Person"); f.set("file", await shrink(file)); f.set("use", "false"); return uploadAsset(f).catch(() => ({ ok: false as const, error: "The picture didn't upload. Try again." })); };
     const ids = { ...keep };
     for (const [k, kind, file] of [["photo", "photo", photo], ["sign", "signature", sign]] as const) {
       if (!file) continue;

@@ -19,6 +19,7 @@ import { mergeLayout } from "@/engine/layout";
 import { missing, resolveField } from "@/engine/fields";
 import { fieldKeys } from "@/engine/markup";
 import type { DocContent, DocumentData, Layout, TemplateField, Values } from "@/engine/types";
+import { shrink } from "@/lib/shrink";
 import { addPhoto, deleteDocument, saveDocument, submitDocument } from "@/lib/actions/documents";
 import { contextFor, type College, type Person, type Profile } from "@/lib/context";
 import { cn } from "@/lib/utils";
@@ -145,9 +146,9 @@ export function DocumentEditor({ id, initial, links: firstLinks, college, people
   const addPhotos = async (list: File[]) => {
     for (const file of list) {
       const form = new FormData();
-      form.set("id", id); form.set("file", file);
-      const t = toast.loading(`Adding ${file.name}`);
-      const r = await addPhoto(form);
+      form.set("id", id); const t = toast.loading(`Adding ${file.name}`);
+      form.set("file", await shrink(file));
+      const r = await addPhoto(form).catch(() => ({ ok: false as const, error: `${file.name} didn't upload. Check your connection and try again.` }));
       toast.dismiss(t);
       if (!r.ok) { toast.error(r.error); continue; }
       const p = r.data;

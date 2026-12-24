@@ -7,6 +7,7 @@ import { Dialog } from "./ui/dialog";
 import { Field, Input } from "./ui/field";
 import { Select } from "./ui/select";
 import { uploadAsset } from "@/lib/actions/library";
+import { shrink } from "@/lib/shrink";
 import { cn } from "@/lib/utils";
 import type { AssetKind } from "@/lib/words";
 
@@ -38,7 +39,7 @@ function Form({ slot, onClose }: { slot: Slot; onClose: () => void }) {
     e.preventDefault();
     setBusy(true);
     const f = new FormData();
-    f.set("kind", slot.kind); f.set("name", name); f.set("file", file!); f.set("use", "true");
+    f.set("kind", slot.kind); f.set("name", name); f.set("file", await shrink(file!)); f.set("use", "true");
     if (slot.department_id) f.set("department_id", slot.department_id);
     if (slot.club_id) f.set("club_id", slot.club_id);
     if (slot.units) f.set(slot.units.field, unit);
