@@ -1,4 +1,4 @@
-# latterly.
+# letterly.
 
 Every document. Effortlessly.
 
@@ -37,11 +37,11 @@ None of this is in the code. Names, logos and signatures live only in your datab
 **Or anywhere that runs Docker**, with at least 1 GB of memory.
 
 ```sh
-docker build -t latterly \
+docker build -t letterly \
   --build-arg NEXT_PUBLIC_SUPABASE_URL=... \
   --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=... \
   --build-arg NEXT_PUBLIC_SITE_URL=https://... .
-docker run -p 3000:3000 --env-file .env.production latterly
+docker run -p 3000:3000 --env-file .env.production letterly
 ```
 
 `SUPABASE_SECRET_KEY` and `OPENAI_API_KEY` are read when the app runs, and must never be build arguments. Without an OpenAI key everything works except the AI writer. New database changes go up with `npx supabase db push`.

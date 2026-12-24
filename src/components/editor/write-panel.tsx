@@ -19,7 +19,7 @@ export function WritePanel({ id, editor, fields, onValues, ready }: { id: string
   const [subjects, setSubjects] = useState<string[]>([]);
   const picked = useEditorState({ editor, selector: ({ editor: e }) => (e ? !e.state.selection.empty && e.state.doc.textBetween(e.state.selection.from, e.state.selection.to, " ").trim().length > 1 : false) });
   if (!ready) return (
-    <div className="p-6"><Sparkles className="mb-3 size-6 text-mute" /><h3 className="text-lg">AI writing is off</h3><p className="mt-1.5 text-mute">It needs an OpenAI key, which whoever runs latterly adds on the server. Everything else works without it.</p></div>
+    <div className="p-6"><Sparkles className="mb-3 size-6 text-mute" /><h3 className="text-lg">AI writing is off</h3><p className="mt-1.5 text-mute">It needs an OpenAI key, which whoever runs letterly adds on the server. Everything else works without it.</p></div>
   );
   const run = async <T,>(name: string, go: () => Promise<{ ok: true; data: T } | { ok: false; error: string }>, then: (d: T) => void) => {
     setBusy(name);

@@ -118,7 +118,7 @@ describe("the library", () => {
 });
 
 describe("files", () => {
-  const dir = mkdtempSync(path.join(tmpdir(), "latterly-"));
+  const dir = mkdtempSync(path.join(tmpdir(), "letterly-"));
   afterAll(() => undefined);
   const long = doc(`${"Teams of three built a robot that follows a painted track, and each had two timed rounds. ₹500 each. ".repeat(70)}\n\n## Results\n\n${Array.from({ length: 60 }, (_, i) => `${i + 1}. Item number ${i + 1}`).join("\n")}\n\n[signatures:left]\n\nTHE END`);
   long.layout = mergeLayout({ footer: { pageNumbers: true } });

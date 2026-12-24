@@ -85,7 +85,7 @@ function PersonForm({ person: p, college, accounts, onDone }: { person: Person |
         <Field label="Email" optional>{(a) => <Input {...a} type="email" value={v.email} onChange={(e) => set({ email: e.target.value })} />}</Field>
         <Field label="Phone" optional>{(a) => <Input {...a} type="tel" maxLength={30} value={v.phone} onChange={(e) => set({ phone: e.target.value })} />}</Field>
         <Field label="Club" optional>{(a) => <Select {...a} value={v.club_id} none="None" onChange={(club_id) => set({ club_id })} options={college.clubs.map((d) => ({ value: d.id, label: d.name }))} />}</Field>
-        <Field label="Latterly account" optional hint="Lets their approval sign documents.">{(a) => <Select {...a} value={v.profile_id} none="No account" onChange={(profile_id) => set({ profile_id })} options={accounts.map((d) => ({ value: d.id, label: d.full_name, note: d.email }))} />}</Field>
+        <Field label="Letterly account" optional hint="Lets their approval sign documents.">{(a) => <Select {...a} value={v.profile_id} none="No account" onChange={(profile_id) => set({ profile_id })} options={accounts.map((d) => ({ value: d.id, label: d.full_name, note: d.email }))} />}</Field>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Photograph" optional action={keep.photo && !photo ? <button type="button" className="text-[13px] font-semibold text-mute hover:text-ink" onClick={() => setKeep({ ...keep, photo: null })}>Remove</button> : undefined}>{() => <PictureBox file={photo} onFile={setPhoto} hint={keep.photo ? "One is on file. A new one replaces it." : "Cropped square."} />}</Field>

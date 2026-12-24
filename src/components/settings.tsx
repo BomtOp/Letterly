@@ -92,7 +92,7 @@ function Routes({ chains, accounts }: { chains: Chain[]; accounts: Profile[] }) 
   const step = (i: number, p: Partial<Step>) => setEdit((e) => e && { ...e, steps: e.steps.map((s, k) => (k === i ? { ...s, ...p } : s)) });
   return (
     <>
-      <p className="mb-5 max-w-[64ch] text-mute">A route is who reviews a document, in order. When nobody on latterly holds one of its steps, writers get a PDF to print and have signed instead.</p>
+      <p className="mb-5 max-w-[64ch] text-mute">A route is who reviews a document, in order. When nobody on letterly holds one of its steps, writers get a PDF to print and have signed instead.</p>
       <ul className="grid gap-3">{chains.map((c) => (
         <li key={c.id} className="panel flex flex-wrap items-center gap-x-6 gap-y-3 p-5">
           <div className="min-w-0 flex-1"><b>{c.name}</b>{c.is_default && <span className="text-sm text-mute">, standard</span>}
@@ -143,7 +143,7 @@ function People({ accounts, college, me }: { accounts: Profile[]; college: Colle
   const line = (a: Profile) => [ROLES[a.role], college.clubs.find((c) => c.id === a.club_id)?.name ?? college.departments.find((c) => c.id === a.department_id)?.code].filter(Boolean).join(", ");
   return (
     <>
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-4"><p className="max-w-[56ch] text-mute">Only people listed here can open latterly. Add someone, then pass them their starting password.</p>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-4"><p className="max-w-[56ch] text-mute">Only people listed here can open letterly. Add someone, then pass them their starting password.</p>
         <Button variant="solid" onClick={() => setEdit({ email: "", full_name: "", role: "student", department_id: me.department_id ?? college.departments[0]?.id ?? null, club_id: null, active: true })}><Plus />Add someone</Button></div>
       <ul className="panel divide-y divide-line overflow-hidden">{accounts.map((a) => (
         <li key={a.id} className="flex items-center gap-3.5 px-5 py-3"><Avatar name={a.full_name || a.email} className={a.active ? "" : "opacity-45"} /><div className="min-w-0 flex-1"><b className="block truncate">{a.full_name || a.email}{a.id === me.id && <span className="font-normal text-mute"> (you)</span>}</b><span className="block truncate text-sm text-mute">{a.active ? line(a) : "Closed"}<span className="max-sm:hidden">, {a.email}</span></span></div>
@@ -162,7 +162,7 @@ function People({ accounts, college, me }: { accounts: Profile[]; college: Colle
         </form>}
       </Dialog>
       <Dialog open={!!secret} onOpenChange={(o) => !o && setSecret(null)} title={`Give this to ${secret?.name}`} description="It's shown once. They can change it under Your details."
-        footer={<Button variant="solid" onClick={async () => { await navigator.clipboard.writeText(`latterly: ${location.origin}/signin\nEmail: ${secret!.email}\nPassword: ${secret!.password}`); setCopied(true); }}>{copied ? <Check /> : <Copy />}{copied ? "Copied" : "Copy sign-in details"}</Button>}>
+        footer={<Button variant="solid" onClick={async () => { await navigator.clipboard.writeText(`letterly: ${location.origin}/signin\nEmail: ${secret!.email}\nPassword: ${secret!.password}`); setCopied(true); }}>{copied ? <Check /> : <Copy />}{copied ? "Copied" : "Copy sign-in details"}</Button>}>
         <dl className="grid gap-3 rounded-[14px] bg-ground p-4"><div><dt className="text-sm text-mute">Email</dt><dd className="break-all font-semibold">{secret?.email}</dd></div><div><dt className="text-sm text-mute">Starting password</dt><dd className="tnum select-all text-xl font-bold tracking-wide">{secret?.password}</dd></div></dl>
       </Dialog>
     </>

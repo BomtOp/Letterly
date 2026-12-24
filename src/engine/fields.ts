@@ -1,6 +1,6 @@
 import type { DocumentData, TemplateField } from "./types";
 
-/** Blanks Latterly fills in by itself, from the directory, the writer's profile and the college's details. */
+/** Blanks Letterly fills in by itself, from the directory, the writer's profile and the college's details. */
 export const BUILT_IN = {
   date: "Date",
   ref: "Reference number",

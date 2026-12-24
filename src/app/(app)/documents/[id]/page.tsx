@@ -46,5 +46,5 @@ export default async function Page({ params }: Props) {
   const [owner, signed] = await Promise.all([profileNames([row.owner_id]), getSigned(row, false)]);
   return <Viewer id={id} data={{ ...data, signed }} links={links} status={row.status} can={can} owner={owner[row.owner_id] ?? ""} mine={row.owner_id === me.id} versions={versions}
     steps={(steps ?? []).map((a) => ({ name: a.name, status: a.status, who: a.acted_by_name ?? "", at: a.acted_at, comment: a.comment, override: a.override }))}
-    events={(events ?? []).map((e) => ({ id: e.id, who: e.actor_name || "Latterly", text: SAID[e.action] ?? e.action, detail: e.detail, at: e.at }))} />;
+    events={(events ?? []).map((e) => ({ id: e.id, who: e.actor_name || "Letterly", text: SAID[e.action] ?? e.action, detail: e.detail, at: e.at }))} />;
 }

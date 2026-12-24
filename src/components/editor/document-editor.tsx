@@ -180,7 +180,7 @@ export function DocumentEditor({ id, initial, links: firstLinks, college, people
           <Menu trigger={<Button variant="ghost" size="icon" aria-label="More" busy={busy === "docx" || busy === "print"}>{busy === "docx" || busy === "print" ? null : <Ellipsis />}</Button>}>
             <MenuItem onSelect={() => tryDownload("print")}><Printer />Open to print</MenuItem>
             <MenuItem onSelect={() => tryDownload("docx")}><FileType2 />Download for Word</MenuItem>
-            {needReviewer && <><MenuLine /><MenuItem disabled className="max-w-72"><Send className="shrink-0" /><span>Send for approval<span className="block text-[13px]">Nobody on latterly holds &ldquo;{unstaffed}&rdquo; yet, so print this and have it signed.</span></span></MenuItem></>}
+            {needReviewer && <><MenuLine /><MenuItem disabled className="max-w-72"><Send className="shrink-0" /><span>Send for approval<span className="block text-[13px]">Nobody on letterly holds &ldquo;{unstaffed}&rdquo; yet, so print this and have it signed.</span></span></MenuItem></>}
             {canDelete && <><MenuLine /><MenuItem danger onSelect={() => setAsk("delete")}><Trash2 />Delete draft</MenuItem></>}
           </Menu>
           <Button variant={needReviewer ? "lead" : "plain"} busy={busy === "pdf"} onClick={() => tryDownload("pdf")} aria-label="Download PDF">{busy !== "pdf" && <Download />}<span className={cn(!needReviewer && "max-sm:hidden")}>PDF</span></Button>

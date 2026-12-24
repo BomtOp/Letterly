@@ -180,7 +180,7 @@ export async function toDocx(d: DocumentData, image: (path: string) => Promise<B
   };
 
   return Packer.toBuffer(new Document({
-    title: d.title, creator: c.sender?.name || "Latterly", description: d.ref ?? "",
+    title: d.title, creator: c.sender?.name || "Letterly", description: d.ref ?? "",
     styles: { default: { document: { run: { font, size: Math.round(l.size * 2), color: "000000" } } } },
     numbering: {
       config: [
