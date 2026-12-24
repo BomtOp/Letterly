@@ -15,7 +15,7 @@ import { Dialog } from "../ui/dialog";
 import { Field, Input } from "../ui/field";
 import { Menu, MenuItem, MenuLine } from "../ui/menu";
 import { Select } from "../ui/select";
-import { mergeLayout } from "@/engine/layout";
+import { addMark, mergeLayout } from "@/engine/layout";
 import { missing, resolveField } from "@/engine/fields";
 import { fieldKeys } from "@/engine/markup";
 import type { DocContent, DocumentData, Layout, TemplateField, Values } from "@/engine/types";
@@ -27,7 +27,7 @@ import { isOffice, isStaff } from "@/lib/words";
 
 type Props = {
   id: string; initial: DocumentData; links: Record<string, string>; college: College; people: Person[]; photos: Record<string, string>; me: Profile; ai: boolean; needsRecipient: boolean; canDelete: boolean;
-  start: { recipient_id: string | null; club_id: string | null; department_id: string | null; letterhead_id: string | null }; versions: Version[]; changes?: { who: string; text: string }; unstaffed?: string | null;
+  start: { recipient_id: string | null; club_id: string | null; club2_id: string | null; department_id: string | null; letterhead_id: string | null }; versions: Version[]; changes?: { who: string; text: string }; unstaffed?: string | null;
 };
 type Patch = Omit<Parameters<typeof saveDocument>[0], "id">;
 const TABS = [{ id: "fill", label: "Fill in", icon: TextCursorInput }, { id: "page", label: "Page", icon: FileText }, { id: "write", label: "Write", icon: Sparkles }, { id: "layout", label: "Layout", icon: PanelsTopLeft }, { id: "history", label: "Versions", icon: History }] as const;
@@ -91,6 +91,15 @@ export function DocumentEditor({ id, initial, links: firstLinks, college, people
 
   const setValue = (key: string, v: string) => setValues((old) => { const next = { ...old, [key]: v }; change({ values: next }); return next; });
   const setPicked = (p: Partial<typeof pick>) => { setPick((o) => ({ ...o, ...p })); change(p); };
+  const onClubs = (p: { club_id?: string | null; club2_id?: string | null }) => {
+    const next = { ...pick, ...p };
+    if (!next.club_id || next.club2_id === next.club_id) next.club2_id = null;
+    setPicked({ club_id: next.club_id, club2_id: next.club2_id });
+    // The second logo stands beside the first, and leaves with its club.
+    const at = layout.marks.findIndex((m) => m.slot === "club"), has = layout.marks.some((m) => m.slot === "club2");
+    if (next.club2_id && !has && at >= 0) onLayout({ ...layout, marks: addMark(layout, contextFor(college, me, layout, next), { slot: "club2" }, at + 1) });
+    else if (!next.club2_id && has) onLayout({ ...layout, marks: layout.marks.filter((m) => m.slot !== "club2") });
+  };
   const onLayout = (l: Layout) => { setLayout(l); change({ layout: l }); };
   const onLetterhead = (letterhead_id: string) => {
     // A new letterhead replaces the top of the page, not the choices made for this letter.
@@ -106,7 +115,7 @@ export function DocumentEditor({ id, initial, links: firstLinks, college, people
       el?.focus({ preventScroll: true }); el?.scrollIntoView({ block: "center", behavior: "smooth" });
     });
   }, [router]);
-  const { editor, node: canvas } = useCanvas({ data, links, content: initial.content, onChange: (c) => { setContent(c); change({ content: c }); }, onPick });
+  const { editor, node: canvas } = useCanvas({ data, links, content: initial.content, onChange: (c) => { setContent(c); change({ content: c }); }, onPick, onLayout });
 
   const left = missing(data, needsRecipient);
   const need = initial.fields.filter((f) => f.required).length + (needsRecipient ? 1 : 0);
@@ -114,6 +123,7 @@ export function DocumentEditor({ id, initial, links: firstLinks, college, people
   const mine = [...new Set(fieldKeys(content))].filter((k) => k.startsWith("sender.") && !resolveField(k, data).text);
   const uses = (g: string) => fieldKeys(content).some((k) => k.startsWith(g));
   const clubs = isStaff(me.role) ? college.clubs : college.clubs.filter((c) => c.id === me.club_id);
+  const partners = college.clubs.filter((c) => c.id !== pick.club_id), partner = partners.find((c) => c.id === pick.club2_id);
   const needReviewer = !!unstaffed;
 
   const tryDownload = async (kind: "pdf" | "docx" | "print") => {
@@ -198,12 +208,13 @@ export function DocumentEditor({ id, initial, links: firstLinks, college, people
                 {(needsRecipient || uses("recipient.")) && <Field label="To" error={checked && needsRecipient && !pick.recipient_id ? "Choose who this is addressed to." : undefined}>{(p) => <div data-group="recipient"><PersonPicker {...p} people={people} photos={photos} departments={college.departments} value={pick.recipient_id} none={needsRecipient ? undefined : "Nobody"} onChange={(recipient_id) => setPicked({ recipient_id })} /></div>}</Field>}
                 {initial.fields.map((f: TemplateField) => <FieldInput key={f.key} f={f} value={values[f.key] ?? ""} onChange={(v) => setValue(f.key, v)} ai={ai} bad={checked && f.required && !values[f.key]?.trim()} />)}
                 <Field label="Date on the letter">{(p) => <Input {...p} data-field="date" type="date" value={date} onChange={(e) => { if (!e.target.value) return; setDate(e.target.value); change({ date: e.target.value }); }} />}</Field>
-                {clubs.length > 0 && <Field label="Club" optional hint={layout.marks.some((m) => m.slot === "club") ? "Its logo goes at the top of the letter." : undefined}>{(p) => <div data-group="club"><Select {...p} value={pick.club_id ?? ""} none="No club" onChange={(v) => setPicked({ club_id: v || null })} options={clubs.map((c) => ({ value: c.id, label: c.name }))} /></div>}</Field>}
+                {clubs.length > 0 && <Field label="Club" optional hint={layout.marks.some((m) => m.slot === "club") ? "Its logo goes at the top of the letter." : undefined}>{(p) => <div data-group="club"><Select {...p} value={pick.club_id ?? ""} none="No club" onChange={(v) => onClubs({ club_id: v || null })} options={clubs.map((c) => ({ value: c.id, label: c.name }))} /></div>}</Field>}
+                {pick.club_id && partners.length > 0 && <Field label="Together with" optional hint={partner && !partner.logo_asset_id ? `${partner.name} has no logo yet. Add it under Brand.` : "For a letter from two clubs. Both names and logos go on it."}>{(p) => <Select {...p} value={pick.club2_id ?? ""} none="No other club" onChange={(v) => onClubs({ club2_id: v || null })} options={partners.map((c) => ({ value: c.id, label: c.name }))} />}</Field>}
                 {isOffice(me.role) && college.departments.length > 0 && <Field label="Department" optional>{(p) => <div data-group="department"><Select {...p} value={pick.department_id ?? ""} none="No department" onChange={(v) => setPicked({ department_id: v || null })} options={college.departments.map((c) => ({ value: c.id, label: c.name }))} /></div>}</Field>}
                 {mine.length > 0 && <p className="rounded-control bg-sand-soft p-3.5 text-sm">This letter also uses {mine.map((k) => resolveField(k, data).label.toLowerCase()).join(", ")}. <Link href="/account" className="font-semibold underline underline-offset-4">Add it to your details</Link></p>}
               </div>
             </div>
-            {tab === "layout" && <LayoutPanel layout={layout} onChange={onLayout} college={college} people={people} letterheadId={pick.letterhead_id} onLetterhead={onLetterhead} names={{ club: data.context.club?.name, department: data.context.department?.name }} />}
+            {tab === "layout" && <LayoutPanel layout={layout} onChange={onLayout} college={college} people={people} letterheadId={pick.letterhead_id} onLetterhead={onLetterhead} context={data.context} canDrag />}
             <div hidden={tab !== "write"}><WritePanel id={id} editor={editor} fields={initial.fields} ready={ai} onValues={(v) => setValues((old) => { const next = { ...old, ...v }; change({ values: next }); return next; })} /></div>
             {tab === "history" && <Section title="Versions"><HistoryPanel id={id} versions={versions} before={flush} canRestore /></Section>}
           </div>

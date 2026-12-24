@@ -1,12 +1,12 @@
 "use client";
-import { ArrowUp, Plus, X } from "lucide-react";
+import { ArrowUp, Plus, Undo2, X } from "lucide-react";
 import { Segmented, Toggle } from "../ui/bits";
 import { Button } from "../ui/button";
 import { Field, Input } from "../ui/field";
 import { Select } from "../ui/select";
 import { Menu, MenuItem, MenuLine } from "../ui/menu";
-import { FONTS } from "@/engine/layout";
-import type { FontKey, Layout, LogoMark } from "@/engine/types";
+import { addMark, FONTS, unpinMarks } from "@/engine/layout";
+import type { Context, FontKey, Layout, LogoMark } from "@/engine/types";
 import { brandUrl } from "@/lib/assets";
 import type { College, Person } from "@/lib/context";
 import { ROLES } from "@/lib/words";
@@ -22,13 +22,15 @@ function Num({ label, value, onChange, min, max, step = 0.5, unit = "mm" }: { la
   );
 }
 
-export function LayoutPanel({ layout, onChange, college, people, letterheadId, onLetterhead, names }: {
-  layout: Layout; onChange: (l: Layout) => void; college: College; people: Person[]; letterheadId?: string | null; onLetterhead?: (id: string) => void; names: { club?: string; department?: string };
+export function LayoutPanel({ layout, onChange, college, people, letterheadId, onLetterhead, context, canDrag }: {
+  layout: Layout; onChange: (l: Layout) => void; college: College; people: Person[]; letterheadId?: string | null; onLetterhead?: (id: string) => void; context: Context; canDrag?: boolean;
 }) {
   const set = (p: Partial<Layout>) => onChange({ ...layout, ...p });
   const marks = layout.marks;
   const asset = (id?: string) => college.assets.find((a) => a.id === id);
-  const label = (m: LogoMark) => m.slot === "club" ? `Club logo${names.club ? `, ${names.club}` : ""}` : m.slot === "department" ? `Department logo${names.department ? `, ${names.department}` : ""}` : m.slot === "college" ? "College logo" : asset(m.asset_id)?.name ?? "Removed logo";
+  const named = (what: string, who?: string) => (who ? `${what}, ${who}` : what);
+  const moved = marks.some((m) => m.at);
+  const label = (m: LogoMark) => m.slot === "club" ? named("Club logo", context.club?.name) : m.slot === "club2" ? named("Second club's logo", context.club2?.name) : m.slot === "department" ? named("Department logo", context.department?.name) : m.slot === "college" ? "College logo" : asset(m.asset_id)?.name ?? "Removed logo";
   const extra = college.assets.filter((a) => a.kind !== "letterhead" && !marks.some((m) => m.asset_id === a.id));
   const heads = college.assets.filter((a) => a.kind === "letterhead");
   const signers = layout.signatures;
@@ -54,21 +56,22 @@ export function LayoutPanel({ layout, onChange, college, people, letterheadId, o
           <li key={m.asset_id ?? m.slot} className={item}>
             {m.asset_id && asset(m.asset_id) && <img src={brandUrl(asset(m.asset_id)!.path)} alt="" className="max-h-7 max-w-12 object-contain" />}
             <span className="min-w-0 flex-1 truncate">{label(m)}</span>
-            {i > 0 && <button className={tiny} aria-label={`Move ${label(m)} forward`} onClick={() => set({ marks: swap(marks, i) })}><ArrowUp className="-rotate-90" /></button>}
+            {i > 0 && !moved && <button className={tiny} aria-label={`Move ${label(m)} forward`} onClick={() => set({ marks: swap(marks, i) })}><ArrowUp className="-rotate-90" /></button>}
             <button className={tiny} aria-label={`Remove ${label(m)}`} onClick={() => set({ marks: marks.filter((_, k) => k !== i) })}><X /></button>
           </li>
         ))}</ul>
         <div className="flex items-center justify-between gap-2">
           <Menu align="start" trigger={<Button size="sm" disabled={marks.length >= 6}><Plus />Add a logo</Button>}>
             <div className="max-h-72 overflow-y-auto">
-              {(["club", "department", "college"] as const).filter((s) => !marks.some((m) => m.slot === s)).map((s) => <MenuItem key={s} onSelect={() => set({ marks: [...marks, { slot: s }] })}>{label({ slot: s })}</MenuItem>)}
+              {(["club", "club2", "department", "college"] as const).filter((s) => !marks.some((m) => m.slot === s) && (s !== "club2" || context.club2)).map((s) => <MenuItem key={s} onSelect={() => set({ marks: addMark(layout, context, { slot: s }) })}>{label({ slot: s })}</MenuItem>)}
               {extra.length > 0 && <MenuLine />}
-              {extra.map((a) => <MenuItem key={a.id} onSelect={() => set({ marks: [...marks, { slot: "asset", asset_id: a.id }] })}><img src={brandUrl(a.path)} alt="" className="size-6 object-contain" />{a.name}</MenuItem>)}
+              {extra.map((a) => <MenuItem key={a.id} onSelect={() => set({ marks: addMark(layout, context, { slot: "asset", asset_id: a.id }) })}><img src={brandUrl(a.path)} alt="" className="size-6 object-contain" />{a.name}</MenuItem>)}
             </div>
           </Menu>
-          <Segmented label="Side" value={layout.marksBox.side} onChange={(side) => set({ marksBox: { ...layout.marksBox, side } })} options={[{ value: "left", label: "Left" }, { value: "right", label: "Right" }]} />
+          {moved ? <Button size="sm" variant="ghost" onClick={() => set({ marks: unpinMarks(marks) })}><Undo2 />Back in a row</Button> : <Segmented label="Side" value={layout.marksBox.side} onChange={(side) => set({ marksBox: { ...layout.marksBox, side } })} options={[{ value: "left", label: "Left" }, { value: "right", label: "Right" }]} />}
         </div>
-        {marks.length > 0 && <div className="grid grid-cols-3 gap-2.5">
+        {canDrag && marks.length > 0 && <p className="text-[13px] leading-snug text-mute">Drag a logo on the page to move it, or drag its corner to resize it. Text moves aside for logos near the top.</p>}
+        {marks.length > 0 && !moved && <div className="grid grid-cols-3 gap-2.5">
           <Num label="Size" value={layout.marksBox.height} min={8} max={60} onChange={(height) => set({ marksBox: { ...layout.marksBox, height } })} /><Num label="From top" value={layout.marksBox.top} min={5} max={120} onChange={(top) => set({ marksBox: { ...layout.marksBox, top } })} /><Num label="From edge" value={layout.marksBox.edge} min={5} max={80} onChange={(edge) => set({ marksBox: { ...layout.marksBox, edge } })} />
         </div>}
       </Section>

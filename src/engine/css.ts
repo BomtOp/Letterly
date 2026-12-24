@@ -24,8 +24,9 @@ export const DOCUMENT_CSS = `
 .doc-flow .cut{margin-bottom:0;text-align-last:justify}
 .doc-flow .cut-left{margin-bottom:0}
 .doc-flow .cut-item{list-style:none}
-.doc-marks{display:flex;align-items:center;justify-content:flex-end;user-select:none}
-.doc-marks img,.doc-letterhead img{display:block;max-width:none}
+.doc-marks{user-select:none;pointer-events:none}
+.doc-mark{position:absolute}
+.doc-mark,.doc-letterhead img{display:block;max-width:none}
 .doc-letterhead{position:absolute}
 .doc-letterhead img{width:100%;height:auto}
 .doc-composed{display:flex;align-items:center;gap:5mm;border-bottom:.8pt solid #000;padding-bottom:2.5mm;font-family:var(--doc-font)}

@@ -113,9 +113,9 @@
 }
 
 /* Front page: one sheet, put together in five steps */
-.assemble .doc-page > *, .assemble .doc-flow > *, .assemble .doc-letterhead, .assemble .doc-frame, .assemble .doc-foot, .assemble .doc-sign-space img { transition: opacity 420ms var(--ease-out-quick), translate 560ms var(--ease-out-quick); }
+.assemble .doc-page > *, .assemble .doc-flow > *, .assemble .doc-letterhead, .assemble .doc-frame, .assemble .doc-mark, .assemble .doc-foot, .assemble .doc-sign-space img { transition: opacity 420ms var(--ease-out-quick), translate 560ms var(--ease-out-quick); }
 .assemble .doc-letterhead { opacity: 1; }
-.assemble[data-step="0"] .doc-marks, .assemble:is([data-step="0"], [data-step="1"]) .doc-flow > p,
+.assemble[data-step="0"] .doc-mark, .assemble:is([data-step="0"], [data-step="1"]) .doc-flow > p,
 .assemble[data-step="2"] .doc-flow > p:nth-of-type(n + 3), .assemble:not([data-step="4"]) .doc-signs { opacity: 0; translate: 0 14px; }
 .assemble[data-step="3"] .doc-flow > p:nth-of-type(n + 3) { transition-delay: 90ms; }
 .handover-sheet { transition: translate 700ms var(--ease-out-quick); }

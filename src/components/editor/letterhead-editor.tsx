@@ -40,7 +40,7 @@ export function LetterheadEditor({ id, start, college, people, me, date }: { id?
       <div className="min-h-0 flex-1 overflow-y-auto lg:flex lg:overflow-hidden">
         <div className="dots min-w-0 flex-1 bg-sunk px-3 py-6 sm:px-9 sm:py-9 lg:overflow-y-auto"><Pages data={data} /></div>
         <aside className="border-line lg:w-[23.5rem] lg:overflow-y-auto lg:border-l">
-          <LayoutPanel layout={layout} onChange={setLayout} college={college} people={people} names={{ club: data.context.club?.name, department: data.context.department?.name }} />
+          <LayoutPanel layout={layout} onChange={setLayout} college={college} people={people} context={data.context} />
           <Section title="Use">
             <Toggle label="Standard for new documents" checked={standard} onChange={setStandard} disabled={start.is_default} />
             {start.is_default ? <p className="text-[13px] text-mute">To change the standard one, open another letterhead and switch this on there.</p>

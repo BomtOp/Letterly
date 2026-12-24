@@ -56,6 +56,7 @@ export function resolveField(key: string, d: Source): Resolved {
       const [group, name] = key.split(".") as [keyof DocumentData["context"], string];
       const from = d.context[group] as Record<string, unknown> | null | undefined;
       text = typeof from?.[name] === "string" ? (from[name] as string) : "";
+      if (key === "club.name" && text && d.context.club2?.name) text += ` and ${d.context.club2.name}`;
     }
     return { text, label: BUILT_IN[key], builtIn: true };
   }

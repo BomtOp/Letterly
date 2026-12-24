@@ -39,7 +39,7 @@ export async function createDocument(i: Parameters<typeof create>[0]) { return c
 const save = action(z.object({
   id, title: z.string().trim().min(1, "Give the document a name.").max(200).optional(), content: z.unknown().optional(),
   values: z.record(z.string().max(60), z.string().max(12000, "That answer is too long.")).optional(), layout: z.unknown().optional(),
-  recipient_id: z.uuid().nullable().optional(), club_id: z.uuid().nullable().optional(), department_id: z.uuid().nullable().optional(), letterhead_id: z.uuid().nullable().optional(),
+  recipient_id: z.uuid().nullable().optional(), club_id: z.uuid().nullable().optional(), club2_id: z.uuid().nullable().optional(), department_id: z.uuid().nullable().optional(), letterhead_id: z.uuid().nullable().optional(),
   date: z.iso.date("Choose a date.").optional(),
 }), async (p) => {
   const supabase = await db();
@@ -50,6 +50,7 @@ const save = action(z.object({
   if (p.layout !== undefined) patch.layout = json(mergeLayout(p.layout));
   if (p.recipient_id !== undefined) patch.recipient_id = p.recipient_id;
   if (p.club_id !== undefined) patch.club_id = p.club_id;
+  if (p.club2_id !== undefined) patch.club2_id = p.club2_id;
   if (p.department_id !== undefined) patch.department_id = p.department_id;
   if (p.letterhead_id !== undefined) patch.letterhead_id = p.letterhead_id;
   if (p.date !== undefined) patch.doc_date = p.date;
@@ -113,7 +114,7 @@ const duplicate = action(z.object({ id }), async (p, me) => {
   const { data, error } = await supabase.from("documents").insert({
     template_id: d.template_id, title: `${d.title} (copy)`.slice(0, 200), content: json(content), plain_text: d.plain_text,
     field_values: d.field_values, layout: d.layout, recipient_id: d.recipient_id, letterhead_id: d.letterhead_id, doc_date: today(),
-    department_id: mine ? d.department_id : me.department_id, club_id: mine || (me.role !== "student" && me.role !== "club_head") || d.club_id === me.club_id ? d.club_id : null,
+    department_id: mine ? d.department_id : me.department_id, club_id: mine || (me.role !== "student" && me.role !== "club_head") || d.club_id === me.club_id ? d.club_id : null, club2_id: d.club2_id,
   } as never).select("id").single();
   check(error);
   fresh();

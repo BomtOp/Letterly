@@ -3,7 +3,7 @@ import {
   PageBorderOffsetFrom, PageNumber, PageOrientation, Paragraph, TabStopType, Table, TableCell, TableRow, TextRun, TextWrappingSide,
   TextWrappingType, UnderlineType, VerticalPositionRelativeFrom, WidthType, type ISectionOptions, type ParagraphChild,
 } from "docx";
-import { FONTS, pageSize, resolveMarks, textTop } from "./layout";
+import { FONTS, pageSize, placeMarks, textTop } from "./layout";
 import { resolveField } from "./fields";
 import { dropEmptyLines, expand } from "./render";
 import type { DocumentData, Node } from "./types";
@@ -46,7 +46,7 @@ export async function toDocx(d: DocumentData, image: (path: string) => Promise<B
       case "heading": {
         const big = n.attrs?.level === 1;
         return [new Paragraph({
-          children: (n.content ?? []).map((c) => new TextRun({ bold: true, size: Math.round(l.size * (big ? 1.5 : 1.12) * 2), text: c.type === "field" ? resolveField(String(c.attrs?.key), d).text : (c.text ?? "") })),
+          children: (n.content ?? []).map((c) => new TextRun({ bold: true, size: Math.round(l.size * (big ? 1.5 : 1.12) * 2), text: c.type === "field" ? resolveField(String(c.attrs?.key), d).text || "_".repeat(16) : (c.text ?? "") })),
           alignment: align ?? AlignmentType.LEFT, keepNext: true, spacing: { after: Math.round(l.size * 10) },
         })];
       }
@@ -135,14 +135,8 @@ export async function toDocx(d: DocumentData, image: (path: string) => Promise<B
   }
 
   // Logos beside the first lines
-  const marks = resolveMarks(l, c);
-  const total = marks.reduce((s, m) => s + m.box.w, 0) + Math.max(0, marks.length - 1) * l.marksBox.gap;
-  let x = l.marksBox.side === "right" ? w - l.marksBox.edge - total : l.marksBox.edge;
   const logos: ImageRun[] = [];
-  for (const m of marks) {
-    logos.push(await picture(m.path, m.box, { x, y: l.marksBox.top + (l.marksBox.height - m.box.h) / 2 }, true));
-    x += m.box.w + l.marksBox.gap;
-  }
+  for (const m of placeMarks(l, c)) logos.push(await picture(m.path, m.box, { x: m.x, y: m.y }, m.wrap));
 
   const photos = new Map(await Promise.all(Object.entries(d.files).map(async ([id, f]) => [id, await image(f.path)] as const)));
   const body = expand(d.content.content, d).flatMap((n) => block(n));

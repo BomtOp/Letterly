@@ -23,8 +23,9 @@ export type TemplateField = {
 export type Values = Record<string, string>;
 
 export type Sides = { top: number; right: number; bottom: number; left: number };
-export type MarkSlot = "club" | "department" | "college" | "asset";
-export type LogoMark = { slot: MarkSlot; asset_id?: string };
+export type MarkSlot = "club" | "club2" | "department" | "college" | "asset";
+/** A logo stands in the row beside the first lines, unless someone has moved it: then `at` is its top left corner on the page. */
+export type LogoMark = { slot: MarkSlot; asset_id?: string; at?: { x: number; y: number }; size?: number };
 export type FontKey = "tinos" | "arimo" | "source" | "figtree";
 
 /** All lengths are millimetres measured on the page; type sizes are points. */
@@ -53,6 +54,8 @@ export type Context = {
   college_logo?: AssetRef | null;
   department?: { name: string; code: string; logo: AssetRef | null } | null;
   club?: { name: string; code: string; logo: AssetRef | null } | null;
+  /** The other club, when two write together. */
+  club2?: { name: string; code: string; logo: AssetRef | null } | null;
   recipient?: { name: string; designation: string; department: string | null } | null;
   sender?: {
     name: string; roll_no: string; designation: string; year_section: string; email: string; phone: string; department: string | null;

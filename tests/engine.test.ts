@@ -8,11 +8,12 @@ import { afterAll, describe, expect, it } from "vitest";
 import { cleanContent, plain, whole } from "@/engine/clean";
 import { toDocx } from "@/engine/docx";
 import { longDate, missing, resolveField } from "@/engine/fields";
-import { markSize, mergeLayout, pageSize } from "@/engine/layout";
+import { addMark, markSize, mergeLayout, pageSize, pinMarks, placeMarks, unpinMarks } from "@/engine/layout";
 import { parseMarkup, toMarkup } from "@/engine/markup";
 import { chromeHtml, flowHtml } from "@/engine/render";
 import { standaloneHtml } from "@/engine/standalone";
 import type { DocumentData } from "@/engine/types";
+import { removeBackground } from "@/lib/cutout";
 import { htmlToPdf } from "@/lib/pdf";
 import { TEMPLATES } from "../supabase/templates";
 
@@ -65,6 +66,45 @@ describe("content", () => {
   it("keeps layouts inside sensible limits whatever is stored", () => {
     const l = mergeLayout({ size: 9999, font: "comic", margins: { top: "x", left: -50 }, signatures: "no" });
     expect(l.size).toBeLessThanOrEqual(24); expect(l.font).toBe("tinos"); expect(l.margins.left).toBeGreaterThanOrEqual(0); expect(l.signatures).toEqual([]);
+  });
+});
+
+describe("logos", () => {
+  const logo = (id: string) => ({ id, name: id, path: `${id}.png`, w: 400, h: 400 });
+  const d = doc("From {{club.name}}.", { layout: mergeLayout({ marks: [{ slot: "club" }, { slot: "club2" }, { slot: "department" }] }) });
+  d.context = { ...d.context, club: { name: "Robotics", code: "R", logo: logo("a") }, club2: { name: "Film", code: "F", logo: logo("b") }, department: { name: "CSE", code: "CSE", logo: logo("c") } };
+  it("puts both clubs on the letter, by name and by logo", () => {
+    expect(flowHtml(d, url)).toContain("From Robotics and Film.");
+    const html = chromeHtml(d.layout, d, url, 0, 1);
+    expect([...html.matchAll(/class="doc-mark" src="(\w)/g)].map((m) => m[1])).toEqual(["a", "b", "c"]);
+    expect(chromeHtml(d.layout, d, url, 1, 2)).not.toContain("doc-mark");
+    expect(placeMarks(d.layout, { ...d.context, club2: null }).map((m) => m.id)).toEqual(["a", "c"]);
+  });
+  it("moves one logo without shifting the others, keeps it on the page, and can put it back", () => {
+    const before = placeMarks(d.layout, d.context);
+    const marks = pinMarks(d.layout, d.context).map((m, i) => (i === 1 ? { ...m, at: { x: 290, y: 150 } } : m));
+    const l = mergeLayout(JSON.parse(JSON.stringify({ ...d.layout, marks })));
+    const after = placeMarks(l, d.context);
+    expect([after[0].x, after[2].x]).toEqual([before[0].x, before[2].x]);
+    expect(after[1].x + after[1].box.w).toBeLessThanOrEqual(210); expect(after[1].y).toBe(150);
+    expect(after.map((m) => m.wrap)).toEqual([true, false, true]);
+    expect(placeMarks({ ...l, marks: unpinMarks(l.marks) }, d.context)).toEqual(before);
+  });
+  it("adds a logo beside ones that were moved, not on top of them", () => {
+    const l = { ...d.layout, marks: pinMarks({ ...d.layout, marks: [{ slot: "club" as const }, { slot: "department" as const }] }, { ...d.context }) };
+    const p = placeMarks({ ...l, marks: addMark(l, d.context, { slot: "club2" }, 1) }, d.context).sort((a, b) => a.x - b.x);
+    expect(p).toHaveLength(3);
+    p.slice(1).forEach((m, i) => expect(m.x).toBeGreaterThanOrEqual(p[i].x + p[i].box.w));
+  });
+  it("takes a plain background off, and leaves the same colour inside the artwork", async () => {
+    const png = (svg: string) => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">${svg}</svg>`)).png().toBuffer();
+    const alpha = async (b: Buffer, x: number, y: number) => (await sharp(b).ensureAlpha().raw().toBuffer())[(y * 200 + x) * 4 + 3];
+    const badge = '<circle cx="100" cy="100" r="80" fill="#123a7a"/><circle cx="100" cy="100" r="20" fill="#fff"/>';
+    const cut = (await removeBackground(await png(`<rect width="200" height="200" fill="#fff"/>${badge}`)))!;
+    expect([await alpha(cut, 3, 3), await alpha(cut, 100, 40), await alpha(cut, 100, 100)]).toEqual([0, 255, 255]);
+    const dark = (await removeBackground(await png('<rect width="200" height="200" fill="#161616"/><circle cx="100" cy="100" r="60" fill="none" stroke="#e55" stroke-width="30"/>')))!;
+    expect([await alpha(dark, 3, 3), await alpha(dark, 100, 100), await alpha(dark, 40, 100)]).toEqual([0, 0, 255]);
+    expect(await removeBackground(cut)).toBeNull();
   });
 });
 

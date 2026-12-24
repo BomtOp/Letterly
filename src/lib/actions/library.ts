@@ -7,6 +7,7 @@ import { mergeLayout } from "@/engine/layout";
 import { received, action, check, Problem, type Result } from "@/lib/action";
 import type { Json } from "@/lib/database.types";
 import { readImage } from "@/lib/images";
+import { removeBackground } from "../cutout";
 import { getMe } from "@/lib/session";
 import { adminDb, db } from "@/lib/supabase/server";
 import { ASSET_KINDS, CATEGORIES, COLLECTIONS, isOffice, keysOf, PERSON_CATEGORIES, ROLES } from "@/lib/words";
@@ -99,7 +100,7 @@ export async function uploadAsset(form: FormData): Promise<Result<{ id: string; 
     if (a.kind === "club_logo" && !a.club_id) throw new Problem("Choose the club this logo belongs to.");
     const file = form.get("file");
     if (!(file instanceof File)) throw new Problem("Choose a picture first.");
-    const img = await readImage(file, a.kind === "photo" ? "photo" : a.kind === "signature" ? "signature" : "logo");
+    const img = await readImage(file, a.kind === "photo" ? "photo" : a.kind === "signature" ? "signature" : "logo", form.get("clear") === "true");
     const bucket = a.kind === "photo" ? "people" : a.kind === "signature" ? "signatures" : "brand";
     const path = `${a.kind}/${randomUUID()}.png`;
     const admin = adminDb();
@@ -132,6 +133,22 @@ const mayManage = async (assetId: string) => {
     && !(me.role === "club_head" && a.kind === "club_logo" && a.club_id === me.club_id && me.club_id)) throw new Problem("You don't have permission to change that.");
   return { a, admin };
 };
+const clearAction = action(z.object({ id: uuid }), async (p) => {
+  const { a, admin } = await mayManage(p.id);
+  if (a.bucket !== "brand") throw new Problem("Only logos can have their background removed.");
+  const { data: file, error: lost } = await admin.storage.from("brand").download(a.path);
+  if (lost || !file) throw new Problem("The logo couldn't be opened. Try again.");
+  const cut = await removeBackground(Buffer.from(await file.arrayBuffer()));
+  if (!cut) throw new Problem("This logo has no plain background to remove.");
+  const img = await readImage(new File([new Uint8Array(cut)], "logo.png", { type: "image/png" }), "logo");
+  // A new file beside the old one: documents already issued keep pointing at what they were issued with.
+  const path = `${a.kind}/${randomUUID()}.png`;
+  const up = await admin.storage.from("brand").upload(path, img.data, { contentType: "image/png", cacheControl: "31536000" });
+  if (up.error) throw new Problem("The new logo didn't upload. Try again.");
+  check((await admin.from("assets").update({ path, width: img.w, height: img.h }).eq("id", a.id)).error);
+  fresh();
+});
+export async function clearBackground(i: { id: string }) { return clearAction(i); }
 const makeCurrentAction = action(z.object({ id: uuid }), async (p) => {
   const { a, admin } = await mayManage(p.id);
   if (a.kind === "department_logo" && a.department_id) check((await admin.from("departments").update({ logo_asset_id: a.id }).eq("id", a.department_id)).error);

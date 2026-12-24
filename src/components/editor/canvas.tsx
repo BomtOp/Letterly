@@ -6,9 +6,10 @@ import { Minus, Plus } from "lucide-react";
 import { extensions, Live, pages } from "./nodes";
 import { loadFont, MM, urlOf, type Links } from "../doc/page-view";
 import { chromeHtml, docVars, pageSpec, type PageSpec } from "@/engine/render";
+import { LogoHandles } from "./logo-handles";
 import { findBreaks } from "@/engine/paginate";
 import { plain } from "@/engine/clean";
-import type { DocContent, DocumentData } from "@/engine/types";
+import type { DocContent, DocumentData, Layout } from "@/engine/types";
 
 const GAP = 30;
 const spacer = (kind: "block" | "line" | "row", h: number) => {
@@ -53,7 +54,7 @@ function paginate(view: EditorView, wrap: HTMLElement, live: Live, spec: PageSpe
 
 export type Canvas = { editor: Editor | null; node: React.ReactNode };
 /** An editor laid over real A4 sheets. The sheets and the PDF come from the same code. */
-export function useCanvas({ data, links, content, onChange, onPick }: { data: DocumentData; links: Links; content: DocContent; onChange: (c: DocContent) => void; onPick: (key: string) => void }): Canvas {
+export function useCanvas({ data, links, content, onChange, onPick, onLayout }: { data: DocumentData; links: Links; content: DocContent; onChange: (c: DocContent) => void; onPick: (key: string) => void; onLayout: (l: Layout) => void }): Canvas {
   // Made once; what it holds is kept up to date below.
   const [live] = useState(() => new Live(data, urlOf(links)));
   const box = useRef<HTMLDivElement>(null), wrap = useRef<HTMLDivElement>(null);
@@ -111,6 +112,7 @@ export function useCanvas({ data, links, content, onChange, onPick }: { data: Do
               <div key={i} aria-hidden className="doc-page !absolute left-0 shadow-page outline-2 outline-ink" style={{ ...cssVars(data), top: i * (spec.h * MM + GAP), width: `${spec.w}mm`, height: `${spec.h}mm` }} dangerouslySetInnerHTML={{ __html: chromeHtml(data.layout, data, url, i, count) }} />
             ))}
             <EditorContent editor={editor} className="absolute [&>.ProseMirror]:block" style={{ ...cssVars(data), top: `${spec.first.top}mm`, left: `${spec.left}mm`, width: `${spec.w - spec.left - spec.right}mm` }} />
+            <LogoHandles layout={data.layout} context={data.context} scale={scale} onLayout={onLayout} />
           </div>
         </div>
       </div>

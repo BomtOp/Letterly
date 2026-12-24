@@ -11,9 +11,10 @@ export type College = {
 export const assetRef = (a: Asset | undefined): AssetRef | null => (a ? { id: a.id, name: a.name, path: a.path, w: a.width, h: a.height } : null);
 
 /** The same answer the database gives when a document is saved (build_context), worked out early so the page never waits. */
-export function contextFor(c: College, me: Profile, layout: Layout, pick: { department_id?: string | null; club_id?: string | null; recipient?: Person | null; people?: Person[] }): Context {
+export function contextFor(c: College, me: Profile, layout: Layout, pick: { department_id?: string | null; club_id?: string | null; club2_id?: string | null; recipient?: Person | null; people?: Person[] }): Context {
   const asset = (id: string | null | undefined) => assetRef(c.assets.find((a) => a.id === id));
   const dep = c.departments.find((d) => d.id === pick.department_id), club = c.clubs.find((d) => d.id === pick.club_id);
+  const club2 = club && pick.club2_id !== club.id ? c.clubs.find((d) => d.id === pick.club2_id) : undefined;
   const deptName = (id: string | null) => c.departments.find((d) => d.id === id)?.name ?? null;
   const own = layout.letterhead_asset_id ? c.assets.find((a) => a.id === layout.letterhead_asset_id && a.kind === "letterhead") : undefined;
   const i = c.institution, r = pick.recipient;
@@ -22,6 +23,7 @@ export function contextFor(c: College, me: Profile, layout: Layout, pick: { depa
     letterhead: assetRef(own) ?? asset(i.letterhead_asset_id), college_logo: asset(i.logo_asset_id),
     department: dep ? { name: dep.name, code: dep.code, logo: asset(dep.logo_asset_id) } : null,
     club: club ? { name: club.name, code: club.code, logo: asset(club.logo_asset_id) } : null,
+    club2: club2 ? { name: club2.name, code: club2.code, logo: asset(club2.logo_asset_id) } : null,
     recipient: r ? { name: r.name, designation: r.designation, department: deptName(r.department_id) } : null,
     sender: { name: me.full_name, roll_no: me.roll_no, designation: me.designation, year_section: me.year_section, email: me.email, phone: me.phone, department: deptName(me.department_id) },
     signatories: layout.signatures.flatMap((s) => {
