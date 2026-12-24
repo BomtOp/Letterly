@@ -1,5 +1,5 @@
 /**
- * The library Latterly starts with. Wording only: every name, number and date is a blank the writer, the directory
+ * The library Letterly starts with. Wording only: every name, number and date is a blank the writer, the directory
  * or the college's own details fill in. After editing, run `npm run templates` to write the migration.
  */
 import type { TemplateField } from "../src/engine/types";

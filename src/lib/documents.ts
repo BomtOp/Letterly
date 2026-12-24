@@ -69,7 +69,7 @@ export async function getSigned(row: DocumentRow, withImages: boolean): Promise<
 export async function loadImages(d: DocumentData): Promise<Map<string, Buffer>> {
   const admin = adminDb();
   const c = d.context;
-  const brand = [c.letterhead, c.college_logo, c.department?.logo, c.club?.logo, ...Object.values(c.assets ?? {})].flatMap((a) => (a ? [a.path] : []));
+  const brand = [c.letterhead, c.college_logo, c.department?.logo, c.club?.logo, c.club2?.logo, ...Object.values(c.assets ?? {})].flatMap((a) => (a ? [a.path] : []));
   const used = new Set(d.content.content.filter((n) => n.type === "photo").map((n) => String(n.attrs?.id)));
   const files = Object.entries(d.files).filter(([id]) => used.has(id)).map(([, f]) => f.path);
   const out = new Map<string, Buffer>();

@@ -203,14 +203,14 @@ isOneToOne: false
                   ]
                 },"documents": {
                   Row: {
-                    "approved_at": string | null,"category": Database["public"]['Enums']["doc_category"],"chain_id": string | null,"club_id": string | null,"content": NonNullable<Json>,"context": NonNullable<Json>,"created_at": string,"department_id": string | null,"doc_date": string,"field_values": NonNullable<Json>,"fields": NonNullable<Json>,"id": string,"issued_at": string | null,"layout": NonNullable<Json>,"letterhead_id": string | null,"needs_recipient": boolean,"owner_id": string,"plain_text": string,"recipient_id": string | null,"ref_no": string | null,"round": number,"status": Database["public"]['Enums']["doc_status"],"submitted_at": string | null,"template_id": string | null,"title": string,"updated_at": string,"version": number
+                    "approved_at": string | null,"category": Database["public"]['Enums']["doc_category"],"chain_id": string | null,"club_id": string | null,"club2_id": string | null,"content": NonNullable<Json>,"context": NonNullable<Json>,"created_at": string,"department_id": string | null,"doc_date": string,"field_values": NonNullable<Json>,"fields": NonNullable<Json>,"id": string,"issued_at": string | null,"layout": NonNullable<Json>,"letterhead_id": string | null,"needs_recipient": boolean,"owner_id": string,"plain_text": string,"recipient_id": string | null,"ref_no": string | null,"round": number,"status": Database["public"]['Enums']["doc_status"],"submitted_at": string | null,"template_id": string | null,"title": string,"updated_at": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "approved_at"?: string | null,"category": Database["public"]['Enums']["doc_category"],"chain_id"?: string | null,"club_id"?: string | null,"content": NonNullable<Json>,"context"?: NonNullable<Json>,"created_at"?: string,"department_id"?: string | null,"doc_date"?: string,"field_values"?: NonNullable<Json>,"fields"?: NonNullable<Json>,"id"?: string,"issued_at"?: string | null,"layout"?: NonNullable<Json>,"letterhead_id"?: string | null,"needs_recipient"?: boolean,"owner_id": string,"plain_text"?: string,"recipient_id"?: string | null,"ref_no"?: string | null,"round"?: number,"status"?: Database["public"]['Enums']["doc_status"],"submitted_at"?: string | null,"template_id"?: string | null,"title": string,"updated_at"?: string,"version"?: number
+                    "approved_at"?: string | null,"category": Database["public"]['Enums']["doc_category"],"chain_id"?: string | null,"club_id"?: string | null,"club2_id"?: string | null,"content": NonNullable<Json>,"context"?: NonNullable<Json>,"created_at"?: string,"department_id"?: string | null,"doc_date"?: string,"field_values"?: NonNullable<Json>,"fields"?: NonNullable<Json>,"id"?: string,"issued_at"?: string | null,"layout"?: NonNullable<Json>,"letterhead_id"?: string | null,"needs_recipient"?: boolean,"owner_id": string,"plain_text"?: string,"recipient_id"?: string | null,"ref_no"?: string | null,"round"?: number,"status"?: Database["public"]['Enums']["doc_status"],"submitted_at"?: string | null,"template_id"?: string | null,"title": string,"updated_at"?: string,"version"?: number
                   }
                   Update: {
-                    "approved_at"?: string | null,"category"?: Database["public"]['Enums']["doc_category"],"chain_id"?: string | null,"club_id"?: string | null,"content"?: NonNullable<Json>,"context"?: NonNullable<Json>,"created_at"?: string,"department_id"?: string | null,"doc_date"?: string,"field_values"?: NonNullable<Json>,"fields"?: NonNullable<Json>,"id"?: string,"issued_at"?: string | null,"layout"?: NonNullable<Json>,"letterhead_id"?: string | null,"needs_recipient"?: boolean,"owner_id"?: string,"plain_text"?: string,"recipient_id"?: string | null,"ref_no"?: string | null,"round"?: number,"status"?: Database["public"]['Enums']["doc_status"],"submitted_at"?: string | null,"template_id"?: string | null,"title"?: string,"updated_at"?: string,"version"?: number
+                    "approved_at"?: string | null,"category"?: Database["public"]['Enums']["doc_category"],"chain_id"?: string | null,"club_id"?: string | null,"club2_id"?: string | null,"content"?: NonNullable<Json>,"context"?: NonNullable<Json>,"created_at"?: string,"department_id"?: string | null,"doc_date"?: string,"field_values"?: NonNullable<Json>,"fields"?: NonNullable<Json>,"id"?: string,"issued_at"?: string | null,"layout"?: NonNullable<Json>,"letterhead_id"?: string | null,"needs_recipient"?: boolean,"owner_id"?: string,"plain_text"?: string,"recipient_id"?: string | null,"ref_no"?: string | null,"round"?: number,"status"?: Database["public"]['Enums']["doc_status"],"submitted_at"?: string | null,"template_id"?: string | null,"title"?: string,"updated_at"?: string,"version"?: number
                   }
                   Relationships: [
                     {
@@ -222,6 +222,12 @@ isOneToOne: false
     },{
       foreignKeyName: "documents_club_id_fkey"
       columns: ["club_id"]
+isOneToOne: false
+      referencedRelation: "clubs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "documents_club2_id_fkey"
+      columns: ["club2_id"]
 isOneToOne: false
       referencedRelation: "clubs"
       referencedColumns: ["id"]
@@ -450,6 +456,7 @@ isOneToOne: false
 "category": Database["public"]['Enums']["doc_category"],
 "chain_id": string | null,
 "club_id": string | null,
+"club2_id": string | null,
 "content": NonNullable<Json>,
 "context": NonNullable<Json>,
 "created_at": string,

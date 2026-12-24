@@ -32,14 +32,14 @@ export default async function Home() {
     const data: DocumentData = { title: t.name, content: cleanContent(t.content), fields: t.fields as unknown as TemplateField[], values: {}, layout, date: today(), ref: null, files: {}, context: { ...context, signatories: layout.signatures.flatMap((x) => (x.role ? [{ person_id: `role:${x.role}`, name: "", line: x.label ?? "" }] : [])) } };
     return { name: t.name, data };
   });
-  const door = me?.active ? { href: "/home", label: "Open latterly" } : { href: "/signin", label: "Sign in" };
+  const door = me?.active ? { href: "/home", label: "Open letterly" } : { href: "/signin", label: "Sign in" };
   return (
     <div className="bg-surface">
       <header className="sticky top-0 z-40 bg-surface/85 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-[1180px] items-center justify-between px-5 sm:px-8"><Link href="/" className="rounded-md"><Wordmark /></Link><Button asChild variant="solid" size="sm"><Link href={door.href}>{door.label}</Link></Button></div>
       </header>
       <Front college={i?.name ?? ""} context={context} layout={base} date={today()} shelf={shelf} door={door} />
-      <footer className="border-t border-line"><div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-4 px-5 py-8 text-sm text-mute sm:px-8"><Wordmark className="text-lg" /><p>Private to {i?.name || "one college"}. Ask whoever runs latterly for an account.</p></div></footer>
+      <footer className="border-t border-line"><div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-4 px-5 py-8 text-sm text-mute sm:px-8"><Wordmark className="text-lg" /><p>Private to {i?.name || "one college"}. Ask whoever runs letterly for an account.</p></div></footer>
     </div>
   );
 }

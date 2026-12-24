@@ -2,6 +2,7 @@
 import { useRef, useState } from "react";
 import { ImageUp } from "lucide-react";
 import { toast } from "sonner";
+import { Toggle } from "./ui/bits";
 import { Button } from "./ui/button";
 import { Dialog } from "./ui/dialog";
 import { Field, Input } from "./ui/field";
@@ -34,12 +35,13 @@ function Form({ slot, onClose }: { slot: Slot; onClose: () => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState(slot.name);
   const [unit, setUnit] = useState("");
+  const [clear, setClear] = useState(slot.kind !== "letterhead");
   const [busy, setBusy] = useState(false);
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     const f = new FormData();
-    f.set("kind", slot.kind); f.set("name", name); f.set("file", await shrink(file!)); f.set("use", "true");
+    f.set("kind", slot.kind); f.set("name", name); f.set("file", await shrink(file!)); f.set("use", "true"); f.set("clear", String(clear));
     if (slot.department_id) f.set("department_id", slot.department_id);
     if (slot.club_id) f.set("club_id", slot.club_id);
     if (slot.units) f.set(slot.units.field, unit);
@@ -49,9 +51,10 @@ function Form({ slot, onClose }: { slot: Slot; onClose: () => void }) {
   };
   return (
     <form onSubmit={send} className="grid gap-4 pb-2">
-      <PictureBox file={file} onFile={(f) => { setFile(f); if (!name) setName(f.name.replace(/\.\w+$/, "").replace(/[-_]+/g, " ")); }} hint={slot.hint ?? "PNG with a clear background prints best. Up to 8 MB."} />
+      <PictureBox file={file} onFile={(f) => { setFile(f); if (!name) setName(f.name.replace(/\.\w+$/, "").replace(/[-_]+/g, " ")); }} hint={slot.hint ?? "At least 1,000 pixels wide prints sharply. Up to 8 MB."} />
       {slot.units && <Field label={slot.units.label}>{(p) => <Select {...p} value={unit} onChange={setUnit} options={slot.units!.options.map((o) => ({ value: o.id, label: o.name }))} />}</Field>}
       <Field label="Name">{(p) => <Input {...p} value={name} required maxLength={120} onChange={(e) => setName(e.target.value)} />}</Field>
+      {slot.kind !== "letterhead" && <Toggle label="Remove a plain background" checked={clear} onChange={setClear} />}
       <Button type="submit" variant="solid" className="justify-self-end" busy={busy} disabled={!file || !name.trim() || (!!slot.units && !unit)}>Upload</Button>
     </form>
   );

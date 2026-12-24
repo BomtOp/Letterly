@@ -34,16 +34,16 @@ export function SignInForm({ next, note }: { next?: string; note?: string }) {
       <Field label="Email">{(p) => <Input {...p} name="email" type="email" autoComplete="email" required className="h-11" />}</Field>
       <Field label="Password">{(p) => <Input {...p} name="password" type="password" autoComplete="current-password" required className="h-11" />}</Field>
       <Button type="submit" variant="lead" size="lg" className="mt-2" busy={f.busy}>Sign in</Button>
-      <p className="mt-3 text-center text-mute">Forgot it, or new here? Ask whoever runs latterly for you.</p>
+      <p className="mt-3 text-center text-mute">Forgot it, or new here? Ask whoever runs letterly for you.</p>
     </form>
   );
 }
-/** Shown once, to whoever sets Latterly up. */
+/** Shown once, to whoever sets Letterly up. */
 export function SetUpForm() {
   const f = useForm((d) => setUp({ name: get(d, "name"), email: get(d, "email"), password: get(d, "password") }));
   return (
     <form onSubmit={f.onSubmit} className="grid gap-4">
-      <Title under="You're the first one here, so you'll run it. Add everyone else afterwards, under Settings.">Set up latterly</Title>
+      <Title under="You're the first one here, so you'll run it. Add everyone else afterwards, under Settings.">Set up letterly</Title>
       <Problem>{f.error}</Problem>
       <Field label="Full name" hint="As it should appear on your letters.">{(p) => <Input {...p} name="name" autoComplete="name" required maxLength={120} className="h-11" />}</Field>
       <Field label="Email">{(p) => <Input {...p} name="email" type="email" autoComplete="email" required className="h-11" />}</Field>
@@ -74,7 +74,7 @@ export function ProfileForm({ start, departments, student, first }: { start: Pro
   }, () => { if (first) router.push("/home"); else toast("Saved"); router.refresh(); });
   return (
     <form onSubmit={f.onSubmit} className="grid gap-4">
-      {first && <Title under="Latterly signs your letters with these, so you never type them again.">A little about you</Title>}
+      {first && <Title under="Letterly signs your letters with these, so you never type them again.">A little about you</Title>}
       <Problem>{f.error}</Problem>
       <Field label="Full name">{(p) => <Input {...p} name="full_name" defaultValue={start.full_name} required maxLength={120} />}</Field>
       <Field label="Department" hint={start.department_id ? "Ask an administrator if you've moved department." : undefined}>{(p) => <Select {...p} value={dept} onChange={setDept} disabled={!!start.department_id || !departments.length} placeholder={departments.length ? "Choose" : "None added yet"} options={departments.map((d) => ({ value: d.id, label: d.name }))} />}</Field>
@@ -84,7 +84,7 @@ export function ProfileForm({ start, departments, student, first }: { start: Pro
       </div>
       <Field label="Designation" optional hint={student ? "If you hold a post, such as Student Coordinator." : "As it should appear under your name."}>{(p) => <Input {...p} name="designation" defaultValue={start.designation} maxLength={120} />}</Field>
       <Field label="Phone" optional>{(p) => <Input {...p} name="phone" type="tel" defaultValue={start.phone} maxLength={30} />}</Field>
-      <Button type="submit" variant={first ? "lead" : "solid"} size={first ? "lg" : "md"} busy={f.busy} className={first ? "mt-2" : "justify-self-start"}>{first ? "Start using latterly" : "Save"}</Button>
+      <Button type="submit" variant={first ? "lead" : "solid"} size={first ? "lg" : "md"} busy={f.busy} className={first ? "mt-2" : "justify-self-start"}>{first ? "Start using letterly" : "Save"}</Button>
     </form>
   );
 }

@@ -42,7 +42,7 @@ export function TemplateEditor({ start, initial, college, people, chains, me }: 
 
   const data = useMemo<DocumentData>(() => ({ ...initial, title: s.name, content, fields, layout, context: contextFor(college, me, layout, { department_id: s.department_id ?? me.department_id, club_id: s.club_id ?? me.club_id, people }) }), [initial, s, content, fields, layout, college, me, people]);
   const [links] = useState({});
-  const { editor, node } = useCanvas({ data, links, content: initial.content, onChange: touch(setContent), onPick: (k) => { if (!isBuiltIn(k)) { setTab("questions"); setOpen(k); } } });
+  const { editor, node } = useCanvas({ data, links, content: initial.content, onChange: touch(setContent), onPick: (k) => { if (!isBuiltIn(k)) { setTab("questions"); setOpen(k); } }, onLayout: touch(setLayout) });
 
   const add = () => {
     let key = "question", n = 1;
@@ -109,7 +109,7 @@ export function TemplateEditor({ start, initial, college, people, chains, me }: 
                 <Button className="mt-3" size="sm" onClick={add} disabled={fields.length >= 40}><Plus />Add a question</Button>
               </div>
             )}
-            {tab === "layout" && <LayoutPanel layout={layout} onChange={touch(setLayout)} college={college} people={people} letterheadId={s.letterhead_id ?? college.letterheads.find((l) => l.is_default)?.id} names={{ club: data.context.club?.name, department: data.context.department?.name }}
+            {tab === "layout" && <LayoutPanel layout={layout} onChange={touch(setLayout)} college={college} people={people} letterheadId={s.letterhead_id ?? college.letterheads.find((l) => l.is_default)?.id} context={data.context} canDrag
               onLetterhead={(id) => { put({ letterhead_id: id }); setLayout({ ...mergeLayout(college.letterheads.find((l) => l.id === id)?.layout), marks: layout.marks, signatures: layout.signatures, orientation: layout.orientation, size: layout.size }); }} />}
             {tab === "settings" && <>
               <Section title="About">

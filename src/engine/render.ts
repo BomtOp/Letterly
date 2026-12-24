@@ -1,4 +1,4 @@
-import { FONTS, pageSize, resolveMarks, textHeight, textTop } from "./layout";
+import { FONTS, pageSize, placeMarks, textHeight, textTop } from "./layout";
 import { resolveField } from "./fields";
 import { parseMarkup } from "./markup";
 import type { DocumentData, Layout, Node } from "./types";
@@ -88,21 +88,43 @@ export function signaturesHtml(d: Pick<DocumentData, "context" | "signed">, alig
   }).join("")}</div>`;
 }
 
-/** The logos beside the first lines. They float, so the text runs round them whatever their size. */
-export function marksHtml(l: Layout, d: Pick<DocumentData, "context">, url: AssetUrl): string {
-  const marks = resolveMarks(l, d.context);
-  if (!marks.length) return "";
-  const b = l.marksBox;
-  const other = b.side === "right" ? "left" : "right";
-  return `<div class="doc-marks" contenteditable="false" style="float:${b.side};height:${b.height}mm;gap:${b.gap}mm;margin-top:${(b.top - l.margins.top).toFixed(2)}mm;margin-${b.side}:${(b.edge - l.margins[b.side]).toFixed(2)}mm;margin-${other}:4mm;margin-bottom:2mm">${marks
-    .map((m) => `<img src="${esc(url(m.path))}" alt="${esc(m.name)}" style="width:${m.box.w}mm;height:${m.box.h}mm">`).join("")}</div>`;
+/** The logos themselves. Where they stand is worked out once, for the page, the PDF and the Word file alike. */
+const marksHtml = (l: Layout, d: Pick<DocumentData, "context">, url: AssetUrl) =>
+  placeMarks(l, d.context).map((m) => `<img class="doc-mark" src="${esc(url(m.path))}" alt="${esc(m.name)}" style="left:${m.x}mm;top:${m.y}mm;width:${m.box.w}mm;height:${m.box.h}mm">`).join("");
+
+/** Empty floats, shaped like the room the logos take, so the text runs round them wherever they stand. */
+export function marksSpace(l: Layout, d: Pick<DocumentData, "context">): string {
+  const page = pageSize(l).w, left = l.margins.left, right = page - l.margins.right, width = right - left, tall = textHeight(l, 0);
+  const rooms = placeMarks(l, d.context).filter((m) => m.wrap)
+    .map((m) => ({ x1: Math.max(0, m.x - 4 - left), x2: Math.min(width, m.x + m.box.w + 4 - left), y1: Math.max(0, m.band.top - l.margins.top), y2: Math.min(tall, m.band.bottom + 2 - l.margins.top) }))
+    .filter((r) => r.y2 > r.y1 && r.x2 > r.x1);
+  if (!rooms.length) return "";
+  let onLeft = rooms.filter((r) => (r.x1 + r.x2) / 2 < width / 2), onRight = rooms.filter((r) => !onLeft.includes(r));
+  // Two floats that don't fit side by side would stack, so one shape has to do for all.
+  if (Math.max(0, ...onLeft.map((r) => r.x2)) > Math.min(width, ...onRight.map((r) => r.x1))) { onRight = rooms; onLeft = []; }
+  const float = (list: typeof rooms, side: "left" | "right") => {
+    if (!list.length) return "";
+    const w = side === "right" ? width - Math.min(...list.map((r) => r.x1)) : Math.max(...list.map((r) => r.x2));
+    const h = Math.max(...list.map((r) => r.y2));
+    const outer = side === "right" ? w : 0;
+    const edges = [...new Set([0, h, ...list.flatMap((r) => [r.y1, r.y2])])].sort((a, b) => a - b);
+    const points = [[outer, 0]];
+    edges.slice(1).forEach((y, i) => {
+      const here = list.filter((r) => r.y1 < y && r.y2 > edges[i]);
+      const x = !here.length ? outer : side === "right" ? Math.min(...here.map((r) => r.x1)) - (width - w) : Math.max(...here.map((r) => r.x2));
+      points.push([x, edges[i]], [x, y]);
+    });
+    points.push([outer, h]);
+    return `<div class="doc-marks" contenteditable="false" style="float:${side};width:${w.toFixed(2)}mm;height:${h.toFixed(2)}mm;shape-outside:polygon(${points.map((p) => p.map((n) => `${n.toFixed(2)}mm`).join(" ")).join(",")})"></div>`;
+  };
+  return float(onLeft, "left") + float(onRight, "right");
 }
 
 /** Some blocks on their own, for the editor. */
 export const blocksHtml = (nodes: Node[], d: DocumentData, url: AssetUrl) => nodes.map((n) => render(n, d, url)).join("");
 
 export const flowHtml = (d: DocumentData, url: AssetUrl) =>
-  marksHtml(d.layout, d, url) + expand(d.content.content ?? [], d).map((n) => render(n, d, url)).join("");
+  marksSpace(d.layout, d) + expand(d.content.content ?? [], d).map((n) => render(n, d, url)).join("");
 
 /** Everything on a page that isn't the text: letterhead, border and footer. */
 export function chromeHtml(l: Layout, d: Pick<DocumentData, "context">, url: AssetUrl, page: number, pages: number): string {
@@ -122,6 +144,7 @@ export function chromeHtml(l: Layout, d: Pick<DocumentData, "context">, url: Ass
       out += `<div class="doc-letterhead doc-composed" style="${at}">${c.college_logo ? `<img src="${esc(url(c.college_logo.path))}" alt="">` : ""}<div><b>${esc(i.name)}</b><span>${esc([i.address, i.city].filter(Boolean).join(", "))}</span><span>${esc(reach)}</span></div></div>`;
     }
   }
+  if (page === 0) out += marksHtml(l, d, url);
   if (l.footer.show) {
     const text = l.footer.text || c.institution?.name || "";
     const side = l.frame.show ? Math.max(l.frame.inset.left, l.frame.inset.right) + 1.5 : l.margins.left;

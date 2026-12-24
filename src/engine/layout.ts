@@ -1,4 +1,4 @@
-import type { AssetRef, Context, Layout } from "./types";
+import type { AssetRef, Context, Layout, LogoMark } from "./types";
 
 /** Measured from a real letter the college sends: banner across the top, logos beside the date, thin page border. */
 export const DEFAULT_LAYOUT: Layout = {
@@ -21,6 +21,8 @@ export const FONTS = {
   source: { label: "Source Serif", css: `"Source Serif 4", Georgia, serif`, word: "Georgia" },
   figtree: { label: "Figtree", css: `Figtree, "Helvetica Neue", sans-serif`, word: "Calibri" },
 } as const;
+
+export const MARK_MIN = 8, MARK_MAX = 90;
 
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
 const num = (x: unknown, fallback: number, min: number, max: number) =>
@@ -55,8 +57,10 @@ export function mergeLayout(...parts: unknown[]): Layout {
       },
       marks: Array.isArray(p.marks)
         ? p.marks.filter(isObject).slice(0, 6).map((x) => ({
-            slot: oneOf(x.slot, ["club", "department", "college", "asset"], "asset"),
+            slot: oneOf(x.slot, ["club", "club2", "department", "college", "asset"], "asset"),
             ...(typeof x.asset_id === "string" ? { asset_id: x.asset_id } : {}),
+            ...(isObject(x.at) ? { at: { x: num(x.at.x, 0, 0, 297), y: num(x.at.y, 0, 0, 297) } } : {}),
+            ...(typeof x.size === "number" ? { size: num(x.size, out.marksBox.height, MARK_MIN, MARK_MAX) } : {}),
           }))
         : out.marks,
       marksBox: {
@@ -108,13 +112,58 @@ export function markSize(a: Pick<AssetRef, "w" | "h">, box: number): { w: number
   return { w: +w.toFixed(2), h: +h.toFixed(2) };
 }
 
-export function resolveMarks(l: Layout, c: Context): (AssetRef & { box: { w: number; h: number } })[] {
+/** A logo and where it stands on the first page. `index` is its place in the layout's list, `band` the height it keeps clear of text. */
+export type PlacedMark = AssetRef & { index: number; x: number; y: number; box: { w: number; h: number }; size: number; band: { top: number; bottom: number }; wrap: boolean };
+
+/** Text moves aside for logos beside the opening lines. Further down there are tables and signatures, which can't, so a logo there lies on the page like a stamp. */
+const WRAP_DEPTH = 60;
+
+const markAsset = (m: LogoMark, c: Context) =>
+  m.slot === "club" ? c.club?.logo : m.slot === "club2" ? c.club2?.logo : m.slot === "department" ? c.department?.logo : m.slot === "college" ? c.college_logo : c.assets?.[m.asset_id ?? ""];
+
+export function placeMarks(l: Layout, c: Context): PlacedMark[] {
   if (!l.marksBox.show) return [];
+  const { w, h } = pageSize(l), b = l.marksBox;
   const seen = new Set<string>();
-  return l.marks.flatMap((m) => {
-    const a = m.slot === "club" ? c.club?.logo : m.slot === "department" ? c.department?.logo : m.slot === "college" ? c.college_logo : c.assets?.[m.asset_id ?? ""];
+  const all = l.marks.flatMap((m, index) => {
+    const a = markAsset(m, c);
     if (!a || seen.has(a.id)) return [];
     seen.add(a.id);
-    return [{ ...a, box: markSize(a, l.marksBox.height) }];
+    const size = m.size ?? b.height;
+    return [{ a, index, at: m.at, size, box: markSize(a, size) }];
   });
+  const row = all.filter((m) => !m.at);
+  const total = row.reduce((s, m) => s + m.box.w, 0) + Math.max(0, row.length - 1) * b.gap;
+  let next = b.side === "right" ? w - b.edge - total : b.edge;
+  return all.map(({ a, index, at, size, box }) => {
+    const x = at ? Math.max(0, Math.min(at.x, w - box.w)) : next;
+    const y = at ? Math.max(0, Math.min(at.y, h - box.h)) : b.top + (b.height - box.h) / 2;
+    if (!at) next += box.w + b.gap;
+    const band = at ? { top: y, bottom: y + box.h } : { top: b.top, bottom: b.top + b.height };
+    return { ...a, index, x: +x.toFixed(2), y: +y.toFixed(2), box, size, band, wrap: band.top < l.margins.top + WRAP_DEPTH };
+  });
+}
+
+/** Fix every logo where it stands now, so that moving one doesn't shift the others. */
+export function pinMarks(l: Layout, c: Context): LogoMark[] {
+  const now = placeMarks(l, c);
+  return l.marks.map((m, i) => {
+    const p = now.find((x) => x.index === i);
+    return p ? { ...m, at: { x: p.x, y: p.y }, size: p.size } : m;
+  });
+}
+
+/** Put the logos back in their row. */
+export const unpinMarks = (marks: LogoMark[]): LogoMark[] => marks.map(({ slot, asset_id }) => (asset_id ? { slot, asset_id } : { slot }));
+
+/** Add a logo. If the others have been moved by hand it goes beside them instead of on top of them. */
+export function addMark(l: Layout, c: Context, mark: LogoMark, index = l.marks.length): LogoMark[] {
+  const put = (m: LogoMark) => [...l.marks.slice(0, index), m, ...l.marks.slice(index)];
+  const now = placeMarks(l, c), a = markAsset(mark, c);
+  if (!a || !now.length || !l.marks.some((m) => m.at)) return put(mark);
+  const first = now.reduce((p, q) => (q.x < p.x ? q : p));
+  const box = markSize(a, first.size), gap = l.marksBox.gap;
+  const x = first.x - gap - box.w;
+  const at = x >= 5 ? { x, y: first.y + (first.box.h - box.h) / 2 } : { x: first.x, y: Math.max(...now.map((m) => m.y + m.box.h)) + gap };
+  return put({ ...mark, at: { x: +at.x.toFixed(2), y: +Math.max(0, at.y).toFixed(2) }, size: first.size });
 }

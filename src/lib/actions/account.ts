@@ -29,7 +29,7 @@ export async function setUp(input: { name: string; email: string; password: stri
   const admin = adminDb();
   const { count, error: down } = await admin.from("profiles").select("id", { count: "exact", head: true });
   if (down) { console.error("setup:", down); return { ok: false, error: "The database isn't answering. Check the keys on the server." }; }
-  if (count) return { ok: false, error: "Latterly is already set up. Ask an administrator to add you." };
+  if (count) return { ok: false, error: "Letterly is already set up. Ask an administrator to add you." };
   await admin.rpc("expect_account", { p_email: p.data.email });
   const made = await admin.auth.admin.createUser({ email: p.data.email, password: p.data.password, email_confirm: true, user_metadata: { full_name: p.data.name } });
   if (made.error) return { ok: false, error: said(made.error.code) };

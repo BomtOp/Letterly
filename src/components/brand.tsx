@@ -1,14 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { Check, Ellipsis, Plus, Trash2, Upload } from "lucide-react";
+import { Check, Ellipsis, Eraser, Plus, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { UploadDialog, type Slot } from "./upload";
 import { Thumb } from "./doc/page-view";
 import { Button } from "./ui/button";
 import { Menu, MenuItem } from "./ui/menu";
 import type { DocumentData } from "@/engine/types";
-import { archiveAsset, makeCurrent } from "@/lib/actions/library";
+import { archiveAsset, clearBackground, makeCurrent } from "@/lib/actions/library";
 import { brandUrl } from "@/lib/assets";
 import type { Asset, College } from "@/lib/context";
 import { isOffice, type Role } from "@/lib/words";
@@ -21,6 +21,7 @@ const Tile = ({ a, title, inUse, onUpload, may, wide, current }: { a?: Asset; ti
       {a && may && <div className="absolute right-1.5 top-1.5"><Menu trigger={<Button size="icon-sm" variant="ghost" aria-label={`More for ${title}`}><Ellipsis /></Button>}>
         {onUpload && <MenuItem onSelect={onUpload}><Upload />Replace</MenuItem>}
         {current && !inUse && <MenuItem onSelect={() => run(makeCurrent({ id: a.id }), "Now in use")}><Check />Use this one</MenuItem>}
+        {!wide && <MenuItem onSelect={() => run(clearBackground({ id: a.id }), "Background removed")}><Eraser />Remove background</MenuItem>}
         <MenuItem danger onSelect={() => run(archiveAsset({ id: a.id }), "Removed. Documents already issued still show it.")}><Trash2 />Remove</MenuItem>
       </Menu></div>}
     </div>

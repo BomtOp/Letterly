@@ -47,6 +47,17 @@ describe.skipIf(!local)("who may do what", () => {
     expect(r.error).not.toBeNull(); // Supabase hides the database's reason, so check that no account came of it.
     expect((await admin.from("profiles").select("id").ilike("email", `x-${tag}@test.example`)).data).toEqual([]);
   });
+  it("lets two clubs share a letter, but never writes for a club on its own that isn't yours", async () => {
+    const clubs = ok(await admin.from("clubs").insert([{ name: `A ${tag}`, code: `A${tag}` }, { name: `B ${tag}`, code: `B${tag}` }]).select("id"))!.map((c) => c.id);
+    ok(await admin.from("profiles").update({ club_id: clubs[0] }).eq("id", ids.student).select("id"));
+    const set = async (p: { club_id?: string | null; club2_id?: string | null }) => ok(await as.student.from("documents").update(p).eq("id", doc).select("club2_id, context").single())!;
+    expect((await set({ club2_id: clubs[1] })).club2_id).toBeNull();
+    const both = await set({ club_id: clubs[0], club2_id: clubs[1] });
+    expect(both.context).toMatchObject({ club: { name: `A ${tag}` }, club2: { name: `B ${tag}` } });
+    expect((await as.student.from("documents").update({ club_id: clubs[1] }).eq("id", doc)).error).not.toBeNull();
+    expect((await set({ club_id: null })).club2_id).toBeNull();
+    ok(await admin.from("clubs").delete().in("id", clubs).select("id"));
+  });
   it("shows nothing to someone who isn't signed in", async () => {
     const anon = createClient<Database>(url, pub);
     for (const t of ["documents", "people", "profiles", "institution", "templates", "assets"] as const) expect((await anon.from(t).select("*")).data ?? []).toEqual([]);

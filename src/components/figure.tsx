@@ -1,4 +1,4 @@
-/** The small people from Cleo, redrawn for latterly. They show up where a letter changes hands, and when a page is empty. */
+/** The small people from Cleo, redrawn for letterly. They show up where a letter changes hands, and when a page is empty. */
 export type Look = { skin: string; hair: "bun" | "short" | "scarf" | "bob" | "curls"; hc: string; top: string; legs?: string; glasses?: boolean };
 const INK = "#1B1830";
 const CAP = "M17 45C12 14 34 7 50 7S88 14 83 45C77 31 64 27 50 31 36 27 23 31 17 45z";

@@ -6,7 +6,7 @@ import StarterKit from "@tiptap/starter-kit";
 import TextAlign from "@tiptap/extension-text-align";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import { resolveField } from "@/engine/fields";
-import { blocksHtml, dropEmptyLines, esc, expand, marksHtml, signaturesHtml } from "@/engine/render";
+import { blocksHtml, dropEmptyLines, esc, expand, marksSpace, signaturesHtml } from "@/engine/render";
 import type { DocumentData, Node } from "@/engine/types";
 
 /** What the page shows but the text doesn't hold: answers, logos and signatures. Views redraw when it changes. */
@@ -106,8 +106,8 @@ function pageMarks(live: Live) {
       props: {
         decorations(state) {
           const list = [...(pages.getState(state)?.breaks ?? [])];
-          const html = marksHtml(live.data.layout, live.data, live.url);
-          if (html) list.push(Decoration.widget(0, () => { const t = document.createElement("template"); t.innerHTML = html; return t.content.firstElementChild as HTMLElement; }, { side: -10, key: html, ignoreSelection: true }));
+          const html = marksSpace(live.data.layout, live.data);
+          if (html) list.push(Decoration.widget(0, () => { const t = document.createElement("template"); t.innerHTML = `<div class="doc-marks" style="display:contents">${html}</div>`; return t.content.firstElementChild as HTMLElement; }, { side: -10, key: html, ignoreSelection: true }));
           const c = live.data.context;
           state.doc.forEach((p, at) => {
             if (p.type.name !== "paragraph" || !p.childCount) return;

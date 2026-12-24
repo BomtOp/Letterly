@@ -40,11 +40,11 @@ export default async function Page({ params }: Props) {
     const [college, people] = await Promise.all([getCollege(), getPeople()]);
     const back = row.status === "rejected" ? steps?.find((a) => a.status === "rejected") : undefined;
     return <DocumentEditor key={id} id={id} initial={data} links={links} college={college} people={people} photos={await photoLinks(people.map((p) => p.photo_asset_id))} me={me} ai={aiReady()} needsRecipient={row.needs_recipient}
-      canDelete={row.status === "draft" && row.round === 0} start={{ recipient_id: row.recipient_id, club_id: row.club_id, department_id: row.department_id, letterhead_id: row.letterhead_id }} versions={versions}
+      canDelete={row.status === "draft" && row.round === 0} start={{ recipient_id: row.recipient_id, club_id: row.club_id, club2_id: row.club2_id, department_id: row.department_id, letterhead_id: row.letterhead_id }} versions={versions}
       changes={back ? { who: back.acted_by_name ?? "The reviewer", text: back.comment } : undefined} unstaffed={can.unstaffed} />;
   }
   const [owner, signed] = await Promise.all([profileNames([row.owner_id]), getSigned(row, false)]);
   return <Viewer id={id} data={{ ...data, signed }} links={links} status={row.status} can={can} owner={owner[row.owner_id] ?? ""} mine={row.owner_id === me.id} versions={versions}
     steps={(steps ?? []).map((a) => ({ name: a.name, status: a.status, who: a.acted_by_name ?? "", at: a.acted_at, comment: a.comment, override: a.override }))}
-    events={(events ?? []).map((e) => ({ id: e.id, who: e.actor_name || "Latterly", text: SAID[e.action] ?? e.action, detail: e.detail, at: e.at }))} />;
+    events={(events ?? []).map((e) => ({ id: e.id, who: e.actor_name || "Letterly", text: SAID[e.action] ?? e.action, detail: e.detail, at: e.at }))} />;
 }

@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import puppeteer, { type Browser, type Page } from "puppeteer-core";
 
 const LOCAL = [process.env.CHROMIUM_PATH, "/usr/bin/chromium", "/usr/bin/google-chrome", "/opt/pw-browsers/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"];
-const holder = globalThis as unknown as { latterlyBrowser?: Promise<Browser> };
+const holder = globalThis as unknown as { letterlyBrowser?: Promise<Browser> };
 
 async function launch(): Promise<Browser> {
   // Serverless hosts have no browser of their own. PDF_BROWSER=bundled tries that one on Linux.
@@ -15,17 +15,17 @@ async function launch(): Promise<Browser> {
 }
 
 async function browser(): Promise<Browser> {
-  const open = await holder.latterlyBrowser?.catch(() => undefined);
+  const open = await holder.letterlyBrowser?.catch(() => undefined);
   if (open?.connected) return open;
-  holder.latterlyBrowser = launch();
-  return holder.latterlyBrowser;
+  holder.letterlyBrowser = launch();
+  return holder.letterlyBrowser;
 }
 
 async function newPage(): Promise<Page> {
   try { return await (await browser()).newPage(); }
   catch {
     // A browser kept from an earlier request can die while the host sleeps. Start another, once.
-    holder.latterlyBrowser = undefined;
+    holder.letterlyBrowser = undefined;
     return (await browser()).newPage();
   }
 }

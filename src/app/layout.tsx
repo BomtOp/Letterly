@@ -10,7 +10,7 @@ import { Toaster } from "sonner";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL && `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`) || "http://localhost:3000"),
-  title: { default: "latterly. Every document. Effortlessly.", template: "%s | latterly." },
+  title: { default: "letterly. Every document. Effortlessly.", template: "%s | letterly." },
   description: "Letters, permissions, reports and circulars for your campus. Written on your letterhead, approved in order, ready to print.",
   robots: { index: false, follow: false }, // A private tool for one group.
 };
