@@ -7,7 +7,7 @@ import TextAlign from "@tiptap/extension-text-align";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import { resolveField } from "@/engine/fields";
 import { blocksHtml, dropEmptyLines, esc, expand, marksSpace, mineHtml, signaturesHtml, signSpot } from "@/engine/render";
-import type { DocumentData, Node } from "@/engine/types";
+import type { DocumentData, Layout, Node } from "@/engine/types";
 
 /** What the page shows but the text doesn't hold: answers, logos and signatures. Views redraw when it changes. */
 export class Live {
@@ -86,6 +86,22 @@ export function extensions(live: Live) {
     Table.configure({ resizable: false }), TableRow, TableHeader, TableCell,
     Field, Signatures, PageBreak, Photo, pageMarks(live),
   ];
+}
+
+/** Puts the writer's name, and so their signature, on the line the cursor is on, or below that paragraph if the line has words before it. */
+export function placeMyName(editor: Editor) {
+  const { $from } = editor.state.selection, field = { type: "field", attrs: { key: "sender.name" } };
+  const lineStart = $from.depth === 1 && $from.parent.type.name === "paragraph" && (!$from.parentOffset || $from.nodeBefore?.type.name === "hardBreak");
+  if (lineStart) editor.chain().focus().insertContent(field).run();
+  else editor.chain().focus().insertContentAt($from.depth ? $from.after(1) : editor.state.selection.to, { type: "paragraph", content: [field] }).run();
+}
+/** Someone new was asked to sign: gives the page a space for them if it has none, after the last words. */
+export function makeSignSpace(editor: Editor | null, before: Layout, after: Layout, d: DocumentData) {
+  if (!editor || after.signatures.length <= before.signatures.length) return;
+  if (after.signatures.at(-1)?.person_id === "sender" && signSpot(d)) return;
+  let has = false, end = 0;
+  editor.state.doc.forEach((n, at) => { if (n.type.name === "signatures") has = true; if (n.type.name !== "paragraph" || n.childCount) end = at + n.nodeSize; });
+  if (!has) editor.commands.insertContentAt(end, { type: "signatures", attrs: { align: "left" } });
 }
 
 export const pages = new PluginKey<{ breaks: Decoration[] }>("pages");

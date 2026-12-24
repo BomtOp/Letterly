@@ -15,7 +15,7 @@ const B = ({ label, on, children, ...p }: { label: string; on?: boolean } & Reac
 const Line = () => <span className="mx-1 h-5 w-px shrink-0 bg-line" />;
 const drop = "flex h-8.5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[9px] px-2.5 text-sm font-semibold hover:bg-sunk [&_svg]:size-4";
 
-export function Toolbar({ editor, fields, onPhoto }: { editor: Editor | null; fields: TemplateField[]; onPhoto?: (files: File[]) => void }) {
+export function Toolbar({ editor, fields, onPhoto, onSign }: { editor: Editor | null; fields: TemplateField[]; onPhoto?: (files: File[]) => void; onSign?: () => void }) {
   const file = useRef<HTMLInputElement>(null);
   const s = useEditorState({
     editor,
@@ -46,7 +46,8 @@ export function Toolbar({ editor, fields, onPhoto }: { editor: Editor | null; fi
         <MenuItem onSelect={() => c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><TableIcon />Table</MenuItem>
         {onPhoto && <MenuItem onSelect={() => file.current?.click()}><Photo />Photographs</MenuItem>}
         <MenuItem onSelect={() => c().insertContent([{ type: "pageBreak" }, { type: "paragraph" }]).run()}><FileText />Page break</MenuItem>
-        <MenuItem onSelect={() => c().insertContent({ type: "signatures", attrs: { align: "left" } }).run()}><Signature />Signatures</MenuItem>
+        {onSign && <MenuItem onSelect={onSign}><Signature />My name and signature</MenuItem>}
+        <MenuItem onSelect={() => c().insertContent({ type: "signatures", attrs: { align: "left" } }).run()}><Signature />Space for others to sign</MenuItem>
       </Menu>
       <Menu align="start" trigger={<button className={drop}><SquareDashed />Blank</button>}>
         <div className="max-h-80 overflow-y-auto">

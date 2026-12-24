@@ -89,7 +89,7 @@ export function LayoutPanel({ layout, onChange, college, people, letterheadId, o
             {people.filter((p) => !signers.some((s) => s.person_id === p.id)).map((p) => <MenuItem key={p.id} onSelect={() => set({ signatures: [...signers, { person_id: p.id }] })}><span><b className="block text-sm font-semibold">{p.name}</b><span className="text-[13px] text-mute">{p.designation}</span></span></MenuItem>)}
           </div>
         </Menu>
-        <p className="text-[13px] leading-snug text-mute">Anyone else&rsquo;s signature is added only when they approve the document. In the text, use Insert to choose where it goes.</p>
+        <p className="text-[13px] leading-snug text-mute">Anyone else&rsquo;s signature is added only when they approve the document. The space goes at the end of the page. Drag it to move it.</p>
       </Section>
       <Section title="Text">
         <div className="grid grid-cols-[1fr_5.5rem_5.5rem] items-end gap-2.5">

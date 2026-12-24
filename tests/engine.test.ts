@@ -123,6 +123,12 @@ describe("the writer's signature", () => {
     expect(html).toMatch(/<p><span class="doc-mine"[^>]*><img[^>]*><\/span><strong>Asha<\/strong><br>Coordinator<\/p>$/);
     expect(flowHtml(make("**Prepared by:**\n{{sender.name}}"), url)).toMatch(/<br><span class="doc-mine"/);
   });
+  it("goes above a name typed by hand below the closing words, and nowhere else", () => {
+    expect(flowHtml(make("I, Asha, ask for leave.\n\nYours sincerely,\n\n**asha**\nThird year"), url)).toMatch(/<p><span class="doc-mine"[^>]*><img[^>]*><\/span><strong>asha<\/strong><br>Third year<\/p>$/);
+    expect(flowHtml(make("Thanking you,\n(Asha)"), url)).toContain("doc-mine");
+    for (const none of ["**From**\nAsha\n\nPlease allow this.", "Yours sincerely,\n\nAsha Rao", "Yours sincerely,\n\n[Student Name]"]) expect(flowHtml(make(none), url)).not.toContain("doc-mine");
+    expect(flowHtml(make(`${close}\n\nAsha`), url).match(/doc-mine/g)).toHaveLength(1);
+  });
   it("stays off when it is switched off, missing, or has a space of its own", () => {
     expect(flowHtml(make(close, { layout: mergeLayout({ sign: false }) }), url)).not.toContain("doc-mine");
     expect(flowHtml(make(close, { signed: undefined }), url)).not.toContain("doc-mine");
