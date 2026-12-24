@@ -1,0 +1,13 @@
+import { redirect } from "next/navigation";
+import { Shell } from "@/components/shell";
+import { requireMe } from "@/lib/session";
+import { db } from "@/lib/supabase/server";
+import { isOffice } from "@/lib/words";
+
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const me = await requireMe();
+  const s = await db();
+  const [{ data: reviews }, { data: i }, { count }] = await Promise.all([s.rpc("my_reviews"), s.from("institution").select("short_name").single(), s.from("departments").select("id", { count: "exact", head: true })]);
+  if (!me.full_name || (!me.department_id && count && !isOffice(me.role))) redirect("/welcome");
+  return <Shell me={{ name: me.full_name, role: me.role }} waiting={reviews?.length ?? 0} college={i?.short_name ?? ""}>{children}</Shell>;
+}

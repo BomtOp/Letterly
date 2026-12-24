@@ -1,0 +1,123 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/*
+ * latterly.
+ * One rule holds the look together: ink outlines and solid shadows belong to the page you are writing and to the
+ * one thing you should do next. Everything else stays quiet.
+ */
+:root {
+  --ink: #1b1830;
+  --ink-soft: #35314f;
+  --mute: #625f78;
+  --ground: #f7f7f9;
+  --surface: #ffffff;
+  --sunk: #efeff3;
+  --line: #e6e5ec;
+  --line-strong: #cfcdd9;
+  --lead: #ff9330;
+  --ready: #27a8ff;
+  --trouble: #ff6fb1;
+  --sand: #ffe9bd;
+  --sand-soft: #fff6e0;
+  --danger: #b4234a;
+  color-scheme: light;
+}
+
+@theme inline {
+  --font-sans: "Figtree Variable", system-ui, sans-serif;
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-mute: var(--mute);
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-sunk: var(--sunk);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-lead: var(--lead);
+  --color-ready: var(--ready);
+  --color-trouble: var(--trouble);
+  --color-sand: var(--sand);
+  --color-sand-soft: var(--sand-soft);
+  --color-danger: var(--danger);
+  /* shadcn names, so its components drop in */
+  --color-background: var(--ground);
+  --color-foreground: var(--ink);
+  --color-card: var(--surface);
+  --color-popover: var(--surface);
+  --color-primary: var(--lead);
+  --color-primary-foreground: var(--ink);
+  --color-muted: var(--sunk);
+  --color-muted-foreground: var(--mute);
+  --color-accent: var(--sunk);
+  --color-destructive: var(--danger);
+  --color-border: var(--line);
+  --color-input: var(--line-strong);
+  --color-ring: var(--ink);
+  --radius-tag: 8px;
+  --radius-control: 11px;
+  --radius-panel: 18px;
+  --radius-sheet: 22px;
+  --shadow-press: 0 3px 0 var(--ink);
+  --shadow-page: 7px 7px 0 var(--ink);
+  --shadow-float: 0 1px 2px rgb(27 24 48 / 0.05), 0 12px 32px -8px rgb(27 24 48 / 0.16);
+  --ease-out-quick: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  * { border-color: var(--line); }
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 5rem; }
+  body { background: var(--ground); color: var(--ink); font-family: var(--font-sans); font-size: 15px; line-height: 1.5; font-weight: 450; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { font-weight: 700; letter-spacing: -0.022em; line-height: 1.12; text-wrap: balance; }
+  h3 { letter-spacing: -0.012em; line-height: 1.3; }
+  p { text-wrap: pretty; }
+  button, [role="button"], summary, label[for] { cursor: pointer; }
+  button:disabled { cursor: default; }
+  :focus-visible { outline: 2.5px solid var(--ink); outline-offset: 2px; border-radius: 6px; }
+  ::selection { background: var(--sand); }
+  input::-webkit-calendar-picker-indicator { opacity: 0.55; cursor: pointer; }
+}
+
+@utility tnum { font-variant-numeric: tabular-nums; }
+@utility panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-panel); }
+/* The printed dots from the older projects, faint enough to be texture. */
+@utility dots { background-image: radial-gradient(var(--line-strong) 1.3px, transparent 1.6px); background-size: 18px 18px; }
+/* The page: the one object with an outline and a solid shadow. */
+@utility paper { background: #fff; outline: 2px solid var(--ink); box-shadow: 9px 9px 0 var(--ink); }
+
+/* Fields inside the editor */
+.chip { border-radius: 3px; background: color-mix(in srgb, var(--sand) 42%, transparent); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--sand) 42%, transparent); cursor: pointer; white-space: pre-wrap; transition: background 120ms; }
+.chip:hover { background: var(--sand); }
+.chip[data-empty] { background: var(--sand); color: #6a4600; font-family: var(--font-sans); font-size: 0.86em; font-weight: 550; padding: 0 4px; }
+.ProseMirror-selectednode.chip, .chip.ProseMirror-selectednode { background: var(--sand); box-shadow: 0 0 0 1.5px var(--ink); }
+.ProseMirror { outline: none; }
+.ProseMirror .doc-signs, .ProseMirror .doc-photo { cursor: pointer; border-radius: 4px; }
+.ProseMirror .ProseMirror-selectednode.doc-signs, .ProseMirror .ProseMirror-selectednode.doc-photo { outline: 2px solid var(--ink); outline-offset: 4px; }
+.ProseMirror .doc-break { position: relative; }
+.ProseMirror .doc-break::after { content: ""; position: absolute; inset: -5px 0; border-top: 1.5px dashed var(--mute); top: 0; cursor: pointer; }
+.chip-block { display: block; }
+.chip.chip-block:not([data-empty]) { background: none; box-shadow: none; white-space: normal; }
+.chip-block > :not(.doc-spacer) { background: color-mix(in srgb, var(--sand) 26%, transparent); border-radius: 3px; }
+.chip-block > :last-child { margin-bottom: 0 !important; }
+.ProseMirror p:has(.chip-block) > :is(.ProseMirror-separator, .ProseMirror-trailingBreak) { position: absolute !important; }
+.ProseMirror p:has(.chip-block) > .ProseMirror-trailingBreak { display: none; }
+.ProseMirror p:has(.chip-block[data-gone]) { display: none; }
+.ProseMirror .doc-gone { display: none; }
+.ProseMirror .signs-none { height: 0; color: var(--mute); font: 500 13px/1 var(--font-sans); }
+.ProseMirror tr.doc-spacer td { border: 0; padding: 0; }
+.ProseMirror .selectedCell { background: var(--sand-soft); }
+.measuring .doc-spacer { display: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+/* Front page: one sheet, put together in five steps */
+.assemble .doc-page > *, .assemble .doc-flow > *, .assemble .doc-letterhead, .assemble .doc-frame, .assemble .doc-foot, .assemble .doc-sign-space img { transition: opacity 420ms var(--ease-out-quick), translate 560ms var(--ease-out-quick); }
+.assemble .doc-letterhead { opacity: 1; }
+.assemble[data-step="0"] .doc-marks, .assemble:is([data-step="0"], [data-step="1"]) .doc-flow > p,
+.assemble[data-step="2"] .doc-flow > p:nth-of-type(n + 3), .assemble:not([data-step="4"]) .doc-signs { opacity: 0; translate: 0 14px; }
+.assemble[data-step="3"] .doc-flow > p:nth-of-type(n + 3) { transition-delay: 90ms; }
+.handover-sheet { transition: translate 700ms var(--ease-out-quick); }
+.handover[data-seen="true"] .handover-sheet { animation: pass 2.6s 300ms var(--ease-out-quick) forwards; }
+@keyframes pass { 0%, 12% { translate: 0; } 42%, 58% { translate: 100% 0; } 88%, 100% { translate: 200% 0; } }

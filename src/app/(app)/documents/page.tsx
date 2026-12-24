@@ -1,0 +1,51 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { DocumentFilters } from "@/components/doc/filters";
+import { DocRow } from "@/components/doc/rows";
+import { RowMenu } from "@/components/doc/row-menu";
+import { Empty } from "@/components/empty";
+import { Head } from "@/components/shell";
+import { Button } from "@/components/ui/button";
+import { getCollege, profileNames } from "@/lib/library";
+import { requireMe } from "@/lib/session";
+import { db } from "@/lib/supabase/server";
+import { CATEGORIES, STATUSES, type Category, type Status } from "@/lib/words";
+
+export const metadata: Metadata = { title: "Documents" };
+const SIZE = 30;
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const q = await searchParams;
+  const me = await requireMe();
+  const c = await getCollege();
+  const page = Math.max(1, Math.min(500, Number.parseInt(q.page ?? "1", 10) || 1));
+  let find = (await db()).from("documents").select("id, title, status, category, updated_at, ref_no, owner_id, club_id, department_id, round", { count: "exact" });
+  if (q.whose === "mine") find = find.eq("owner_id", me.id);
+  if (q.status === "under_review") find = find.in("status", ["submitted", "under_review"]);
+  else if (q.status && Object.hasOwn(STATUSES, q.status)) find = find.eq("status", q.status as Status);
+  if (q.category && Object.hasOwn(CATEGORIES, q.category)) find = find.eq("category", q.category as Category);
+  if (c.clubs.some((x) => x.id === q.club)) find = find.eq("club_id", q.club!);
+  if (c.departments.some((x) => x.id === q.department)) find = find.eq("department_id", q.department!);
+  // Commas, brackets and quotes mean something in this filter, and % and _ are wildcards, so none of them get through.
+  for (const word of (q.q ?? "").replace(/[%_,()"\\*]/g, " ").trim().split(/\s+/).filter(Boolean).slice(0, 6)) find = find.or(`title.ilike.%${word}%,plain_text.ilike.%${word}%,ref_no.ilike.%${word}%`);
+  const { data, count } = await find.order("updated_at", { ascending: false }).range((page - 1) * SIZE, page * SIZE - 1);
+  const names = await profileNames((data ?? []).map((d) => d.owner_id));
+  const filtered = Object.entries(q).some(([k, v]) => v && k !== "page");
+  const last = Math.max(1, Math.ceil((count ?? 0) / SIZE));
+  const to = (n: number) => `/documents?${new URLSearchParams({ ...Object.fromEntries(Object.entries(q).filter((e): e is [string, string] => !!e[1])), page: String(n) })}`;
+  return (
+    <>
+      <Head title="Documents" />
+      <DocumentFilters value={{ q: q.q ?? "", status: q.status ?? "", category: q.category ?? "", club: q.club ?? "", department: q.department ?? "", whose: q.whose ?? "" }} clubs={c.clubs} departments={c.departments} />
+      <div className="panel overflow-hidden">
+        {data?.length ? <ul className="divide-y divide-line">{data.map((d) => (
+          <DocRow key={d.id} d={{ ...d, owner: d.owner_id === me.id ? null : names[d.owner_id], unit: c.clubs.find((x) => x.id === d.club_id)?.name ?? null }}
+            menu={<RowMenu id={d.id} canDelete={d.owner_id === me.id && d.status === "draft" && d.round === 0} />} />
+        ))}</ul> : filtered ? <Empty title="Nothing matches" action={<Button asChild><Link href="/documents">Clear filters</Link></Button>}>Try fewer words, or a different filter.</Empty>
+          : <Empty title="No documents yet" action={<Button asChild><Link href="/documents/new">Start one</Link></Button>}>Everything you write stays here, from first draft to issued copy.</Empty>}
+      </div>
+      {last > 1 && <nav aria-label="Pages" className="mt-5 flex items-center justify-center gap-4 text-sm font-semibold">
+        {page > 1 ? <Button asChild size="sm"><Link href={to(page - 1)}>Newer</Link></Button> : null}<span className="tnum text-mute">Page {page} of {last}</span>{page < last ? <Button asChild size="sm"><Link href={to(page + 1)}>Older</Link></Button> : null}
+      </nav>}
+    </>
+  );
+}
