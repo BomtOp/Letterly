@@ -5,6 +5,8 @@ const config: NextConfig = {
   poweredByHeader: false,
   agentRules: false,
   devIndicators: false,
+  // In development Next prints what each form sends, passwords included.
+  logging: { serverFunctions: false },
   serverExternalPackages: ["puppeteer-core", "@sparticuz/chromium", "sharp"],
   // The PDF embeds these fonts, reading them from disk, and needs a browser on hosts that have none.
   // The star stands for [id], which would be read as a pattern here.
