@@ -1,0 +1,83 @@
+import "server-only";
+import { cache } from "react";
+import type { Database } from "./database.types";
+import { cleanContent } from "@/engine/clean";
+import { mergeLayout } from "@/engine/layout";
+import type { Context, DocumentData, TemplateField, Values } from "@/engine/types";
+import { adminDb, db } from "./supabase/server";
+import { day } from "./utils";
+
+export type DocumentRow = Database["public"]["Tables"]["documents"]["Row"];
+export type Abilities = Partial<Record<"edit" | "withdraw" | "review" | "override" | "issue", boolean>> & { unstaffed?: string | null };
+
+export function toData(row: DocumentRow, files: DocumentData["files"] = {}, signed?: DocumentData["signed"]): DocumentData {
+  return {
+    title: row.title, content: cleanContent(row.content), fields: row.fields as unknown as TemplateField[], values: row.field_values as Values,
+    layout: mergeLayout(row.layout), context: row.context as Context, date: row.doc_date, ref: row.ref_no, files, signed,
+  };
+}
+
+export const getDocument = cache(async (id: string) => {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const supabase = await db();
+  const [{ data: row }, { data: files }, { data: can }] = await Promise.all([
+    supabase.from("documents").select("*").eq("id", id).maybeSingle(),
+    supabase.from("document_files").select("id, path, width, height").eq("document_id", id),
+    supabase.rpc("document_abilities", { p_document: id }),
+  ]);
+  if (!row) return null;
+  return { row, can: (can ?? {}) as Abilities, files: Object.fromEntries((files ?? []).map((f) => [f.id, { path: f.path, w: f.width, h: f.height }])) as DocumentData["files"] };
+});
+
+/** Short-lived links to a document's photographs, for people who can already open the document. */
+export async function fileLinks(files: DocumentData["files"]): Promise<Record<string, string>> {
+  const paths = Object.values(files).map((f) => f.path);
+  if (!paths.length) return {};
+  const { data } = await adminDb().storage.from("documents").createSignedUrls(paths, 60 * 60 * 6);
+  return Object.fromEntries((data ?? []).flatMap((d) => (d.path && d.signedUrl ? [[d.path, d.signedUrl]] : [])));
+}
+
+/**
+ * Who has signed. A signature only ever appears for someone who approved this round of this document while signed in as
+ * themselves, and the picture itself never leaves the server except inside a finished PDF.
+ */
+export async function getSigned(row: DocumentRow, withImages: boolean): Promise<NonNullable<DocumentData["signed"]>> {
+  if (row.status !== "approved" && row.status !== "issued") return {};
+  const admin = adminDb();
+  const { data: steps } = await admin.from("approvals").select("role, acted_by, acted_by_name, acted_at, override")
+    .eq("document_id", row.id).eq("round", row.round).eq("status", "approved").order("position");
+  const ids = [...new Set((steps ?? []).flatMap((s) => (s.acted_by ? [s.acted_by] : [])))];
+  if (!steps || !ids.length) return {};
+  const { data: people } = await admin.from("people").select("id, name, profile_id, signature:assets!people_signature_asset_id_fkey(path, archived)").in("profile_id", ids).eq("active", true);
+  const out: NonNullable<DocumentData["signed"]> = {};
+  for (const s of steps) {
+    const person = people?.find((p) => p.profile_id === s.acted_by);
+    let image: string | undefined;
+    if (withImages && person?.signature && !person.signature.archived) {
+      const { data } = await admin.storage.from("signatures").download(person.signature.path);
+      if (data) image = `data:image/png;base64,${Buffer.from(await data.arrayBuffer()).toString("base64")}`;
+    }
+    const mark = { image, name: s.acted_by_name ?? "", on: day(s.acted_at!) };
+    if (person) out[person.id] ??= mark;
+    // A Super Admin standing in for a step didn't sign as that office.
+    if (s.role && !s.override) out[`role:${s.role}`] ??= mark;
+  }
+  return out;
+}
+
+/** Every picture a finished document needs, read once on the server. */
+export async function loadImages(d: DocumentData): Promise<Map<string, Buffer>> {
+  const admin = adminDb();
+  const c = d.context;
+  const brand = [c.letterhead, c.college_logo, c.department?.logo, c.club?.logo, ...Object.values(c.assets ?? {})].flatMap((a) => (a ? [a.path] : []));
+  const used = new Set(d.content.content.filter((n) => n.type === "photo").map((n) => String(n.attrs?.id)));
+  const files = Object.entries(d.files).filter(([id]) => used.has(id)).map(([, f]) => f.path);
+  const out = new Map<string, Buffer>();
+  await Promise.all([...[...new Set(brand)].map((p) => ["brand", p] as const), ...files.map((p) => ["documents", p] as const)].map(async ([bucket, path]) => {
+    const { data } = await admin.storage.from(bucket).download(path);
+    if (data) out.set(path, Buffer.from(await data.arrayBuffer()));
+  }));
+  return out;
+}
+export const dataUrls = (images: Map<string, Buffer>) =>
+  new Map([...images].map(([p, b]) => [p, `data:image/${b[0] === 0xff ? "jpeg" : "png"};base64,${b.toString("base64")}`]));

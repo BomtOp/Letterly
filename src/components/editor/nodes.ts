@@ -1,0 +1,140 @@
+import { Extension, Node as TNode, mergeAttributes, type Editor } from "@tiptap/core";
+import { Plugin, PluginKey, NodeSelection } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import type { Node as PMNode } from "@tiptap/pm/model";
+import StarterKit from "@tiptap/starter-kit";
+import TextAlign from "@tiptap/extension-text-align";
+import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
+import { resolveField } from "@/engine/fields";
+import { blocksHtml, dropEmptyLines, esc, expand, marksHtml, signaturesHtml } from "@/engine/render";
+import type { DocumentData, Node } from "@/engine/types";
+
+/** What the page shows but the text doesn't hold: answers, logos and signatures. Views redraw when it changes. */
+export class Live {
+  private views = new Set<() => void>();
+  onPick: (key: string) => void = () => {};
+  constructor(public data: DocumentData, public url: (path: string) => string) {}
+  show(data: DocumentData, url: (path: string) => string, onPick: (key: string) => void) { this.data = data; this.url = url; this.onPick = onPick; }
+  add(draw: () => void) { this.views.add(draw); return () => void this.views.delete(draw); }
+  redraw() { this.views.forEach((d) => d()); }
+}
+
+type ViewProps = { node: PMNode; getPos: () => number | undefined; editor: Editor };
+function drawn(tag: "span" | "div", live: Live, draw: (dom: HTMLElement, node: PMNode, p: ViewProps) => void) {
+  return (p: ViewProps) => {
+    const dom = document.createElement(tag);
+    let node = p.node;
+    const run = () => draw(dom, node, p);
+    const off = live.add(run);
+    run();
+    return { dom, ignoreMutation: () => true, destroy: off, update(next: PMNode) { if (next.type !== node.type) return false; node = next; run(); return true; } };
+  };
+}
+
+export function extensions(live: Live) {
+  const Field = TNode.create({
+    name: "field", group: "inline", inline: true, atom: true, selectable: true, draggable: true,
+    addAttributes: () => ({ key: { default: "", parseHTML: (e: HTMLElement) => e.dataset.key, renderHTML: (a: Record<string, unknown>) => ({ "data-key": a.key }) } }),
+    parseHTML: () => [{ tag: "span[data-key]" }],
+    renderHTML: ({ HTMLAttributes }) => ["span", mergeAttributes(HTMLAttributes)],
+    renderText: ({ node }) => resolveField(node.attrs.key, live.data).text,
+    addNodeView: () => drawn("span", live, (dom, node, { getPos, editor }) => {
+      const d = live.data, key = String(node.attrs.key), r = resolveField(key, d), f = d.fields.find((x) => x.key === key);
+      dom.className = "chip";
+      dom.dataset.key = key;
+      dom.title = r.label;
+      for (const k of ["empty", "gone"]) delete dom.dataset[k];
+      const pos = getPos();
+      const parent = pos === undefined ? null : editor.state.doc.resolve(Math.min(pos, editor.state.doc.content.size)).parent;
+      if (f?.type === "textarea" && parent?.type.name === "paragraph" && parent.childCount === 1) {
+        dom.classList.add("chip-block");
+        if (r.text) { dom.innerHTML = blocksHtml(expand([{ type: "paragraph", content: [{ type: "field", attrs: { key } }] }], d), d, live.url); return; }
+        if (!f.required) dom.dataset.gone = "";
+      }
+      if (r.text) dom.innerHTML = esc(r.text).replace(/\n/g, "<br>");
+      else { dom.textContent = r.label; dom.dataset.empty = ""; }
+    }),
+  });
+  const Signatures = TNode.create({
+    name: "signatures", group: "block", atom: true, selectable: true, draggable: true,
+    addAttributes: () => ({ align: { default: "left" } }),
+    parseHTML: () => [{ tag: "div[data-signatures]", getAttrs: (e) => ({ align: e.dataset.signatures }) }],
+    renderHTML: ({ node }) => ["div", { "data-signatures": node.attrs.align }],
+    addNodeView: () => drawn("div", live, (dom, node) => {
+      const html = signaturesHtml(live.data, node.attrs.align);
+      dom.innerHTML = html || `<div class="signs-none">Choose who signs under Layout</div>`;
+    }),
+  });
+  const PageBreak = TNode.create({
+    name: "pageBreak", group: "block", atom: true, selectable: true,
+    parseHTML: () => [{ tag: "div.doc-break" }], renderHTML: () => ["div", { class: "doc-break" }],
+  });
+  const Photo = TNode.create({
+    name: "photo", group: "block", atom: true, selectable: true, draggable: true,
+    addAttributes: () => ({ id: { default: "" }, alt: { default: "" } }),
+    parseHTML: () => [{ tag: "div[data-photo]", getAttrs: (e) => ({ id: e.dataset.photo }) }],
+    renderHTML: ({ node }) => ["div", { "data-photo": node.attrs.id }],
+    addNodeView: () => drawn("div", live, (dom, node) => {
+      const f = live.data.files[node.attrs.id];
+      const html = f ? `<div class="doc-photo"><img src="${esc(live.url(f.path))}" alt="${esc(node.attrs.alt)}" width="${f.w}" height="${f.h}"></div>` : "";
+      if (dom.innerHTML !== html) dom.innerHTML = html;
+    }),
+  });
+  return [
+    StarterKit.configure({ heading: { levels: [1, 2] }, link: false, code: false, codeBlock: false, blockquote: false, trailingNode: false, dropcursor: { color: "#1b1830", width: 2 } }),
+    TextAlign.configure({ types: ["heading", "paragraph"], alignments: ["left", "center", "right", "justify"] }),
+    Table.configure({ resizable: false }), TableRow, TableHeader, TableCell,
+    Field, Signatures, PageBreak, Photo, pageMarks(live),
+  ];
+}
+
+export const pages = new PluginKey<{ breaks: Decoration[] }>("pages");
+/** Draws the logos beside the first lines, opens the gaps between pages, and hides address lines with nothing in them. */
+function pageMarks(live: Live) {
+  return Extension.create({
+    name: "pages",
+    addProseMirrorPlugins: () => [new Plugin<{ breaks: Decoration[] }>({
+      key: pages,
+      state: {
+        init: () => ({ breaks: [] }),
+        apply: (tr, old) => {
+          const next = tr.getMeta(pages) as Decoration[] | undefined;
+          if (next) return { breaks: next };
+          return tr.docChanged ? { breaks: DecorationSet.create(tr.before, old.breaks).map(tr.mapping, tr.doc).find() } : old;
+        },
+      },
+      props: {
+        decorations(state) {
+          const list = [...(pages.getState(state)?.breaks ?? [])];
+          const html = marksHtml(live.data.layout, live.data, live.url);
+          if (html) list.push(Decoration.widget(0, () => { const t = document.createElement("template"); t.innerHTML = html; return t.content.firstElementChild as HTMLElement; }, { side: -10, key: html, ignoreSelection: true }));
+          const c = live.data.context;
+          state.doc.forEach((p, at) => {
+            if (p.type.name !== "paragraph" || !p.childCount) return;
+            const nodes: (Node & { i: number })[] = [];
+            const spots: [number, number][] = [];
+            p.forEach((n, off, i) => { nodes.push({ type: n.type.name, attrs: n.attrs, text: n.text, i }); spots.push([at + 1 + off, at + 1 + off + n.nodeSize]); });
+            const kept = new Set(dropEmptyLines(nodes, live.data).map((n) => (n as { i?: number }).i));
+            nodes.forEach((n, k) => {
+              if (kept.has(n.i) || (n.type === "field" && !c.recipient && String(n.attrs?.key).startsWith("recipient."))) return;
+              if (n.type === "hardBreak") {
+                // The break before a missing line goes with it.
+                const line = nodes.slice(k + 1, nodes.findIndex((x, j) => j > k && x.type === "hardBreak") === -1 ? undefined : nodes.findIndex((x, j) => j > k && x.type === "hardBreak"));
+                if (!line.some((x) => x.type === "field") || line.some((x) => kept.has(x.i))) return;
+                if (!c.recipient && line.some((x) => String(x.attrs?.key).startsWith("recipient."))) return;
+              }
+              list.push(Decoration.node(spots[k][0], spots[k][1], { class: "doc-gone" }));
+            });
+          });
+          return DecorationSet.create(state.doc, list);
+        },
+        handleClickOn(view, _pos, node, nodePos, _e, direct) {
+          if (!direct || node.type.name !== "field") return false;
+          view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, nodePos)));
+          live.onPick(node.attrs.key);
+          return true;
+        },
+      },
+    })],
+  });
+}
