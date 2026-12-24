@@ -37,19 +37,34 @@ export async function fileLinks(files: DocumentData["files"]): Promise<Record<st
   return Object.fromEntries((data ?? []).flatMap((d) => (d.path && d.signedUrl ? [[d.path, d.signedUrl]] : [])));
 }
 
+/** A profile's own signature, as a picture to put on a page. Ask only for the person signed in, or for the writer of a finished PDF. */
+export async function ownSignature(asset: string | null): Promise<string | undefined> {
+  if (!asset) return;
+  const admin = adminDb();
+  const { data: a } = await admin.from("assets").select("path").eq("id", asset).eq("bucket", "signatures").eq("archived", false).maybeSingle();
+  const { data } = a ? await admin.storage.from("signatures").download(a.path) : { data: null };
+  return data ? `data:image/png;base64,${Buffer.from(await data.arrayBuffer()).toString("base64")}` : undefined;
+}
+
 /**
- * Who has signed. A signature only ever appears for someone who approved this round of this document while signed in as
+ * Who has signed. Apart from the writer's own, a signature only ever appears for someone who approved this round of this document while signed in as
  * themselves, and the picture itself never leaves the server except inside a finished PDF.
  */
 export async function getSigned(row: DocumentRow, withImages: boolean): Promise<NonNullable<DocumentData["signed"]>> {
-  if (row.status !== "approved" && row.status !== "issued") return {};
+  const out: NonNullable<DocumentData["signed"]> = {};
   const admin = adminDb();
+  // The writer signs their own letter by writing it. Nobody else can edit it, so nobody else can put their signature on one.
+  const { data: owner } = await admin.from("profiles").select("full_name, signature_asset_id").eq("id", row.owner_id).maybeSingle();
+  if (owner?.signature_asset_id) {
+    const image = withImages ? await ownSignature(owner.signature_asset_id) : undefined;
+    if (image || !withImages) out.sender = { image, name: owner.full_name, on: "" };
+  }
+  if (row.status !== "approved" && row.status !== "issued") return out;
   const { data: steps } = await admin.from("approvals").select("role, acted_by, acted_by_name, acted_at, override")
     .eq("document_id", row.id).eq("round", row.round).eq("status", "approved").order("position");
   const ids = [...new Set((steps ?? []).flatMap((s) => (s.acted_by ? [s.acted_by] : [])))];
-  if (!steps || !ids.length) return {};
+  if (!steps || !ids.length) return out;
   const { data: people } = await admin.from("people").select("id, name, profile_id, signature:assets!people_signature_asset_id_fkey(path, archived)").in("profile_id", ids).eq("active", true);
-  const out: NonNullable<DocumentData["signed"]> = {};
   for (const s of steps) {
     const person = people?.find((p) => p.profile_id === s.acted_by);
     let image: string | undefined;

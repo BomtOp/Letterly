@@ -67,7 +67,7 @@ export function LogoHandles({ layout, context, scale, onLayout }: { layout: Layo
       {marks.map((m) => (
         <div key={m.index} className="group absolute" style={{ left: `${m.x}mm`, top: `${m.y}mm`, width: `${m.box.w}mm`, height: `${m.box.h}mm` }}>
           <button type="button" {...on(m, false)} aria-label={`Move ${m.name} logo. Drag it, or use the arrow keys.`} title="Drag to move"
-            className="absolute inset-0 cursor-grab touch-none rounded-[3px] outline-2 outline-offset-2 outline-transparent hover:outline-ink/35 focus-visible:outline-ink active:cursor-grabbing active:outline-ink" />
+            className="absolute inset-0 cursor-grab touch-none rounded-[3px] active:cursor-grabbing" />
           <button type="button" {...on(m, true)} aria-label={`Resize ${m.name} logo. Drag it, or use the arrow keys.`} title="Drag to resize"
             className="absolute -bottom-3 -right-3 grid size-6 cursor-nwse-resize touch-none place-items-center opacity-0 transition-opacity duration-100 focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
             <span className="size-3 rounded-full border-2 border-ink bg-white" />

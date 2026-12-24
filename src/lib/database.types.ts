@@ -361,14 +361,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "active": boolean,"club_id": string | null,"created_at": string,"department_id": string | null,"designation": string,"email": string,"full_name": string,"id": string,"phone": string,"role": Database["public"]['Enums']["app_role"],"roll_no": string,"year_section": string
+                    "active": boolean,"club_id": string | null,"created_at": string,"department_id": string | null,"designation": string,"email": string,"full_name": string,"id": string,"phone": string,"role": Database["public"]['Enums']["app_role"],"roll_no": string,"signature_asset_id": string | null,"year_section": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"club_id"?: string | null,"created_at"?: string,"department_id"?: string | null,"designation"?: string,"email": string,"full_name"?: string,"id": string,"phone"?: string,"role"?: Database["public"]['Enums']["app_role"],"roll_no"?: string,"year_section"?: string
+                    "active"?: boolean,"club_id"?: string | null,"created_at"?: string,"department_id"?: string | null,"designation"?: string,"email": string,"full_name"?: string,"id": string,"phone"?: string,"role"?: Database["public"]['Enums']["app_role"],"roll_no"?: string,"signature_asset_id"?: string | null,"year_section"?: string
                   }
                   Update: {
-                    "active"?: boolean,"club_id"?: string | null,"created_at"?: string,"department_id"?: string | null,"designation"?: string,"email"?: string,"full_name"?: string,"id"?: string,"phone"?: string,"role"?: Database["public"]['Enums']["app_role"],"roll_no"?: string,"year_section"?: string
+                    "active"?: boolean,"club_id"?: string | null,"created_at"?: string,"department_id"?: string | null,"designation"?: string,"email"?: string,"full_name"?: string,"id"?: string,"phone"?: string,"role"?: Database["public"]['Enums']["app_role"],"roll_no"?: string,"signature_asset_id"?: string | null,"year_section"?: string
                   }
                   Relationships: [
                     {
@@ -382,6 +382,12 @@ isOneToOne: false
       columns: ["department_id"]
 isOneToOne: false
       referencedRelation: "departments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "profiles_signature_asset_id_fkey"
+      columns: ["signature_asset_id"]
+isOneToOne: false
+      referencedRelation: "assets"
       referencedColumns: ["id"]
     }
                   ]

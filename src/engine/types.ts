@@ -41,6 +41,8 @@ export type Layout = {
   marksBox: { show: boolean; side: "right" | "left"; top: number; edge: number; height: number; gap: number };
   frame: { show: boolean; inset: Sides };
   footer: { show: boolean; text: string; pageNumbers: boolean; align: "left" | "center" | "right"; bottom: number };
+  /** Put the writer's own signature above their name. */
+  sign: boolean;
   /** Either a person from the directory (or "sender"), or an office such as "hod" with the words to print under its space. */
   signatures: { person_id?: string; role?: string; label?: string }[];
 };

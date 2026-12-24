@@ -16,6 +16,22 @@ const span = (n: Node, k: string) => {
   return Number.isInteger(v) && v > 1 && v < 30 ? ` ${k.toLowerCase()}="${v}"` : "";
 };
 
+/** The writer's name in the closing lines, where their signature goes: the last one that starts a line of its own. */
+export function signSpot(d: DocumentData): Node | null {
+  if (!d.layout.sign || !d.signed?.sender) return null;
+  const blocks = d.content.content;
+  // A letter with a space for the writer among its signatures is signed there instead.
+  if (blocks.some((n) => n.type === "signatures") && d.context.signatories?.some((s) => s.person_id === "sender")) return null;
+  for (const n of [...blocks].reverse()) {
+    if (n.type !== "paragraph") continue;
+    const at = (n.content ?? []).findLastIndex((c, i, all) => c.type === "field" && c.attrs?.key === "sender.name" && (!i || all[i - 1].type === "hardBreak"));
+    if (at >= 0) return n.content![at];
+  }
+  return null;
+}
+export const mineHtml = (mark: { image?: string; name?: string }) =>
+  `<span class="doc-mine" contenteditable="false">${mark.image ? `<img src="${esc(mark.image)}" alt="Signature">` : `<small>Signed by ${esc(mark.name)}</small>`}</span>`;
+
 /** An address line such as the recipient's department disappears when there is nothing to put in it. */
 export function dropEmptyLines(nodes: Node[], d: DocumentData): Node[] {
   if (!nodes.some((n) => n.type === "field")) return nodes;
@@ -54,7 +70,8 @@ function render(n: Node, d: DocumentData, url: AssetUrl): string {
     case "field": {
       const r = resolveField(String(n.attrs?.key ?? ""), d);
       const html = r.text ? esc(r.text).replace(/\n/g, "<br>") : `<span class="doc-blank">${"_".repeat(16)}</span>`;
-      return (n.marks ?? []).reduce((s, m) => (Object.hasOwn(TAG, m.type) ? `<${TAG[m.type]}>${s}</${TAG[m.type]}>` : s), html);
+      const text = (n.marks ?? []).reduce((s, m) => (Object.hasOwn(TAG, m.type) ? `<${TAG[m.type]}>${s}</${TAG[m.type]}>` : s), html);
+      return n.attrs?.key === "sender.name" && n === signSpot(d) ? mineHtml(d.signed!.sender) + text : text;
     }
     case "hardBreak": return "<br>";
     case "paragraph": return `<p${alignStyle(n)}>${dropEmptyLines(n.content ?? [], d).map((c) => render(c, d, url)).join("")}</p>`;
@@ -78,12 +95,12 @@ function render(n: Node, d: DocumentData, url: AssetUrl): string {
   }
 }
 
-export function signaturesHtml(d: Pick<DocumentData, "context" | "signed">, align: string): string {
+export function signaturesHtml(d: Pick<DocumentData, "context" | "signed" | "layout">, align: string): string {
   const all = d.context.signatories ?? [];
   if (!all.length) return "";
   return `<div class="doc-signs" data-align="${esc(align)}">${all.map((s) => {
-    const mark = d.signed?.[s.person_id];
-    const space = mark?.image ? `<img src="${esc(mark.image)}" alt="Signature">` : mark ? `<small>Approved by ${esc(s.name || mark.name)}<br>${esc(mark.on)}</small>` : "";
+    const own = s.person_id === "sender", mark = own && !d.layout.sign ? undefined : d.signed?.[s.person_id];
+    const space = mark?.image ? `<img src="${esc(mark.image)}" alt="Signature">` : mark ? own ? `<small>Signed by ${esc(s.name)}</small>` : `<small>Approved by ${esc(s.name || mark.name)}<br>${esc(mark.on)}</small>` : "";
     return `<div class="doc-sign"><div class="doc-sign-space">${space}</div>${s.name ? `<b>${esc(s.name)}</b>${esc(s.line)}` : `<b>${esc(s.line)}</b>`}</div>`;
   }).join("")}</div>`;
 }
