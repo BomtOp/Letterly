@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Check, CloudOff, Download, Ellipsis, History, LoaderCircle, PanelsTopLeft, Printer, Send, Sparkles, TextCursorInput, Trash2, TriangleAlert, FileText, FileType2 } from "lucide-react";
 import { toast } from "sonner";
 import { useCanvas } from "./canvas";
+import { makeSignSpace, placeMyName } from "./nodes";
 import { Toolbar } from "./toolbar";
 import { FieldInput, fieldsDone, PersonPicker } from "./fields-panel";
 import { LayoutPanel, Section } from "./layout-panel";
@@ -117,6 +118,14 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
   }, [router]);
   const { editor, node: canvas } = useCanvas({ data, links, content: initial.content, onChange: (c) => { setContent(c); change({ content: c }); }, onPick, onLayout });
 
+  const onSign = () => {
+    if (!editor) return;
+    if (!signature) return void toast("Add your signature to your details first.", { action: { label: "Open", onClick: () => router.push("/account") } });
+    if (!layout.sign) onLayout({ ...layout, sign: true });
+    if (layout.signatures.some((s) => s.person_id === "sender") && content.content.some((n) => n.type === "signatures")) return void toast("Your signature is already in the space for signatures.");
+    placeMyName(editor);
+  };
+
   const left = missing(data, needsRecipient);
   const need = initial.fields.filter((f) => f.required).length + (needsRecipient ? 1 : 0);
   const done = fieldsDone(initial.fields, values) + (needsRecipient && pick.recipient_id ? 1 : 0);
@@ -190,7 +199,7 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", tab !== "page" && "max-lg:hidden")}>
-          <Toolbar editor={editor} fields={initial.fields} onPhoto={addPhotos} />
+          <Toolbar editor={editor} fields={initial.fields} onPhoto={addPhotos} onSign={onSign} />
           {canvas}
         </div>
         <aside className={cn("flex min-h-0 flex-col border-line max-lg:flex-1 lg:w-[23.5rem] lg:border-l", tab === "page" && "max-lg:hidden")}>
@@ -214,7 +223,7 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
                 {mine.length > 0 && <p className="rounded-control bg-sand-soft p-3.5 text-sm">This letter also uses {mine.map((k) => resolveField(k, data).label.toLowerCase()).join(", ")}. <Link href="/account" className="font-semibold underline underline-offset-4">Add it to your details</Link></p>}
               </div>
             </div>
-            {tab === "layout" && <LayoutPanel layout={layout} onChange={onLayout} college={college} people={people} letterheadId={pick.letterhead_id} onLetterhead={onLetterhead} context={data.context} canDrag canSign={!!signature} />}
+            {tab === "layout" && <LayoutPanel layout={layout} onChange={(l) => { makeSignSpace(editor, layout, l, data); onLayout(l); }} college={college} people={people} letterheadId={pick.letterhead_id} onLetterhead={onLetterhead} context={data.context} canDrag canSign={!!signature} />}
             <div hidden={tab !== "write"}><WritePanel id={id} editor={editor} fields={initial.fields} ready={ai} onValues={(v) => setValues((old) => { const next = { ...old, ...v }; change({ values: next }); return next; })} /></div>
             {tab === "history" && <Section title="Versions"><HistoryPanel id={id} versions={versions} before={flush} canRestore /></Section>}
           </div>

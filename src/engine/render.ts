@@ -16,7 +16,27 @@ const span = (n: Node, k: string) => {
   return Number.isInteger(v) && v > 1 && v < 30 ? ` ${k.toLowerCase()}="${v}"` : "";
 };
 
-/** The writer's name in the closing lines, where their signature goes: the last one that starts a line of its own. */
+const CLOSING = /^\W*(yours|sincerely|faithfully|respectfully|thank|regards|(with|warm|best|kind)\b.*\bregards)/i;
+const plain = (s: string) => s.replace(/[\s.]+/g, " ").trim().toLowerCase();
+/** A name somebody typed instead of using the blank: alone on its line, below "Yours sincerely" or the like. */
+function typedName(blocks: Node[], name: string): Node | null {
+  if (!plain(name)) return null;
+  let closed = false, spot: Node | null = null;
+  for (const n of blocks) {
+    if (n.type !== "paragraph") continue;
+    const lines: Node[][] = [[]];
+    for (const c of n.content ?? []) c.type === "hardBreak" ? lines.push([]) : lines.at(-1)!.push(c);
+    for (const line of lines) {
+      if (!line.length || line.some((c) => c.type !== "text")) continue;
+      const text = line.map((c) => c.text ?? "").join("");
+      if (closed && plain(text.replace(/^[\s(]+|[\s),]+$/g, "")) === plain(name)) spot = line[0];
+      else if (CLOSING.test(text)) closed = true;
+    }
+  }
+  return spot;
+}
+
+/** Where the writer's signature goes: their name in the closing lines, the last one that starts a line of its own. */
 export function signSpot(d: DocumentData): Node | null {
   if (!d.layout.sign || !d.signed?.sender) return null;
   const blocks = d.content.content;
@@ -27,7 +47,7 @@ export function signSpot(d: DocumentData): Node | null {
     const at = (n.content ?? []).findLastIndex((c, i, all) => c.type === "field" && c.attrs?.key === "sender.name" && (!i || all[i - 1].type === "hardBreak"));
     if (at >= 0) return n.content![at];
   }
-  return null;
+  return typedName(blocks, d.context.sender?.name ?? "");
 }
 export const mineHtml = (mark: { image?: string; name?: string }) =>
   `<span class="doc-mine" contenteditable="false">${mark.image ? `<img src="${esc(mark.image)}" alt="Signature">` : `<small>Signed by ${esc(mark.name)}</small>`}</span>`;
@@ -65,8 +85,10 @@ export function expand(nodes: Node[], d: DocumentData): Node[] {
 function render(n: Node, d: DocumentData, url: AssetUrl): string {
   const kids = () => (n.content ?? []).map((c) => render(c, d, url)).join("");
   switch (n.type) {
-    case "text":
-      return (n.marks ?? []).reduce((s, m) => (Object.hasOwn(TAG, m.type) ? `<${TAG[m.type]}>${s}</${TAG[m.type]}>` : s), esc(n.text));
+    case "text": {
+      const text = (n.marks ?? []).reduce((s, m) => (Object.hasOwn(TAG, m.type) ? `<${TAG[m.type]}>${s}</${TAG[m.type]}>` : s), esc(n.text));
+      return n === signSpot(d) ? mineHtml(d.signed!.sender) + text : text;
+    }
     case "field": {
       const r = resolveField(String(n.attrs?.key ?? ""), d);
       const html = r.text ? esc(r.text).replace(/\n/g, "<br>") : `<span class="doc-blank">${"_".repeat(16)}</span>`;

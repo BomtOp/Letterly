@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowUp, ChevronRight, CornerDownLeft, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useCanvas } from "./canvas";
+import { makeSignSpace } from "./nodes";
 import { Toolbar } from "./toolbar";
 import { LayoutPanel, Section } from "./layout-panel";
 import { Toggle } from "../ui/bits";
@@ -109,7 +110,7 @@ export function TemplateEditor({ start, initial, college, people, chains, me }: 
                 <Button className="mt-3" size="sm" onClick={add} disabled={fields.length >= 40}><Plus />Add a question</Button>
               </div>
             )}
-            {tab === "layout" && <LayoutPanel layout={layout} onChange={touch(setLayout)} college={college} people={people} letterheadId={s.letterhead_id ?? college.letterheads.find((l) => l.is_default)?.id} context={data.context} canDrag
+            {tab === "layout" && <LayoutPanel layout={layout} onChange={(l) => { makeSignSpace(editor, layout, l, data); touch(setLayout)(l); }} college={college} people={people} letterheadId={s.letterhead_id ?? college.letterheads.find((l) => l.is_default)?.id} context={data.context} canDrag
               onLetterhead={(id) => { put({ letterhead_id: id }); setLayout({ ...mergeLayout(college.letterheads.find((l) => l.id === id)?.layout), marks: layout.marks, signatures: layout.signatures, orientation: layout.orientation, size: layout.size }); }} />}
             {tab === "settings" && <>
               <Section title="About">
