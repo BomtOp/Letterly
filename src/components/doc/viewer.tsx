@@ -43,9 +43,9 @@ export function Viewer({ id, data, links, status, can, owner, steps, events, ver
   const current = steps.findIndex((s) => s.status === "pending");
   return (
     <div className="flex h-dvh flex-col bg-surface">
-      <header className="flex h-15 shrink-0 items-center gap-2 border-b border-line pl-2 pr-3 sm:gap-3 sm:pl-3">
+      <header className="flex h-16 shrink-0 items-center gap-2 border-b-[2.5px] border-ink bg-surface pl-2 pr-3 sm:gap-3 sm:pl-3">
         <Button asChild variant="ghost" size="icon"><Link href={mine ? "/documents" : "/approvals"} aria-label="Back"><ArrowLeft /></Link></Button>
-        <div className="min-w-0 flex-1 leading-tight"><h1 className="truncate text-[17px] leading-snug tracking-[-0.012em]">{data.title}</h1><p className="truncate text-[13px] text-mute">{owner}{data.ref && <span className="tnum">, {data.ref}</span>}</p></div>
+        <div className="min-w-0 flex-1 leading-tight"><h1 className="quiet truncate text-[17px] leading-snug tracking-[-0.012em]">{data.title}</h1><p className="truncate text-[13px] text-mute">{owner}{data.ref && <span className="tnum">, {data.ref}</span>}</p></div>
         <StatusTag status={status} className="mr-1 hidden sm:inline-flex" />
         <Menu trigger={<Button variant="ghost" size="icon" aria-label="More" busy={busy === "copy"}>{busy !== "copy" && <Ellipsis />}</Button>}>
           {canShare && <MenuItem onSelect={() => void sharePdf(id)}><Share />Share the PDF</MenuItem>}
@@ -59,20 +59,20 @@ export function Viewer({ id, data, links, status, can, owner, steps, events, ver
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto lg:flex lg:overflow-hidden">
         <div className="dots min-w-0 flex-1 bg-sunk px-3 py-6 sm:px-9 sm:py-9 lg:overflow-y-auto"><Pages data={data} links={links} /></div>
-        <aside className="border-line max-lg:border-t lg:w-[23.5rem] lg:overflow-y-auto lg:border-l">
+        <aside className="border-ink bg-surface max-lg:border-t-[2.5px] lg:w-[23.5rem] lg:overflow-y-auto lg:border-l-[2.5px]">
           {(can.review || can.override) && (
             <section className="border-b border-line p-5">
-              <h2 className="text-lg">{can.review ? "Your decision" : "Decide for them"}</h2>
+              <h2 className="text-[25px]">{can.review ? "Your decision" : "Decide for them"}</h2>
               {!can.review && <p className="mt-1 text-sm text-mute">It&rsquo;s waiting for {steps[current]?.name}. As a Super Admin you can step in, and the record will say so. Their signature won&rsquo;t be used.</p>}
               <Field label="Comment" optional hint="Needed if you send it back." className="mt-3.5">{(p) => <Textarea {...p} value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} />}</Field>
               <div className="mt-4 grid grid-cols-2 gap-2.5"><Button busy={busy === "no"} disabled={!!busy} onClick={() => (note.trim() ? decide(false) : setAsk("back"))}>Send back</Button><Button variant="lead" busy={busy === "yes"} disabled={!!busy} onClick={() => decide(true)}>Approve</Button></div>
             </section>
           )}
-          {data.copies && <section className="grid grid-cols-[minmax(0,1fr)] gap-3 border-b border-line p-5"><div><h2 className="text-[15px]">{data.copies.rows.length} {data.copies.rows.length === 1 ? "copy" : "copies"}</h2><p className="mt-0.5 text-sm text-mute">The page shows the first. The PDF has one for each row.</p></div><CopiesTable copies={data.copies} fields={data.fields} /></section>}
-          {(signs.list.length > 0 || (signs.canAdd && status !== "submitted" && status !== "under_review")) && <section className="grid grid-cols-[minmax(0,1fr)] gap-3 border-b border-line p-5"><h2 className="text-[15px]">Signed copy</h2><SignedCopies id={id} {...signs} /></section>}
+          {data.copies && <section className="grid grid-cols-[minmax(0,1fr)] gap-3 border-b border-line p-5"><div><h2 className="quiet text-[15px]">{data.copies.rows.length} {data.copies.rows.length === 1 ? "copy" : "copies"}</h2><p className="mt-0.5 text-sm text-mute">The page shows the first. The PDF has one for each row.</p></div><CopiesTable copies={data.copies} fields={data.fields} /></section>}
+          {(signs.list.length > 0 || (signs.canAdd && status !== "submitted" && status !== "under_review")) && <section className="grid grid-cols-[minmax(0,1fr)] gap-3 border-b border-line p-5"><h2 className="quiet text-[15px]">Signed copy</h2><SignedCopies id={id} {...signs} /></section>}
           {steps.length > 0 && (
             <section className="border-b border-line p-5">
-              <h2 className="mb-4 text-[15px]">Approval</h2>
+              <h2 className="quiet mb-4 text-[15px]">Approval</h2>
               <ol>{steps.map((s, i) => (
                 <li key={i} className="relative flex gap-3.5 pb-5 last:pb-0">
                   {i < steps.length - 1 && <span aria-hidden className={cn("absolute bottom-0 left-[10px] top-6 w-0.5", s.status === "approved" ? "bg-ink" : "bg-line")} />}
@@ -84,9 +84,9 @@ export function Viewer({ id, data, links, status, can, owner, steps, events, ver
               ))}</ol>
             </section>
           )}
-          <section className="border-b border-line p-5"><h2 className="mb-3 text-[15px]">What happened</h2>
+          <section className="border-b border-line p-5"><h2 className="quiet mb-3 text-[15px]">What happened</h2>
             <ol className="grid gap-3">{events.map((e) => <li key={e.id} className="text-sm"><b className="font-semibold">{e.who}</b> {e.text}<span className="block text-[13px] text-mute">{dayTime(e.at)}{e.detail && `. ${e.detail}`}</span></li>)}</ol></section>
-          {versions.length > 0 && <section className="grid gap-2 p-5"><h2 className="text-[15px]">Versions</h2><HistoryPanel id={id} versions={versions} links={links} /></section>}
+          {versions.length > 0 && <section className="grid gap-2 p-5"><h2 className="quiet text-[15px]">Versions</h2><HistoryPanel id={id} versions={versions} links={links} /></section>}
         </aside>
       </div>
       <Dialog open={ask === "back"} onOpenChange={(o) => !o && setAsk(null)} title="What needs to change?" footer={<><Button onClick={() => setAsk(null)}>Cancel</Button><Button variant="solid" disabled={!note.trim()} busy={busy === "no"} onClick={() => decide(false)}>Send back</Button></>}>

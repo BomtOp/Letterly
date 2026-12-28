@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/figtree";
+import "@fontsource/bangers/400.css";
 import "@fontsource/tinos/400.css";
 import "@fontsource/tinos/700.css";
 import "@fontsource/tinos/400-italic.css";
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
   description: "Letters, permissions, reports and circulars for your campus. Written on your letterhead, approved in order, ready to print.",
   robots: { index: false, follow: false }, // A private tool for one group.
 };
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#f7f7f9" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#fff2da" };
 
 export default function Root({ children }: { children: React.ReactNode }) {
   return (
@@ -23,7 +24,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
         <style dangerouslySetInnerHTML={{ __html: DOCUMENT_CSS }} />
         {children}
         <Toaster position="bottom-center" offset={24} mobileOffset={{ bottom: 88 }} toastOptions={{ unstyled: true, classNames: {
-          toast: "flex w-full items-center gap-3 rounded-[14px] bg-ink px-4 py-3 text-[15px] font-medium text-white shadow-float", actionButton: "ml-auto shrink-0 rounded-lg bg-white/15 px-3 py-1.5 text-sm font-semibold hover:bg-white/25", icon: "shrink-0" } }} />
+          toast: "flex w-full items-center gap-3 rounded-[16px] border-[2.5px] border-ink bg-surface px-4 py-3 text-[15px] font-semibold text-ink shadow-[4px_4px_0_var(--ink)]", actionButton: "ml-auto shrink-0 rounded-[10px] border-2 border-ink bg-sand px-3 py-1 text-sm font-bold", icon: "shrink-0" } }} />
       </body>
     </html>
   );

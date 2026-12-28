@@ -32,10 +32,10 @@ export function SignedCopies({ id, list, canAdd }: { id: string; list: SignedCop
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
       {list.map((c) => (
-        <div key={c.id} className="flex items-center gap-3 rounded-control border border-line py-2 pl-3 pr-1.5 text-sm">
+        <div key={c.id} className="flex items-center gap-3 rounded-control border-2 border-ink py-2 pl-3 pr-1.5 text-sm">
           <FileCheck2 className="size-5 shrink-0" />
           <a href={c.url} target="_blank" rel="noreferrer" className="min-w-0 flex-1 leading-tight hover:underline"><b className="block truncate font-semibold">{c.name}</b><span className="block truncate text-[13px] text-mute">{c.by}, {day(c.at)}</span></a>
-          {canAdd && <button type="button" aria-label={`Remove ${c.name}`} onClick={() => setDrop(c)} className="grid size-8 shrink-0 place-items-center rounded-lg text-mute hover:bg-sunk hover:text-ink"><X className="size-4" /></button>}
+          {canAdd && <button type="button" aria-label={`Remove ${c.name}`} onClick={() => setDrop(c)} className="grid size-8 shrink-0 place-items-center rounded-lg text-mute hover:bg-sand-soft hover:text-ink"><X className="size-4" /></button>}
         </div>
       ))}
       {canAdd && <>

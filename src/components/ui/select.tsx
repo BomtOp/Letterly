@@ -19,10 +19,10 @@ export function Select({ value, onChange, options, none, placeholder = "Choose",
         <S.Value placeholder={placeholder} /><S.Icon><ChevronDown className="size-4 text-mute" /></S.Icon>
       </S.Trigger>
       <S.Portal>
-        <S.Content position="popper" sideOffset={5} className="z-60 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) origin-(--radix-select-content-transform-origin) overflow-hidden rounded-[14px] border border-line bg-surface shadow-float duration-150 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-97">
+        <S.Content position="popper" sideOffset={5} className="z-60 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) origin-(--radix-select-content-transform-origin) overflow-hidden rounded-[16px] border-[2.5px] border-ink bg-surface shadow-float duration-150 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-97">
           <S.Viewport className="max-h-80 p-1.5">
             {all.map((o) => (
-              <S.Item key={o.value} value={o.value} className="relative flex cursor-pointer select-none items-center rounded-[9px] py-2 pl-3 pr-9 text-[15px] outline-none data-highlighted:bg-sunk data-[state=checked]:font-semibold">
+              <S.Item key={o.value} value={o.value} className="relative flex cursor-pointer select-none items-center rounded-[9px] py-2 pl-3 pr-9 text-[15px] font-medium outline-none data-highlighted:bg-sand-soft data-[state=checked]:font-semibold">
                 <div><S.ItemText>{o.label}</S.ItemText>{o.note && <p className="text-[13px] font-normal text-mute">{o.note}</p>}</div>
                 <S.ItemIndicator className="absolute right-3"><Check className="size-4" /></S.ItemIndicator>
               </S.Item>

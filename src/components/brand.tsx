@@ -29,7 +29,7 @@ const Tile = ({ a, title, inUse, onUpload, may, wide, current }: { a?: Asset; ti
   </li>
 );
 const Shelf = ({ title, under, children, action }: { title: string; under: string; children: React.ReactNode; action?: React.ReactNode }) => (
-  <section className="mb-12"><div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-xl">{title}</h2><p className="text-mute">{under}</p></div>{action}</div>{children}</section>
+  <section className="mb-12"><div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><h2 className="tape">{title}</h2><p className="mt-3 text-mute">{under}</p></div>{action}</div>{children}</section>
 );
 
 type Unit = { id: string; name: string; code: string; logo_asset_id: string | null };
@@ -46,7 +46,7 @@ export function Brand({ college: c, heads, role, mine }: { college: College; hea
     <>
       <Shelf title="Page styles" under="How the letterhead, logos, border and footer sit on the page." action={office && <Button asChild size="sm"><Link href="/letterheads/00000000-0000-0000-0000-000000000000"><Plus />New style</Link></Button>}>
         <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">{heads.map((h) => {
-          const card = <><div className="aspect-[4/3.6] overflow-hidden rounded-[14px] border border-line bg-sunk px-[13%] pt-[9%] transition-colors group-hover:border-line-strong"><Thumb data={h.data} className="outline-1 outline-ink/25" /></div><p className="mt-2.5 font-semibold">{h.name}</p>{h.standard && <p className="text-[13px] text-mute">Standard</p>}</>;
+          const card = <><div className="aspect-[4/3.6] overflow-hidden rounded-[18px] border-[2.5px] border-ink bg-(--tint,var(--sand)) px-[13%] pt-[9%] shadow-press"><Thumb data={h.data} className="outline-2 outline-ink" /></div><p className="mt-3.5 font-bold">{h.name}</p>{h.standard && <p className="text-[13px] text-mute">Standard</p>}</>;
           return <li key={h.id}>{office ? <Link href={`/letterheads/${h.id}`} className="group block">{card}</Link> : card}</li>;
         })}</ul>
       </Shelf>

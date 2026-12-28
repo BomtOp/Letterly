@@ -64,7 +64,7 @@ export function WritePanel({ id, editor, fields, onValues, ready }: { id: string
         <Field label="Or say what to change">{(p) => <div className="flex gap-2"><Input {...p} value={wish} maxLength={500} onChange={(e) => setWish(e.target.value)} placeholder="Mention that attendance is needed" /><Button busy={busy === "ask"} disabled={!!busy || !picked || !wish.trim()} onClick={() => passage("ask")}>Change</Button></div>}</Field>
       </Section>
       <Section title="Subject line">
-        {subjects.length > 0 && <ul className="grid gap-2">{subjects.map((s) => <li key={s}><button onClick={() => putSubject(s)} className="w-full rounded-control border border-line px-3 py-2.5 text-left text-sm font-medium hover:border-ink">{s}</button></li>)}</ul>}
+        {subjects.length > 0 && <ul className="grid gap-2">{subjects.map((s) => <li key={s}><button onClick={() => putSubject(s)} className="w-full rounded-control border-2 border-ink px-3 py-2.5 text-left text-sm font-medium hover:border-ink">{s}</button></li>)}</ul>}
         <Button size="sm" className="justify-self-start" busy={busy === "subjects"} disabled={!!busy} onClick={() => run("subjects", () => suggestSubjects({ id, content: json() }), setSubjects)}>{subjects.length ? "Suggest others" : "Suggest three"}</Button>
       </Section>
       <p className="px-5 py-4 text-[13px] leading-snug text-mute">Names, roll numbers and contacts stay as blanks and aren&rsquo;t sent. The writer never makes up facts on purpose, but read everything before you submit.</p>

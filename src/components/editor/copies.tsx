@@ -16,7 +16,7 @@ export function CopiesTable({ copies, fields, most = MOST_COPIES }: { copies: Co
   const cell = "max-w-52 truncate px-3 py-2 text-left";
   const by = copies.keys.map((k) => fields.find((f) => f.key === k));
   return (
-    <div className="max-h-72 overflow-auto rounded-control border border-line">
+    <div className="max-h-72 overflow-auto rounded-control border-2 border-ink">
       <table className="w-full text-sm">
         <thead className="sticky top-0 bg-sunk"><tr>{copies.keys.map((k, i) => <th key={k} scope="col" className={`${cell} font-semibold`}>{by[i]?.label ?? k}</th>)}</tr></thead>
         <tbody className="divide-y divide-line">{copies.rows.slice(0, most).map((r, n) => <tr key={n}>{r.map((v, i) => <td key={i} className={cell}>{v ? formatValue(by[i], v) : <span className="text-danger">Empty</span>}</td>)}</tr>)}</tbody>
@@ -27,9 +27,9 @@ export function CopiesTable({ copies, fields, most = MOST_COPIES }: { copies: Co
 
 /** The line in the form that says how many copies there will be. */
 export function CopiesCard({ copies, onEdit, onRemove }: { copies: Copies | null; onEdit: () => void; onRemove: () => void }) {
-  if (!copies) return <button type="button" onClick={onEdit} className="flex w-full items-center gap-3 rounded-[14px] border border-dashed border-line-strong p-3.5 text-left hover:border-mute"><Users className="size-5 shrink-0 text-mute" /><span className="text-sm"><b className="block font-semibold">Make one for each person</b><span className="text-mute">Paste a list and get a copy for every name, in one PDF.</span></span></button>;
+  if (!copies) return <button type="button" onClick={onEdit} className="flex w-full items-center gap-3 rounded-[14px] border-2 border-dashed border-ink p-3.5 text-left hover:border-mute"><Users className="size-5 shrink-0 text-mute" /><span className="text-sm"><b className="block font-semibold">Make one for each person</b><span className="text-mute">Paste a list and get a copy for every name, in one PDF.</span></span></button>;
   return (
-    <div className="rounded-[14px] border border-line bg-sand-soft p-3.5 text-sm">
+    <div className="rounded-[16px] border-2 border-ink bg-sand-soft p-3.5 text-sm">
       <p><b className="block font-semibold">{copies.rows.length} {copies.rows.length === 1 ? "copy" : "copies"}</b><span className="text-mute">The page shows the first. The PDF has them all.</span></p>
       <div className="mt-3 flex gap-2"><Button size="sm" onClick={onEdit}>New list</Button><Button size="sm" variant="ghost" onClick={onRemove}>Make only one</Button></div>
     </div>

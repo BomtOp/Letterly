@@ -10,10 +10,10 @@ import type { TemplateField } from "@/engine/types";
 import { cn } from "@/lib/utils";
 
 const B = ({ label, on, children, ...p }: { label: string; on?: boolean } & React.ComponentProps<"button">) => (
-  <Tip label={label}><button type="button" aria-label={label} aria-pressed={on} onMouseDown={(e) => e.preventDefault()} className={cn("grid size-8.5 shrink-0 place-items-center rounded-[9px] text-ink-soft transition-colors duration-75 hover:bg-sunk disabled:opacity-35 [&_svg]:size-[18px]", on && "bg-sunk text-ink")} {...p}>{children}</button></Tip>
+  <Tip label={label}><button type="button" aria-label={label} aria-pressed={on} onMouseDown={(e) => e.preventDefault()} className={cn("grid size-8.5 shrink-0 place-items-center rounded-[9px] text-ink-soft transition-colors duration-75 hover:bg-sand-soft disabled:opacity-35 [&_svg]:size-[18px]", on && "bg-sand text-ink shadow-[inset_0_0_0_2px_var(--ink)] hover:bg-sand")} {...p}>{children}</button></Tip>
 );
 const Line = () => <span className="mx-1 h-5 w-px shrink-0 bg-line" />;
-const drop = "flex h-8.5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[9px] px-2.5 text-sm font-semibold hover:bg-sunk [&_svg]:size-4";
+const drop = "flex h-8.5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[9px] px-2.5 text-sm font-semibold hover:bg-sand-soft [&_svg]:size-4";
 
 export function Toolbar({ editor, fields, onPhoto, onSign }: { editor: Editor | null; fields: TemplateField[]; onPhoto?: (files: File[]) => void; onSign?: () => void }) {
   const file = useRef<HTMLInputElement>(null);

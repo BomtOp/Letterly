@@ -58,6 +58,19 @@ describe.skipIf(!local)("who may do what", () => {
     expect((await set({ club_id: null })).club2_id).toBeNull();
     ok(await admin.from("clubs").delete().in("id", clubs).select("id"));
   });
+  it("takes a post that is typed in as the recipient, and keeps it through versions", async () => {
+    const own = ok(await as.student.from("documents").insert({ template_id: template, title: "Typed", content: { type: "doc", content: [] } } as never).select("id").single())!.id;
+    const to = async (recipient_to: string) => ok(await as.student.from("documents").update({ recipient_to }).eq("id", own).select("context, version").single())!;
+    ok(await admin.from("documents").update({ needs_recipient: true }).eq("id", own).select("id"));
+    expect((await to("")).context).toMatchObject({ recipient: null });
+    ok(await as.student.from("documents").update({ field_values: { why: "x" } }).eq("id", own).select("id"));
+    expect((await as.student.rpc("submit_document", { p_document: own })).error?.message).toContain("addressed to");
+    expect((await to("The Principal")).context).toMatchObject({ recipient: { name: "", designation: "The Principal", department: null } });
+    const kept = ok(await as.student.rpc("save_version", { p_document: own }))!;
+    await to("The Dean");
+    expect((await as.student.rpc("restore_version", { p_document: own, p_version: kept })).error).toBeNull();
+    expect((await admin.from("documents").select("recipient_to").eq("id", own).single()).data).toEqual({ recipient_to: "The Principal" });
+  });
   it("shows nothing to someone who isn't signed in", async () => {
     const anon = createClient<Database>(url, pub);
     for (const t of ["documents", "people", "profiles", "institution", "templates", "assets"] as const) expect((await anon.from(t).select("*")).data ?? []).toEqual([]);

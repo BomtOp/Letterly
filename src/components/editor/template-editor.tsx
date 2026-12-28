@@ -73,7 +73,7 @@ export function TemplateEditor({ start, initial, college, people, chains, me }: 
   const roles = keysOf(ROLES);
   return (
     <div className="flex h-dvh flex-col bg-surface">
-      <header className="flex h-15 shrink-0 items-center gap-2 border-b border-line pl-2 pr-3 sm:gap-3 sm:pl-3">
+      <header className="flex h-16 shrink-0 items-center gap-2 border-b-[2.5px] border-ink bg-surface pl-2 pr-3 sm:gap-3 sm:pl-3">
         <Button asChild variant="ghost" size="icon"><Link href="/templates" aria-label="Back to templates"><ArrowLeft /></Link></Button>
         <input aria-label="Template name" value={s.name} maxLength={120} onChange={(e) => put({ name: e.target.value })} className="h-9 min-w-0 flex-1 truncate rounded-lg border border-transparent px-2 text-[17px] font-bold tracking-[-0.012em] outline-none hover:border-line focus:border-ink lg:max-w-md" />
         <span className="ml-auto text-sm text-mute max-sm:hidden">{dirty ? "Not saved yet" : "Saved"}</span>
@@ -81,16 +81,16 @@ export function TemplateEditor({ start, initial, college, people, chains, me }: 
       </header>
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", tab !== "page" && "max-lg:hidden")}><Toolbar editor={editor} fields={fields} />{node}</div>
-        <aside className={cn("flex min-h-0 flex-col border-line max-lg:flex-1 lg:w-[23.5rem] lg:border-l", tab === "page" && "max-lg:hidden lg:flex")}>
+        <aside className={cn("flex min-h-0 flex-col border-ink max-lg:flex-1 lg:w-[23.5rem] lg:border-l-[2.5px]", tab === "page" && "max-lg:hidden lg:flex")}>
           <div role="tablist" aria-label="Template tools" className="hidden h-12 shrink-0 items-center gap-1 border-b border-line px-3 lg:flex">
-            {(["questions", "layout", "settings"] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cn("h-8.5 flex-1 rounded-[9px] text-sm font-semibold capitalize text-mute hover:text-ink", (tab === t || (tab === "page" && t === "questions")) && "bg-sunk text-ink")}>{t}</button>)}
+            {(["questions", "layout", "settings"] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cn("h-8.5 flex-1 rounded-[9px] text-sm font-bold capitalize text-mute hover:text-ink", (tab === t || (tab === "page" && t === "questions")) && "bg-sand text-ink shadow-[inset_0_0_0_2px_var(--ink)] hover:bg-sand")}>{t}</button>)}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
             {(tab === "questions" || tab === "page") && (
               <div className="p-5">
                 <p className="mb-4 text-sm text-mute">Whoever uses this template answers these. Each answer goes wherever you place its blank on the page.</p>
                 <ul className="grid gap-2">{fields.map((f, i) => (
-                  <li key={f.key} className="rounded-[14px] border border-line">
+                  <li key={f.key} className="rounded-[16px] border-2 border-ink">
                     <div className="flex items-center gap-1 p-1.5 pl-1">
                       <button aria-expanded={open === f.key} onClick={() => setOpen(open === f.key ? null : f.key)} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1.5 text-left"><ChevronRight className={cn("size-4 shrink-0 text-mute transition-transform duration-150", open === f.key && "rotate-90")} /><span className="min-w-0"><b className="block truncate text-sm">{f.label || "Untitled"}</b><span className="text-[13px] text-mute">{KINDS[f.type]}{!f.required && ", optional"}</span></span></button>
                       <Button size="icon-sm" variant="ghost" aria-label={`Place ${f.label} on the page`} title="Place where the cursor is" onClick={() => place(f.key)}><CornerDownLeft /></Button>
@@ -131,8 +131,8 @@ export function TemplateEditor({ start, initial, college, people, chains, me }: 
             </>}
           </div>
         </aside>
-        <nav aria-label="Template tools" className="grid shrink-0 grid-cols-4 border-t border-line pb-[env(safe-area-inset-bottom)] lg:hidden">
-          {(["questions", "page", "layout", "settings"] as const).map((t) => <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)} className={cn("h-13 text-sm font-semibold capitalize text-mute", tab === t && "text-ink")}>{t}</button>)}
+        <nav aria-label="Template tools" className="grid shrink-0 grid-cols-4 border-t-[2.5px] border-ink bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
+          {(["questions", "page", "layout", "settings"] as const).map((t) => <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)} className={cn("h-13 text-sm font-bold capitalize text-mute", tab === t && "text-ink")}>{t}</button>)}
         </nav>
       </div>
     </div>

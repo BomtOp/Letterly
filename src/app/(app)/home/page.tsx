@@ -5,6 +5,8 @@ import { DocRow } from "@/components/doc/rows";
 import { StartCard } from "@/components/doc/start";
 import { Empty } from "@/components/empty";
 import { Button } from "@/components/ui/button";
+import { Figure } from "@/components/figure";
+import { Squiggle } from "@/components/squiggle";
 import { StatusMark } from "@/components/status";
 import { getCollege, getTemplates, profileNames, templateData } from "@/lib/library";
 import { requireMe } from "@/lib/session";
@@ -36,13 +38,11 @@ export default async function Home() {
 
   let setup: { done: boolean; label: string; href: string }[] = [];
   if (me.role === "super_admin") {
-    const [{ count: people }, { count: reviewers }] = await Promise.all([
-      s.from("people").select("id", { count: "exact", head: true }).eq("active", true), s.from("profiles").select("id", { count: "exact", head: true }).in("role", ["hod", "management"]).eq("active", true)]);
+    const { count: reviewers } = await s.from("profiles").select("id", { count: "exact", head: true }).in("role", ["hod", "management"]).eq("active", true);
     setup = [
       { done: !!c.institution.name, label: "Add your college's name and address", href: "/settings" },
       { done: !!c.institution.letterhead_asset_id, label: "Upload the official letterhead", href: "/brand" },
       { done: !!c.departments.length, label: "Add departments and clubs", href: "/settings?tab=departments" },
-      { done: !!people, label: "Add the people letters are addressed to", href: "/directory" },
       { done: !!reviewers, label: "Give your HODs and management their roles", href: "/settings?tab=people" },
     ];
   }
@@ -50,16 +50,29 @@ export default async function Home() {
 
   return (
     <>
-      <h1 className="text-[32px] sm:text-[36px]">{hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"}, {first}</h1>
-      <p className="mb-9 mt-1.5 text-mute">{reviews?.length ? `${reviews.length} ${reviews.length === 1 ? "document is" : "documents are"} waiting for your review.` : count("rejected") ? "One of your documents needs changes before it can go on." : "What are you writing today?"}</p>
+      <section className="panel halftone relative mb-6 min-h-56 overflow-hidden !bg-sand px-6 pb-8 pt-7 sm:px-9">
+        <p className="relative font-bold">{hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"}, {first}</p>
+        <h1 className="shout relative mt-2.5 max-w-[11ch] text-[clamp(2.6rem,6.4vw,4.4rem)] max-sm:max-w-[8ch]">{reviews?.length ? `${reviews.length} ${reviews.length === 1 ? "letter needs" : "letters need"} your yes` : count("rejected") ? "A letter needs changes" : "What are you writing today?"}</h1>
+        <Squiggle className="relative mt-4 w-24 text-trouble" />
+        <Figure who={me.role === "student" ? "hod" : "student"} holding className="absolute bottom-3 right-56 w-31 max-lg:hidden" />
+        <Figure who={me.role === "student" ? "student" : me.role === "hod" || me.role === "faculty" ? "hod" : me.role === "club_head" ? "club" : "principal"} wave className="absolute bottom-3 right-4 w-31 sm:right-14 sm:w-37" />
+      </section>
+
+      {!!statuses?.length && (
+        <ul className="mb-11 grid grid-cols-2 gap-4 lg:grid-cols-4">{(["draft", "under_review", "approved", "issued"] as const).map((x) => (
+          <li key={x}><Link href={`/documents?status=${x}`} className="panel flex items-center gap-3.5 px-4 py-3.5 shadow-press transition-transform duration-90 hover:bg-sand-soft active:translate-1 active:shadow-none">
+            <StatusMark status={x} className="size-9" /><span><b className="block font-loud text-[32px] font-normal leading-none">{x === "under_review" ? count("submitted") + count("under_review") : count(x)}</b><span className="text-sm font-semibold text-mute">{x === "under_review" ? "In review" : x === "draft" ? "Drafts" : STATUSES[x]}</span></span>
+          </Link></li>
+        ))}</ul>
+      )}
 
       {left.length > 0 && (
-        <section className="panel mb-10 p-6">
-          <h2 className="text-lg">Set up letterly for your college</h2>
+        <section className="panel mb-11 p-6">
+          <h2 className="text-[25px]">Set up letterly for your college</h2>
           <ol className="mt-3 grid gap-x-8 sm:grid-cols-2">
             {setup.map((x) => (
-              <li key={x.href}><Link href={x.href} className="-mx-2 flex items-center gap-3 rounded-control px-2 py-2.5 hover:bg-ground">
-                <span className={x.done ? "grid size-5.5 place-items-center rounded-full bg-ink text-white" : "size-5.5 rounded-full border-[1.5px] border-dashed border-mute"}>{x.done && <Check className="size-3.5" strokeWidth={3} />}</span>
+              <li key={x.href}><Link href={x.href} className="-mx-2 flex items-center gap-3 rounded-control px-2 py-2.5 hover:bg-sand-soft">
+                <span className={x.done ? "grid size-5.5 place-items-center rounded-full border-2 border-ink bg-ready" : "size-5.5 rounded-full border-2 border-dashed border-ink"}>{x.done && <Check className="size-3.5" strokeWidth={3} />}</span>
                 <span className={x.done ? "text-mute" : "font-semibold"}>{x.label}</span>{!x.done && <ChevronRight className="ml-auto size-4 text-mute" />}
               </Link></li>
             ))}
@@ -69,38 +82,34 @@ export default async function Home() {
 
       {!!reviews?.length && (
         <section className="mb-10">
-          <h2 className="mb-3.5 text-xl">Waiting for you</h2>
+          <h2 className="tape mb-4">Waiting for you</h2>
           <ul className="panel divide-y divide-line overflow-hidden">
             {reviews.slice(0, 4).map((r) => (
-              <li key={r.id} className="relative flex items-center gap-4 px-5 py-4 hover:bg-ground">
+              <li key={r.id} className="relative flex items-center gap-4 px-5 py-4 hover:bg-sand-soft">
                 <StatusMark status={r.status} className="size-5" />
                 <div className="min-w-0 flex-1"><Link href={`/documents/${r.id}`} className="block truncate font-semibold after:absolute after:inset-0">{r.title}</Link><p className="truncate text-sm text-mute">{owners[r.owner_id]}, sent {ago(r.submitted_at ?? r.updated_at)}</p></div>
                 <ChevronRight className="size-4.5 text-mute" />
               </li>
             ))}
           </ul>
-          {reviews.length > 4 && <Link href="/approvals" className="mt-3 inline-block font-semibold underline decoration-line-strong underline-offset-4">See all {reviews.length}</Link>}
+          {reviews.length > 4 && <Link href="/approvals" className="mt-3 inline-block font-bold underline decoration-ready decoration-2 underline-offset-4">See all {reviews.length}</Link>}
         </section>
       )}
 
       <section className="mb-11">
-        <div className="mb-3.5 flex items-baseline justify-between"><h2 className="text-xl">Start something</h2><Link href="/documents/new" className="text-sm font-semibold text-mute hover:text-ink">All templates</Link></div>
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{picks.map((t) => <StartCard key={t.id} id={t.id} name={t.name} data={templateData(t, c, me)} />)}</div>
+        <div className="mb-4 flex items-center justify-between"><h2 className="tape">Start something</h2><Link href="/documents/new" className="font-bold underline decoration-ready decoration-2 underline-offset-4">All templates</Link></div>
+        <div className="tints grid grid-cols-2 gap-5 lg:grid-cols-4">{picks.map((t) => <StartCard key={t.id} id={t.id} name={t.name} data={templateData(t, c, me)} />)}</div>
       </section>
 
       <section>
-        <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-          <h2 className="text-xl">Your documents</h2>
-          {!!statuses?.length && <p className="flex flex-wrap gap-x-5 gap-y-1">{(["draft", "under_review", "approved", "issued"] as const).map((x) => {
-            const n = x === "under_review" ? count("submitted") + count("under_review") : count(x);
-            return n ? <Link key={x} href={`/documents?status=${x}`} className="flex items-center gap-1.5 text-sm font-semibold text-mute hover:text-ink"><StatusMark status={x} className="size-4" /><span className="tnum">{n}</span> {x === "under_review" ? "in review" : STATUSES[x].toLowerCase()}</Link> : null;
-          })}</p>}
+        <div className="mb-4">
+          <h2 className="tape">Your documents</h2>
         </div>
         <div className="panel overflow-hidden">
           {mine?.length ? <ul className="divide-y divide-line">{mine.map((d) => <DocRow key={d.id} d={{ ...d, signed: d.signed_copies.length > 0 }} />)}</ul>
             : <Empty title="Your first letter starts here" action={<Button asChild><Link href="/documents/new">Choose a template</Link></Button>}>{isOffice(me.role) ? "Circulars, orders and letters you write will be listed here." : "Pick a template, answer a few questions, and send it for approval."}</Empty>}
         </div>
-        {(statuses?.length ?? 0) > 6 && <Link href="/documents" className="mt-3 inline-block font-semibold underline decoration-line-strong underline-offset-4">See all {statuses!.length}</Link>}
+        {(statuses?.length ?? 0) > 6 && <Link href="/documents" className="mt-3 inline-block font-bold underline decoration-ready decoration-2 underline-offset-4">See all {statuses!.length}</Link>}
       </section>
     </>
   );

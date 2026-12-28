@@ -3,19 +3,20 @@ import { Slot } from "radix-ui";
 import { LoaderCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** `lead` is the one thing to do next on a screen. It has a real edge, and it goes down when you press it. */
+const edge = "border-[2.5px] border-ink text-ink active:shadow-none disabled:shadow-none";
+/** `lead` is the one thing to do next on a screen. Every button with an edge goes down onto its shadow when you press it. */
 export const buttonVariants = cva(
-  "inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap font-semibold outline-offset-2 transition-[transform,box-shadow,background-color,border-color] duration-100 disabled:pointer-events-none disabled:opacity-45 [&_svg]:size-[1.15em] [&_svg]:shrink-0",
+  "inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap font-bold outline-offset-2 transition-[transform,background-color] duration-90 disabled:pointer-events-none disabled:opacity-45 [&_svg]:size-[1.15em] [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        lead: "border-2 border-ink bg-lead text-ink shadow-press hover:bg-[#ffa14a] active:translate-y-[3px] active:shadow-none disabled:shadow-none",
-        solid: "bg-ink text-white hover:bg-ink-soft active:scale-[0.98]",
-        plain: "border border-line-strong bg-surface text-ink hover:bg-ground hover:border-mute/50 active:scale-[0.98]",
+        lead: `${edge} bg-lead shadow-press hover:bg-[#ffa552] active:translate-1`,
+        solid: `${edge} bg-ready shadow-[3px_3px_0_var(--ink)] hover:bg-[#52baff] active:translate-[3px]`,
+        plain: `${edge} bg-surface shadow-[2px_2px_0_var(--ink)] hover:bg-sand-soft active:translate-0.5`,
         ghost: "text-ink hover:bg-ink/6 active:bg-ink/10",
-        danger: "border border-danger/30 bg-surface text-danger hover:bg-danger/6 active:scale-[0.98]",
+        danger: `${edge} bg-trouble shadow-[3px_3px_0_var(--ink)] hover:bg-[#ff8cc2] active:translate-[3px]`,
       },
-      size: { md: "h-10 rounded-control px-4 text-[15px]", sm: "h-8.5 rounded-[9px] px-3 text-sm", lg: "h-13 rounded-[15px] px-6 text-[17px]", icon: "size-10 rounded-control", "icon-sm": "size-8.5 rounded-[9px]" },
+      size: { md: "h-10 rounded-control px-4 text-[15px]", sm: "h-8.5 rounded-[11px] px-3 text-sm", lg: "h-13 rounded-[18px] px-7 text-[18px] font-extrabold", icon: "size-10 rounded-control", "icon-sm": "size-8.5 rounded-[11px]" },
     },
     defaultVariants: { variant: "plain", size: "md" },
   },

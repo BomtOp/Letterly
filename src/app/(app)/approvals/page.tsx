@@ -21,7 +21,7 @@ export default async function Page() {
   const past = [...new Map((acted ?? []).map((a) => [a.documents.id, a.documents])).values()].filter((d) => !mine?.some((m) => m.id === d.id) && !issue.some((m) => m.id === d.id));
   const names = await profileNames([...(mine ?? []), ...issue, ...past].map((d) => d.owner_id));
   const group = (title: string, under: string, list: typeof issue) => list.length ? (
-    <section className="mb-10"><h2 className="text-xl">{title}</h2><p className="mb-3.5 text-mute">{under}</p>
+    <section className="mb-10"><h2 className="tape">{title}</h2><p className="mb-4 mt-3 text-mute">{under}</p>
       <ul className="panel divide-y divide-line overflow-hidden">{list.map((d) => <DocRow key={d.id} d={{ ...d, owner: d.owner_id === me.id ? null : names[d.owner_id], unit: c.clubs.find((x) => x.id === d.club_id)?.name }} />)}</ul></section>
   ) : null;
   const none = !mine?.length && !issue.length && !sent?.length;
