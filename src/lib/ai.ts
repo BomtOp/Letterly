@@ -8,8 +8,8 @@ export const aiReady = () => !!(process.env.GEMINI_API_KEY || process.env.OPENAI
 const LIMIT = Number(process.env.AI_DAILY_LIMIT) || 60;
 /** Google's free plan counts each model on its own, so when one has had enough for today the next takes over. */
 const GEMINI = process.env.GEMINI_MODEL?.split(",").map((m) => m.trim()).filter(Boolean) ?? ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash"];
-/** Whole pages are worth the strongest free models, which allow far fewer requests a day. The quick ones take over after that. */
-const WRITERS = process.env.GEMINI_WRITER?.split(",").map((m) => m.trim()).filter(Boolean) ?? ["gemini-4-hydrogen", "gemini-3.8-flash"];
+/** The quicker one is asked first: the other has been seen to say nothing for 50 seconds. Whole pages are worth the strongest free models, which allow far fewer requests a day. The quick ones take over after that. */
+const WRITERS = process.env.GEMINI_WRITER?.split(",").map((m) => m.trim()).filter(Boolean) ?? ["gemini-3.8-flash", "gemini-4-hydrogen"];
 const GEMINI_URL = process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta/openai/";
 
 export const HOUSE = `You write official letters and reports for an Indian college. Write plain, courteous, formal English with British spelling.
@@ -46,7 +46,7 @@ async function askGemini<T>({ name, shape, rules, input, images = [], long }: Qu
         const r = await client.chat.completions.create({
           model, max_tokens: long ? 24_000 : 8000, messages: [{ role: "system", content: strict ? rules : `${rules}\n\nAnswer with JSON only, in exactly this shape:\n${JSON.stringify(shape)}` }, { role: "user", content }],
           response_format: strict ? { type: "json_schema", json_schema: { name, strict: true, schema: shape } } : { type: "json_object" },
-        });
+        }, long && WRITERS.includes(model) ? { timeout: 30_000 } : undefined);
         const text = r.choices[0]?.finish_reason === "length" ? "" : r.choices[0]?.message.content;
         if (text) return read(text); // An answer in the wrong shape is a failed one, and the next model is asked.
         last = new Error(`${model} gave an empty or unfinished answer`);
