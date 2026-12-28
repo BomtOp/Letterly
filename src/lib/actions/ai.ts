@@ -9,6 +9,7 @@ import { received, action, check, Problem } from "@/lib/action";
 import { ask } from "@/lib/ai";
 import type { Json } from "@/lib/database.types";
 import { getDocument, toData } from "@/lib/documents";
+import { picked } from "@/lib/pick";
 import { db } from "@/lib/supabase/server";
 import { today } from "@/lib/utils";
 import { CATEGORIES } from "@/lib/words";
@@ -161,9 +162,10 @@ const begin = action(z.object({ description: describe }), async (p, me) => {
   const supabase = await db();
   const { data: templates } = await supabase.from("templates").select("*").eq("archived", false).contains("allowed_roles", [me.role]);
   if (!templates?.length) throw new Problem("There are no templates your role can use yet.");
-  const pick = await ask("choice", z.object({ template: z.string(), title: z.string() }), `Choose the template that fits what the writer needs, by its number. Give the document a short file name of at most 8 words, using only facts from the description.`,
+  const pick = await ask("choice", z.object({ template: z.string(), title: z.string() }), `Choose the template that fits what the writer needs, by its number: answer with the digits alone, such as "3". Give the document a short file name of at most 8 words, using only facts from the description.`,
     `${templates.map((t, i) => `${i + 1}. ${t.name}: ${t.description}`).join("\n")}\n\n${wrap(p.description)}`);
-  const t = templates[Number.parseInt(pick.template, 10) - 1];
+  const t = picked(templates, pick.template);
+  if (!t) console.error("ai: no template matches", JSON.stringify(pick.template.slice(0, 80)));
   if (!t) throw new Problem("Nothing in the library matches that. Pick a template yourself, then ask for help inside it.");
   const fields = t.fields as unknown as TemplateField[];
   const got = fields.length ? await ask("answers", answers, FILL, `Today is ${today()}. Document: ${t.name}.\nBlanks:\n${questions(fields)}\n\n${wrap(p.description)}`) : { values: [], missing: [] };
