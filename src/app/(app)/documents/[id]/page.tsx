@@ -11,7 +11,7 @@ import { fileLinks, getDocument, getSigned, getSignedCopies, ownSignature, toDat
 import { getCollege, getPeople, photoLinks, profileNames } from "@/lib/library";
 import { requireMe } from "@/lib/session";
 import { db } from "@/lib/supabase/server";
-import { isOffice } from "@/lib/words";
+import { isMember, isOffice } from "@/lib/words";
 
 type Props = { params: Promise<{ id: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> { return { title: (await getDocument((await params).id))?.row.title ?? "Document" }; }
@@ -40,7 +40,7 @@ export default async function Page({ params }: Props) {
   if (can.edit) {
     const [college, people, signature] = await Promise.all([getCollege(), getPeople(), ownSignature(me.signature_asset_id)]);
     const back = row.status === "rejected" ? steps?.find((a) => a.status === "rejected") : undefined;
-    return <DocumentEditor key={id} id={id} initial={data} signature={signature} links={links} college={college} people={people} photos={await photoLinks(people.map((p) => p.photo_asset_id))} me={me} ai={aiReady()} needsRecipient={row.needs_recipient}
+    return <DocumentEditor key={id} id={id} initial={data} signature={signature} links={links} college={college} people={people} photos={await photoLinks(people.map((p) => p.photo_asset_id))} me={me} ai={aiReady() && !isMember(me.role)} needsRecipient={row.needs_recipient}
       canDelete={row.status === "draft" && row.round === 0} start={{ recipient_id: row.recipient_id, recipient_to: row.recipient_to, club_id: row.club_id, club2_id: row.club2_id, department_id: row.department_id, letterhead_id: row.letterhead_id }} versions={versions} signs={signs}
       changes={back ? { who: back.acted_by_name ?? "The reviewer", text: back.comment } : undefined} unstaffed={can.unstaffed} />;
   }

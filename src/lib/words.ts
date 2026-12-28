@@ -8,7 +8,7 @@ export type Collection = E["template_collection"];
 export type AssetKind = E["asset_kind"];
 export type PersonCategory = E["person_category"];
 
-export const ROLES: Record<Role, string> = { super_admin: "Super Admin", management: "Management", hod: "HOD", faculty: "Faculty", club_head: "Club Head", student: "Student" };
+export const ROLES: Record<Role, string> = { super_admin: "Super Admin", management: "Management", hod: "HOD", faculty: "Faculty", club_head: "Club Head", student: "Student", member: "Member" };
 export const STATUSES: Record<Status, string> = { draft: "Draft", submitted: "Submitted", under_review: "Under review", approved: "Approved", rejected: "Rejected", issued: "Issued" };
 export const CATEGORIES: Record<Category, string> = {
   leave: "Leave letters", permission: "Permission letters", on_duty: "On-duty requests", bonafide: "Bonafide", event_proposal: "Event proposals", club: "Club letters",
@@ -25,4 +25,6 @@ export const PERSON_CATEGORIES: Record<PersonCategory, string> = {
 export const keysOf = <T extends object>(o: T) => Object.keys(o) as [keyof T & string, ...(keyof T & string)[]];
 export const isOffice = (r: Role) => r === "super_admin" || r === "management";
 export const isStaff = (r: Role) => isOffice(r) || r === "hod" || r === "faculty";
+/** Signed up from outside the college: their own letters only, no directory, approvals or AI. */
+export const isMember = (r: Role) => r === "member";
 export const canMakeTemplates = (r: Role) => isOffice(r) || r === "hod" || r === "club_head";

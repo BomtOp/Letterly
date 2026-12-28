@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { DocRow } from "@/components/doc/rows";
 import { Empty } from "@/components/empty";
 import { Head } from "@/components/shell";
 import { getCollege, profileNames } from "@/lib/library";
 import { requireMe } from "@/lib/session";
 import { db } from "@/lib/supabase/server";
-import { isOffice } from "@/lib/words";
+import { isMember, isOffice } from "@/lib/words";
 
 export const metadata: Metadata = { title: "Approvals" };
 export default async function Page() {
   const me = await requireMe();
+  if (isMember(me.role)) notFound();
   const s = await db();
   const cols = "id, title, status, category, updated_at, ref_no, owner_id, club_id, department_id" as const;
   const [c, { data: mine }, { data: ready }, { data: sent }, { data: acted }] = await Promise.all([

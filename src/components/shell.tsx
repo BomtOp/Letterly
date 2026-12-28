@@ -8,14 +8,14 @@ import { Avatar } from "./ui/bits";
 import { Menu, MenuItem, MenuLine } from "./ui/menu";
 import { signOut } from "@/lib/actions/account";
 import { cn } from "@/lib/utils";
-import { ROLES, isOffice, type Role } from "@/lib/words";
+import { ROLES, isMember, isOffice, type Role } from "@/lib/words";
 
 const LINKS = [
   { href: "/home", label: "Home", icon: House },
   { href: "/documents", label: "Documents", icon: Files },
-  { href: "/approvals", label: "Approvals", icon: Stamp },
+  { href: "/approvals", label: "Approvals", icon: Stamp, college: true },
   { href: "/templates", label: "Templates", icon: LayoutTemplate },
-  { href: "/directory", label: "Directory", icon: Landmark },
+  { href: "/directory", label: "Directory", icon: Landmark, college: true },
   { href: "/brand", label: "Brand", icon: Shapes },
   { href: "/settings", label: "Settings", icon: Settings, office: true },
 ];
@@ -24,7 +24,7 @@ const Count = ({ n }: { n: number }) => n ? <span className="tnum ml-auto grid h
 
 export function Shell({ me, waiting, college, children }: { me: Who; waiting: number; college: string; children: React.ReactNode }) {
   const path = usePathname();
-  const links = LINKS.filter((l) => !l.office || isOffice(me.role));
+  const links = LINKS.filter((l) => (!l.office || isOffice(me.role)) && (!l.college || !isMember(me.role)));
   const on = (href: string) => path === href || path.startsWith(`${href}/`) || (href === "/brand" && path.startsWith("/letterheads"));
   // The editor needs the whole window.
   if (/^\/(documents|templates|letterheads)\/[0-9a-f-]{36}$/.test(path)) return <>{children}</>;
@@ -51,7 +51,7 @@ export function Shell({ me, waiting, college, children }: { me: Who; waiting: nu
         </nav>
         <Menu align="start" trigger={
           <button className="mt-auto flex items-center gap-3 rounded-control p-2 text-left transition-colors hover:bg-sand-soft">
-            <Avatar name={me.name} className="size-9" /><span className="min-w-0 leading-tight"><b className="block truncate text-sm">{me.name}</b><span className="block truncate text-[13px] text-mute">{ROLES[me.role]}{college && `, ${college}`}</span></span>
+            <Avatar name={me.name} className="size-9" /><span className="min-w-0 leading-tight"><b className="block truncate text-sm">{me.name}</b><span className="block truncate text-[13px] text-mute">{ROLES[me.role]}{college && !isMember(me.role) && `, ${college}`}</span></span>
           </button>}>{you}</Menu>
       </aside>
 

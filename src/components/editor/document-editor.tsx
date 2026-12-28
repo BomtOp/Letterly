@@ -28,7 +28,7 @@ import { shrink } from "@/lib/shrink";
 import { addPhoto, deleteDocument, saveDocument, submitDocument } from "@/lib/actions/documents";
 import { contextFor, type College, type Person, type Profile } from "@/lib/context";
 import { cn } from "@/lib/utils";
-import { isOffice, isStaff } from "@/lib/words";
+import { isMember, isOffice } from "@/lib/words";
 
 type Props = {
   id: string; initial: DocumentData; signature?: string; links: Record<string, string>; college: College; people: Person[]; photos: Record<string, string>; me: Profile; ai: boolean; needsRecipient: boolean; canDelete: boolean;
@@ -145,9 +145,11 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
   const done = fieldsDone(initial.fields, values) + (needsRecipient && data.context.recipient ? 1 : 0);
   const mine = [...new Set(fieldKeys(content))].filter((k) => k.startsWith("sender.") && !resolveField(k, data).text);
   const uses = (g: string) => fieldKeys(content).some((k) => k.startsWith(g));
-  const clubs = isStaff(me.role) ? college.clubs : college.clubs.filter((c) => c.id === me.club_id);
+  const clubs = college.clubs;
+  const tabs = TABS.filter((t) => t.id !== "write" || !isMember(me.role));
   const partners = college.clubs.filter((c) => c.id !== pick.club_id), partner = partners.find((c) => c.id === pick.club2_id);
   const needReviewer = !!unstaffed;
+  const alone = needReviewer || isMember(me.role); // Nobody to send it to, so the PDF is the way out.
 
   const tryDownload = async (kind: "pdf" | "docx" | "print") => {
     // The window has to open now, or the browser treats it as a pop-up.
@@ -203,11 +205,11 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
             {canShare && <MenuItem onSelect={async () => { if (await flush()) await sharePdf(id); }}><Share />Share the PDF</MenuItem>}
             <MenuItem onSelect={() => tryDownload("print")}><Printer />Open to print</MenuItem>
             <MenuItem onSelect={() => tryDownload("docx")}><FileType2 />{copies ? "First copy for Word" : "Download for Word"}</MenuItem>
-            {needReviewer && <><MenuLine /><MenuItem disabled className="max-w-72"><Send className="shrink-0" /><span>Send for approval<span className="block text-[13px]">Nobody on letterly holds &ldquo;{unstaffed}&rdquo; yet, so print this and have it signed.</span></span></MenuItem></>}
+            {needReviewer && !isMember(me.role) && <><MenuLine /><MenuItem disabled className="max-w-72"><Send className="shrink-0" /><span>Send for approval<span className="block text-[13px]">Nobody on letterly holds &ldquo;{unstaffed}&rdquo; yet, so print this and have it signed.</span></span></MenuItem></>}
             {canDelete && <><MenuLine /><MenuItem danger onSelect={() => setAsk("delete")}><Trash2 />Delete draft</MenuItem></>}
           </Menu>
-          <Button variant={needReviewer ? "lead" : "plain"} busy={busy === "pdf"} onClick={() => tryDownload("pdf")} aria-label="Download PDF">{busy !== "pdf" && <Download />}<span className={cn(!needReviewer && "max-sm:hidden")}>PDF</span></Button>
-          {!needReviewer && <Button variant="lead" onClick={trySend}><Send /><span className="max-sm:sr-only">Send for approval</span></Button>}
+          <Button variant={alone ? "lead" : "plain"} busy={busy === "pdf"} onClick={() => tryDownload("pdf")} aria-label="Download PDF">{busy !== "pdf" && <Download />}<span className={cn(!alone && "max-sm:hidden")}>PDF</span></Button>
+          {!alone && <Button variant="lead" onClick={trySend}><Send /><span className="max-sm:sr-only">Send for approval</span></Button>}
         </div>
       </header>
 
@@ -218,7 +220,7 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
         </div>
         <aside className={cn("flex min-h-0 flex-col border-ink max-lg:flex-1 lg:w-[23.5rem] lg:border-l-[2.5px]", tab === "page" && "max-lg:hidden")}>
           <div role="tablist" aria-label="Document tools" className="hidden h-12 shrink-0 items-center gap-1 border-b border-line px-3 lg:flex">
-            {TABS.filter((t) => t.id !== "page").map((t) => {
+            {tabs.filter((t) => t.id !== "page").map((t) => {
               const on = tab === t.id || (tab === "page" && t.id === "fill");
               return <button key={t.id} role="tab" aria-selected={on} onClick={() => setTab(t.id)} className={cn("h-8.5 flex-1 rounded-[9px] px-2 text-sm font-semibold text-mute hover:text-ink", on && "bg-sand text-ink shadow-[inset_0_0_0_2px_var(--ink)] hover:bg-sand")}>{t.label}</button>;
             })}
@@ -236,7 +238,7 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
                 <Field label="Date on the letter">{(p) => <Input {...p} data-field="date" type="date" value={date} onChange={(e) => { if (!e.target.value) return; setDate(e.target.value); change({ date: e.target.value }); }} />}</Field>
                 {clubs.length > 0 && <Field label="Club" optional hint={layout.marks.some((m) => m.slot === "club") ? "Its logo goes at the top of the letter." : undefined}>{(p) => <div data-group="club"><Select {...p} value={pick.club_id ?? ""} none="No club" onChange={(v) => onClubs({ club_id: v || null })} options={clubs.map((c) => ({ value: c.id, label: c.name }))} /></div>}</Field>}
                 {pick.club_id && partners.length > 0 && <Field label="Together with" optional hint={partner && !partner.logo_asset_id ? `${partner.name} has no logo yet. Add it under Brand.` : "For a letter from two clubs. Both names and logos go on it."}>{(p) => <Select {...p} value={pick.club2_id ?? ""} none="No other club" onChange={(v) => onClubs({ club2_id: v || null })} options={partners.map((c) => ({ value: c.id, label: c.name }))} />}</Field>}
-                {isOffice(me.role) && college.departments.length > 0 && <Field label="Department" optional>{(p) => <div data-group="department"><Select {...p} value={pick.department_id ?? ""} none="No department" onChange={(v) => setPicked({ department_id: v || null })} options={college.departments.map((c) => ({ value: c.id, label: c.name }))} /></div>}</Field>}
+                {(isOffice(me.role) || isMember(me.role)) && college.departments.length > 0 && <Field label="Department" optional>{(p) => <div data-group="department"><Select {...p} value={pick.department_id ?? ""} none="No department" onChange={(v) => setPicked({ department_id: v || null })} options={college.departments.map((c) => ({ value: c.id, label: c.name }))} /></div>}</Field>}
                 {mine.length > 0 && <p className="rounded-control bg-sand-soft p-3.5 text-sm">This letter also uses {mine.map((k) => resolveField(k, data).label.toLowerCase()).join(", ")}. <Link href="/account" className="font-semibold underline underline-offset-4">Add it to your details</Link></p>}
               </div>
             </div>
@@ -245,8 +247,8 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
             {tab === "history" && <><Section title="Signed copy"><SignedCopies id={id} {...signs} /></Section><Section title="Versions"><HistoryPanel id={id} versions={versions} before={flush} canRestore /></Section></>}
           </div>
         </aside>
-        <nav aria-label="Document tools" className="grid shrink-0 grid-cols-5 border-t-[2.5px] border-ink bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
-          {TABS.map((t) => <button key={t.id} aria-pressed={tab === t.id} onClick={() => setTab(t.id)} className={cn("flex h-14 flex-col items-center justify-center gap-0.5 text-[11.5px] font-semibold text-mute", tab === t.id && "text-ink")}><t.icon className="size-5" strokeWidth={tab === t.id ? 2.4 : 2} />{t.label}</button>)}
+        <nav aria-label="Document tools" className="grid shrink-0 auto-cols-fr grid-flow-col border-t-[2.5px] border-ink bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
+          {tabs.map((t) => <button key={t.id} aria-pressed={tab === t.id} onClick={() => setTab(t.id)} className={cn("flex h-14 flex-col items-center justify-center gap-0.5 text-[11.5px] font-semibold text-mute", tab === t.id && "text-ink")}><t.icon className="size-5" strokeWidth={tab === t.id ? 2.4 : 2} />{t.label}</button>)}
         </nav>
       </div>
 

@@ -12,10 +12,11 @@ import { getCollege, getTemplates, profileNames, templateData } from "@/lib/libr
 import { requireMe } from "@/lib/session";
 import { db } from "@/lib/supabase/server";
 import { ago } from "@/lib/utils";
-import { isOffice, STATUSES, type Status } from "@/lib/words";
+import { isMember, isOffice, STATUSES, type Status } from "@/lib/words";
 
 export const metadata: Metadata = { title: "Home" };
 const FOR: Record<string, string[]> = {
+  member: ["club-letterhead", "event-permission", "college-letterhead", "club-letter"],
   student: ["leave-letter", "on-duty-request", "bonafide-request", "permission-letter"], club_head: ["event-proposal", "event-permission", "sponsorship-request", "event-report"],
   faculty: ["on-duty-request", "event-report", "meeting-notice", "department-letter"], hod: ["official-circular", "meeting-notice", "department-letter", "bonafide-certificate"],
 };
@@ -58,7 +59,7 @@ export default async function Home() {
         <Figure who={me.role === "student" ? "student" : me.role === "hod" || me.role === "faculty" ? "hod" : me.role === "club_head" ? "club" : "principal"} wave className="absolute bottom-3 right-4 w-31 sm:right-14 sm:w-37" />
       </section>
 
-      {!!statuses?.length && (
+      {!!statuses?.length && !isMember(me.role) && (
         <ul className="mb-11 grid grid-cols-2 gap-4 lg:grid-cols-4">{(["draft", "under_review", "approved", "issued"] as const).map((x) => (
           <li key={x}><Link href={`/documents?status=${x}`} className="panel flex items-center gap-3.5 px-4 py-3.5 shadow-press transition-transform duration-90 hover:bg-sand-soft active:translate-1 active:shadow-none">
             <StatusMark status={x} className="size-9" /><span><b className="block font-loud text-[32px] font-normal leading-none">{x === "under_review" ? count("submitted") + count("under_review") : count(x)}</b><span className="text-sm font-semibold text-mute">{x === "under_review" ? "In review" : x === "draft" ? "Drafts" : STATUSES[x]}</span></span>
@@ -107,7 +108,7 @@ export default async function Home() {
         </div>
         <div className="panel overflow-hidden">
           {mine?.length ? <ul className="divide-y divide-line">{mine.map((d) => <DocRow key={d.id} d={{ ...d, signed: d.signed_copies.length > 0 }} />)}</ul>
-            : <Empty title="Your first letter starts here" action={<Button asChild><Link href="/documents/new">Choose a template</Link></Button>}>{isOffice(me.role) ? "Circulars, orders and letters you write will be listed here." : "Pick a template, answer a few questions, and send it for approval."}</Empty>}
+            : <Empty title="Your first letter starts here" action={<Button asChild><Link href="/documents/new">Choose a template</Link></Button>}>{isOffice(me.role) ? "Circulars, orders and letters you write will be listed here." : isMember(me.role) ? "Pick a template, answer a few questions, and download it." : "Pick a template, answer a few questions, and send it for approval."}</Empty>}
         </div>
         {(statuses?.length ?? 0) > 6 && <Link href="/documents" className="mt-3 inline-block font-bold underline decoration-ready decoration-2 underline-offset-4">See all {statuses!.length}</Link>}
       </section>

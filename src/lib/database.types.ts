@@ -265,14 +265,14 @@ isOneToOne: false
                   ]
                 },"institution": {
                   Row: {
-                    "address": string,"city": string,"email": string,"id": boolean,"letterhead_asset_id": string | null,"logo_asset_id": string | null,"name": string,"phone": string,"ref_format": string,"short_name": string,"updated_at": string,"website": string
+                    "address": string,"city": string,"email": string,"id": boolean,"letterhead_asset_id": string | null,"logo_asset_id": string | null,"name": string,"open_signup": boolean,"phone": string,"ref_format": string,"short_name": string,"updated_at": string,"website": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string,"city"?: string,"email"?: string,"id"?: boolean,"letterhead_asset_id"?: string | null,"logo_asset_id"?: string | null,"name"?: string,"phone"?: string,"ref_format"?: string,"short_name"?: string,"updated_at"?: string,"website"?: string
+                    "address"?: string,"city"?: string,"email"?: string,"id"?: boolean,"letterhead_asset_id"?: string | null,"logo_asset_id"?: string | null,"name"?: string,"open_signup"?: boolean,"phone"?: string,"ref_format"?: string,"short_name"?: string,"updated_at"?: string,"website"?: string
                   }
                   Update: {
-                    "address"?: string,"city"?: string,"email"?: string,"id"?: boolean,"letterhead_asset_id"?: string | null,"logo_asset_id"?: string | null,"name"?: string,"phone"?: string,"ref_format"?: string,"short_name"?: string,"updated_at"?: string,"website"?: string
+                    "address"?: string,"city"?: string,"email"?: string,"id"?: boolean,"letterhead_asset_id"?: string | null,"logo_asset_id"?: string | null,"name"?: string,"open_signup"?: boolean,"phone"?: string,"ref_format"?: string,"short_name"?: string,"updated_at"?: string,"website"?: string
                   }
                   Relationships: [
                     {
@@ -543,7 +543,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "app_role": "super_admin"|"management"|"hod"|"faculty"|"club_head"|"student","approval_status": "pending"|"approved"|"rejected"|"skipped"|"withdrawn","asset_kind": "letterhead"|"college_logo"|"department_logo"|"club_logo"|"accreditation"|"partner"|"photo"|"signature","doc_category": "leave"|"permission"|"on_duty"|"bonafide"|"event_proposal"|"club"|"sponsorship"|"circular"|"event_report"|"certificate"|"administrative","doc_status": "draft"|"submitted"|"under_review"|"approved"|"rejected"|"issued","person_category": "chairman"|"vice_chairman"|"secretary"|"director"|"principal"|"dean"|"hod"|"faculty_coordinator"|"administrative_officer"|"club_head"|"student_representative","template_collection": "letterhead"|"department"|"club"|"student"|"event"|"faculty"
+            "app_role": "super_admin"|"management"|"hod"|"faculty"|"club_head"|"student"|"member","approval_status": "pending"|"approved"|"rejected"|"skipped"|"withdrawn","asset_kind": "letterhead"|"college_logo"|"department_logo"|"club_logo"|"accreditation"|"partner"|"photo"|"signature","doc_category": "leave"|"permission"|"on_duty"|"bonafide"|"event_proposal"|"club"|"sponsorship"|"circular"|"event_report"|"certificate"|"administrative","doc_status": "draft"|"submitted"|"under_review"|"approved"|"rejected"|"issued","person_category": "chairman"|"vice_chairman"|"secretary"|"director"|"principal"|"dean"|"hod"|"faculty_coordinator"|"administrative_officer"|"club_head"|"student_representative","template_collection": "letterhead"|"department"|"club"|"student"|"event"|"faculty"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -659,7 +659,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "app_role": ["super_admin", "management", "hod", "faculty", "club_head", "student"],"approval_status": ["pending", "approved", "rejected", "skipped", "withdrawn"],"asset_kind": ["letterhead", "college_logo", "department_logo", "club_logo", "accreditation", "partner", "photo", "signature"],"doc_category": ["leave", "permission", "on_duty", "bonafide", "event_proposal", "club", "sponsorship", "circular", "event_report", "certificate", "administrative"],"doc_status": ["draft", "submitted", "under_review", "approved", "rejected", "issued"],"person_category": ["chairman", "vice_chairman", "secretary", "director", "principal", "dean", "hod", "faculty_coordinator", "administrative_officer", "club_head", "student_representative"],"template_collection": ["letterhead", "department", "club", "student", "event", "faculty"]
+            "app_role": ["super_admin", "management", "hod", "faculty", "club_head", "student", "member"],"approval_status": ["pending", "approved", "rejected", "skipped", "withdrawn"],"asset_kind": ["letterhead", "college_logo", "department_logo", "club_logo", "accreditation", "partner", "photo", "signature"],"doc_category": ["leave", "permission", "on_duty", "bonafide", "event_proposal", "club", "sponsorship", "circular", "event_report", "certificate", "administrative"],"doc_status": ["draft", "submitted", "under_review", "approved", "rejected", "issued"],"person_category": ["chairman", "vice_chairman", "secretary", "director", "principal", "dean", "hod", "faculty_coordinator", "administrative_officer", "club_head", "student_representative"],"template_collection": ["letterhead", "department", "club", "student", "event", "faculty"]
           }
         }
 } as const

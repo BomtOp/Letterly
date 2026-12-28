@@ -4,7 +4,7 @@
  */
 import type { TemplateField } from "../src/engine/types";
 
-type Role = "super_admin" | "management" | "hod" | "faculty" | "club_head" | "student";
+type Role = "super_admin" | "management" | "hod" | "faculty" | "club_head" | "student" | "member";
 export type Seed = {
   slug: string; name: string; description: string;
   category: string; collection: string; chain: "hod" | "hod_principal" | "club" | "report" | "principal";
