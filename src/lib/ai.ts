@@ -42,6 +42,7 @@ async function askGemini({ name, shape, rules, input, images = [], long }: Quest
         break;
       } catch (e) {
         last = e;
+        console.warn("ai:", name, model, strict ? "" : "without a schema", e instanceof Error ? e.message.slice(0, 200) : e);
         if (e instanceof OpenAI.BadRequestError && !/api key/i.test(e.message)) continue;
         if (e instanceof OpenAI.RateLimitError || e instanceof OpenAI.NotFoundError || e instanceof OpenAI.InternalServerError || e instanceof OpenAI.APIConnectionTimeoutError) break;
         throw e;

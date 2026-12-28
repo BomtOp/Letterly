@@ -9,7 +9,7 @@ import { received, action, check, Problem } from "@/lib/action";
 import { ask } from "@/lib/ai";
 import type { Json } from "@/lib/database.types";
 import { getDocument, toData } from "@/lib/documents";
-import { numbered, PAPERS, shown, withTables, woven, type Paper } from "@/lib/papers";
+import { numbered, PAPERS, plainDates, shown, withTables, woven, type Paper } from "@/lib/papers";
 import { picked, titled } from "@/lib/pick";
 import { learn, LESSON, lesson, open, writer } from "@/lib/remember";
 import { db } from "@/lib/supabase/server";
@@ -91,7 +91,8 @@ Tables read from files are numbered. To put one on the page whole, write only "[
 "[photo:1]" is a photograph already on the page. Keep each one, on its own line, where it belongs.`;
 const WHOLE = `You may change anything on the page: the subject, the structure, the order, the length, every paragraph. Do all of what the writer asks for, on the whole page, and write in full: never "as above", never a placeholder.
 Keep what a formal letter needs unless they ask otherwise: the date, who it is addressed to, "Subject:", the greeting, the closing and the signature, with their {{blanks}}. Copy every part you don't need to change exactly as it is.
-Where a blank on the page holds what is needed, keep it and give its answer under "values". Take a blank off the page when the new words say it already or no longer need it, and write facts that fit no blank as plain words. Answers follow these rules: dates are YYYY-MM-DD, times HH:MM in 24 hours, numbers digits only, and a short text blank is a phrase inside a sentence.
+Where a blank on the page holds what is needed, keep it and give its answer under "values". Take a blank off the page when the new words say it already or no longer need it, and write facts that fit no blank as plain words. Answers follow these rules: dates are YYYY-MM-DD, times HH:MM in 24 hours, numbers digits only, and a short text blank is a phrase inside a sentence. In the page itself write dates and times out, such as "05 August 2026" and "2:30 PM".
+When one part of the request needs a fact nobody gave, still do every other part in full, and ask for that fact under "missing".
 Take every fact from the writer, the files, the page or <about>. Say only what they say: no needs, numbers, aims or results that nobody mentioned.`;
 const page = z.object({ letter: z.string(), values: z.array(z.object({ key: z.string(), value: z.string() })), missing: z.array(z.string()), ...lesson });
 
@@ -111,7 +112,7 @@ const talk = action(z.instanceof(FormData), async (form, me) => {
 "missing" lists only facts the document can't do without, as short questions.
 ${WHOLE}\n${markupHelp}\n${LESSON}`,
     `${calendar()} Document: ${w.hide(d.title)} (${CATEGORIES[d.category]}).\nIts blanks:\n${questions(fields) || "None of its own"}\nBlanks letterly fills in: ${[...new Set([...fieldKeys(was).filter((k) => !fields.some((f) => f.key === k)), "sender.name", "sender.department"])].map((k) => `{{${k}}}`).join(" ")}\nWhat its blanks hold now:\n${w.hide(held) || "Nothing yet"}\n\nThe page now:\n<page>\n${w.hide(now)}\n</page>\n\n${w.about}${earlier ? `\n\nThe conversation so far:\n${wrap(w.hide(earlier))}` : ""}${enclosed(files.text, images, w.hide)}\n\nWhat the writer wants now:\n${wrap(w.hide(wish))}`, { images, long: true });
-  const next = got.letter.trim() ? woven(withTables(w.page(got.letter), files.tables), was, fields) : null;
+  const next = got.letter.trim() ? woven(withTables(plainDates(w.page(got.letter)), files.tables), was, fields) : null;
   return {
     reply: w.tell(got.reply).replace(/\*\*/g, "").trim(), content: next && toMarkup(next) !== toMarkup(was) ? next : null, values: sound(got, fields, w.tell),
     missing: got.missing.map(w.tell).slice(0, 12), learned: await learn(me, got, p.wish, w.tell),
@@ -207,7 +208,7 @@ const begin = action(z.instanceof(FormData), async (form, me) => {
   const got = await ask("page", page, `${FILL}
 "letter" is the whole page, and only needed when filling in the blanks isn't enough: when the writer asks for a table, a list, a section or wording that the template has no place for, or brought files with more in them than the blanks can hold. Otherwise leave it empty, and the template's own page is used.
 When you do write it: ${WHOLE}\n${markupHelp}\n${LESSON}`, `${calendar()} Document: ${t.name}.\nBlanks:\n${questions(fields) || "None"}\n\nThe template's page:\n<page>\n${shown(was)}\n</page>\n\n${w.about}\n\n${wrap(w.hide(wish))}${enclosed(files.text, images, w.hide)}`, { images, long: true });
-  const content = got.letter.trim() ? woven(withTables(w.page(got.letter), files.tables), was, fields) : t.content;
+  const content = got.letter.trim() ? woven(withTables(plainDates(w.page(got.letter)), files.tables), was, fields) : t.content;
   // Before the letter is made, so it already carries what was just learned.
   const learned = await learn(me, got, p.description, w.tell);
   const { data: heads } = await supabase.from("letterheads").select("id, layout").or(t.letterhead_id ? `id.eq.${t.letterhead_id}` : "is_default.eq.true");

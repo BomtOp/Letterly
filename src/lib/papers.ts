@@ -1,3 +1,4 @@
+import { clock, longDate } from "@/engine/fields";
 import { parseMarkup, toMarkup } from "@/engine/markup";
 import type { DocContent, Node, TemplateField } from "@/engine/types";
 
@@ -53,6 +54,13 @@ export const withTables = (markup: string, tables: string[][][]) => markup.repla
   const pick = cols?.split(",").map((c) => Number(c) - 1).filter((c) => c >= 0 && c < t[0].length);
   return `\n${rowsText(pick?.length ? t.map((r) => pick.map((c) => r[c] ?? "")) : t)}\n`;
 });
+
+const CLOCK = /(?<![\d:.])(?:[01]\d|2[0-3]):[0-5]\d(?![\d:]|\s*[ap]\.?m\b)/gi;
+/** Dates and times the AI left the way blanks hold them, written as a letter does. Times change only when one is past noon by the 24-hour clock, since 02:30 alone may already mean the afternoon. */
+export function plainDates(markup: string): string {
+  const s = markup.replace(/(?<![\w-])\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?![\w-])/g, longDate);
+  return (s.match(CLOCK) ?? []).some((t) => +t.slice(0, 2) > 12) ? s.replace(CLOCK, clock) : s;
+}
 
 const WHO = /\b(?:names?|students?|participants?|members?|coordinators?|co-ordinators?|conven[eo]rs?|faculty|speakers?|guests?|judges?|mentors?|volunteers?|winners?|roll|h\.?t\.?|hall ?ticket|reg(?:istration|d)?|phone|mobile|contact|e-?mail)\b/i;
 const NOT_WHO = /\b(?:event|club|college|department|dept|branch|company|institut\w+|venue|activity|topic|item|team|project|course|subject|number of|no\.? of|total|count|date|time)\b/i;
