@@ -197,3 +197,10 @@ describe("a letter the real AI wrote", () => {
     expect(markup).toContain("| Grand Total | - | - | 43807.50 |");
   });
 });
+
+it("follows a cost worked out from people, days and a rate", () => {
+  const ask = "80 kits 150 each, lunch 80 members ki 3 days ki 90 each, 3 trophies 1175 each, 9.30 to 4 on feb 24, plus 18% gst";
+  expect(look("| Item | Calculation | Amount |\n| Lunch | 80 members for 3 days at 90 each | ₹ 21600.00 |", ask).notes).toEqual([]);
+  expect(look("| Item | Calculation | Amount |\n| 2 | Lunch: 80 members for 3 days at 90 each | ₹ 21,600 |", ask).notes).toEqual([]);
+  expect(look("| Item | Calculation | Amount |\n| Lunch | 80 members for 3 days at 90 each | ₹ 21700.00 |", ask).notes[0]).toContain("21700");
+});
