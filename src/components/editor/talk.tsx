@@ -5,6 +5,7 @@ import { ArrowUp, Eye, Sparkles, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { Kept, tellLearned, useAsk } from "../ai";
 import { Attach, Attached, pack, useFiles } from "../files";
+import { VoiceButton } from "../voice";
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/field";
 import { plain } from "@/engine/clean";
@@ -68,7 +69,13 @@ export function Talk({ id, editor, fields, values, onValues, onSee }: { id: stri
         <Textarea ref={box} aria-label="What you'd like" value={wish} onChange={(e) => setWish(e.target.value)} rows={3} maxLength={4000} placeholder={files.list.length ? "Say what to do with it" : "Write it for a two-day web workshop on 21 and 22 August, with a table of the sessions"} className="field-sizing-content max-h-60"
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia("(pointer: fine)").matches) { e.preventDefault(); go(); } }} />
         {!wish && !on && (!said.length || files.list.length > 0) && <ul aria-label="Examples" className="flex flex-wrap gap-1.5">{(files.list.length ? WITH : STARTS).map((x) => <li key={x}><button type="button" onClick={() => { setWish(x); box.current?.focus(); }} className="rounded-[11px] border-2 border-ink bg-surface px-2.5 py-1 text-left text-[13px] font-semibold hover:bg-sand-soft">{x}</button></li>)}</ul>}
-        <div className="flex flex-wrap items-center justify-between gap-2"><Attach files={files} disabled={on} /><Button type="submit" size="sm" variant="solid" busy={on} disabled={files.reading || !editor || (!wish.trim() && !files.list.length)}>{!on && <ArrowUp aria-hidden />}Send</Button></div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <Attach files={files} disabled={on} />
+            <VoiceButton disabled={on} onText={(spoken) => setWish((w) => (w.trim() ? `${w.trim()} ${spoken}` : spoken))} />
+          </div>
+          <Button type="submit" size="sm" variant="solid" busy={on} disabled={files.reading || !editor || (!wish.trim() && !files.list.length)}>{!on && <ArrowUp aria-hidden />}Send</Button>
+        </div>
       </form>
       <Kept />
     </section>

@@ -1,6 +1,8 @@
 import { FONTS, pageSize, placeMarks, textHeight, textTop } from "./layout";
 import { resolveField } from "./fields";
 import { parseMarkup } from "./markup";
+import { evaluateTableFormulas } from "./formulas";
+import { qrSvg } from "./qr";
 import { caption, photoStyle, placePhotos } from "./photos";
 import type { DocumentData, Layout, Node } from "./types";
 
@@ -101,7 +103,10 @@ export function expand(nodes: Node[], d: DocumentData): Node[] {
   const gone = leftOut(nodes, d);
   return nodes.flatMap((n) => {
     if (gone.has(n)) return [];
-    if (n.type === "table" && n.content?.some((r) => gone.has(r))) { const content = n.content.filter((r) => !gone.has(r)); return content.length ? [{ ...n, content }] : []; }
+    if (n.type === "table") {
+      const content = n.content?.filter((r) => !gone.has(r)) ?? [];
+      return content.length ? [evaluateTableFormulas({ ...n, content })] : [];
+    }
     const only = n.type === "paragraph" && n.content?.length === 1 && n.content[0].type === "field" ? n.content[0] : null;
     const f = only && d.fields.find((x) => x.key === only.attrs?.key && x.type === "textarea");
     if (!f) return [n];
@@ -214,8 +219,8 @@ export function flowHtml(d: DocumentData, url: AssetUrl): string {
   return marksSpace(d.layout, d) + nodes.map((n, i) => { const p = photos.get(i); return p ? `<div class="doc-photo${p.free ? " doc-free" : ""}"${p.free ? ` data-page="${p.free.page}"` : ""} style="${photoStyle(p)}">${photoInside(n.attrs, d, url)}</div>` : render(n, d, url); }).join("");
 }
 
-/** Everything on a page that isn't the text: letterhead, border, watermark and footer. */
-export function chromeHtml(l: Layout, d: Pick<DocumentData, "context" | "watermark">, url: AssetUrl, page: number, pages: number): string {
+/** Everything on a page that isn't the text: letterhead, border, watermark, QR and footer. */
+export function chromeHtml(l: Layout, d: Pick<DocumentData, "context" | "watermark" | "verifyUrl" | "ref">, url: AssetUrl, page: number, pages: number): string {
   const { context: c } = d;
   let out = "";
   if (l.frame.show) {
@@ -236,6 +241,11 @@ export function chromeHtml(l: Layout, d: Pick<DocumentData, "context" | "waterma
     }
   }
   if (page === 0) out += marksHtml(l, d, url);
+  if (page === 0 && d.verifyUrl) {
+    const right = l.frame.show ? l.frame.inset.right + 2 : l.margins.right;
+    const bottom = l.footer.show ? l.footer.bottom + 5 : 10;
+    out += `<div class="doc-qr" style="right:${right}mm;bottom:${bottom}mm">${qrSvg(d.verifyUrl)}<span>Scan to verify${d.ref ? `<br>${esc(d.ref)}` : ""}</span></div>`;
+  }
   if (l.footer.show) {
     const text = l.footer.text || c.institution?.name || "";
     const side = l.frame.show ? Math.max(l.frame.inset.left, l.frame.inset.right) + 1.5 : l.margins.left;

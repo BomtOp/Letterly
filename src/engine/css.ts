@@ -55,4 +55,7 @@ export const DOCUMENT_CSS = `
 .doc-blank{white-space:pre}
 .doc-watermark{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;user-select:none;overflow:hidden;z-index:999}
 .doc-watermark span{font:700 72pt/1 Arimo,Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:rgba(0,0,0,.07);transform:rotate(-35deg);white-space:nowrap}
+.doc-qr{position:absolute;display:flex;align-items:center;gap:2mm;pointer-events:none}
+.doc-qr svg{width:13mm;height:13mm;display:block;border:.4pt solid #000}
+.doc-qr span{font:500 6.5pt/1.25 Arimo,Arial,sans-serif;color:#333;max-width:28mm}
 `;
