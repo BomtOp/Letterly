@@ -24,14 +24,14 @@ export function Shelves<T extends Card>({ cards, whole, children }: { cards: T[]
   return <><h2 className="tape mb-5">Start here</h2>{grid(top)}<h2 className="tape mb-5 mt-12">Everything else</h2>{grid(rest)}</>;
 }
 
-export function NewDocument({ cards, ai, ask }: { cards: Card[]; ai: boolean; ask: string }) {
+export function NewDocument({ cards, ai, ask, as, lacks }: { cards: Card[]; ai: boolean; ask: string; as: string; lacks: string[] }) {
   const [q, setQ] = useState("");
   const [only, setOnly] = useState<Collection | "">("");
   const shown = useMemo(() => cards.filter((c) => (!only || c.collection === only) && `${c.name} ${c.description}`.toLowerCase().includes(q.trim().toLowerCase())), [cards, only, q]);
   const groups = [...new Set(cards.map((c) => c.collection))];
   return (
     <>
-      {ai && <><AskBox start={ask} autoFocus={!!ask} /><h2 className="tape mb-5 mt-11">Or pick a template</h2></>}
+      {ai && <><AskBox as={as} lacks={lacks} start={ask} autoFocus={!!ask} /><h2 className="tape mb-5 mt-11">Or pick a template</h2></>}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <Pills value={only} onChange={setOnly} options={groups.map((g) => ({ value: g, label: COLLECTIONS[g] }))} />
         <div className="relative w-full sm:w-64"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-mute" /><Input aria-label="Search templates" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search templates" className="pl-9" /></div>

@@ -13,6 +13,7 @@ import { Squiggle } from "@/components/squiggle";
 import { StatusMark } from "@/components/status";
 import { aiReady } from "@/lib/ai";
 import { getCollege, getTemplates, profileNames, templateCard } from "@/lib/library";
+import { lacking, signature } from "@/lib/personal";
 import { requireMe } from "@/lib/session";
 import { db } from "@/lib/supabase/server";
 import { ago } from "@/lib/utils";
@@ -59,7 +60,7 @@ export default async function Home() {
         <Doodle of="plane" depth={26} late={160} className="right-[25rem] top-6 w-15 max-xl:hidden" /><Doodle of="spark" depth={12} late={260} className="right-5 top-5 w-11 max-sm:hidden" /><Doodle of="pen" depth={18} late={340} className="bottom-6 right-[27rem] w-14 max-xl:hidden" />
       </Lively>
 
-      {aiReady() && <div className="mb-11"><AskBox /></div>}
+      {aiReady() && <div className="mb-11"><AskBox as={signature(me, { department: c.departments.find((d) => d.id === me.department_id)?.name, club: c.clubs.find((x) => x.id === me.club_id)?.name })} lacks={lacking(me)} /></div>}
 
       {!!statuses?.length && !isMember(me.role) && (
         <ul className="mb-11 grid grid-cols-2 gap-4 lg:grid-cols-4">{(["draft", "under_review", "approved", "issued"] as const).map((x) => (
