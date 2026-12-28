@@ -8,12 +8,20 @@ import { getMe } from "@/lib/session";
 
 export const maxDuration = 60;
 
+const WATERMARK: Partial<Record<string, string>> = {
+  draft: "DRAFT",
+  rejected: "DRAFT",
+  submitted: "FOR REVIEW",
+  under_review: "FOR REVIEW",
+};
+
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!(await getMe())?.active) return NextResponse.json({ error: "Sign in to download this." }, { status: 401 });
   const found = await getDocument((await params).id);
   if (!found) return NextResponse.json({ error: "This document doesn't exist, or you can't open it." }, { status: 404 });
   try {
     const data = toData(found.row, found.files, await getSigned(found.row, true));
+    if (data.layout.watermark) data.watermark = WATERMARK[found.row.status];
     const pdf = await htmlToPdf(await standaloneHtml(data, dataUrls(await loadImages(data))), pageSize(data.layout));
     const how = new URL(request.url).searchParams.has("open") ? "inline" : "attachment";
     return download(pdf, data.title, "pdf", "application/pdf", how);

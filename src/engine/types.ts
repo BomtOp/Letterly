@@ -45,6 +45,8 @@ export type Layout = {
   footer: { show: boolean; text: string; pageNumbers: boolean; align: "left" | "center" | "right"; bottom: number };
   /** Put the writer's own signature above their name. */
   sign: boolean;
+  /** Put a faint diagonal stamp on unissued PDFs ("DRAFT" or "FOR REVIEW"). */
+  watermark: boolean;
   /** Either a person from the directory (or "sender"), or an office such as "hod" with the words to print under its space. */
   signatures: { person_id?: string; role?: string; label?: string }[];
 };
@@ -82,4 +84,6 @@ export type DocumentData = {
   files: Record<string, { path: string; w: number; h: number }>;
   /** person_id → image address. Only the server fills this in, for people who really approved the document. */
   signed?: Record<string, { image?: string; on: string; name?: string }>;
+  /** Faint diagonal stamp on unissued PDFs, set by the server from the document's status. */
+  watermark?: string;
 };

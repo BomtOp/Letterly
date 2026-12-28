@@ -13,6 +13,7 @@ export const DEFAULT_LAYOUT: Layout = {
   frame: { show: true, inset: { top: 11.4, right: 11, bottom: 8.4, left: 11 } },
   footer: { show: true, text: "", pageNumbers: false, align: "left", bottom: 9 },
   sign: true,
+  watermark: false, // Letters are often printed as drafts and signed by hand.
   signatures: [],
 };
 
@@ -85,6 +86,7 @@ export function mergeLayout(...parts: unknown[]): Layout {
         bottom: num(t.bottom, out.footer.bottom, 0, 40),
       },
       sign: typeof p.sign === "boolean" ? p.sign : out.sign,
+      watermark: typeof p.watermark === "boolean" ? p.watermark : out.watermark,
       signatures: Array.isArray(p.signatures)
         ? p.signatures.filter(isObject).slice(0, 6).flatMap((s): Layout["signatures"] =>
             typeof s.person_id === "string" && s.person_id ? [{ person_id: s.person_id }]

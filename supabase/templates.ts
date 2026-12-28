@@ -348,6 +348,132 @@ You are requested to attend the {{meeting}} on **{{on}}** at **{{at}}** in **{{v
 
 [page]`,
   },
+  {
+    slug: "expert-talk-report", name: "Expert talk post-event report",
+    description: "Structured report for an expert talk or guest lecture: description, major areas addressed, outcomes, speaker summary table and photos.",
+    category: "event_report", collection: "event", chain: "report", recipient: false, roles: STAFF_AND_CLUBS,
+    layout: { marks: [], signatures: [{ role: "faculty", label: "Sign of Organizing Faculty" }, { role: "hod", label: "Sign of HOD" }, { role: "management", label: "Approved by Director" }] },
+    fields: [
+      t("event", "Name of the event", "An Expert Talk on \"Future Ready Life Skills\""),
+      day("on", "Event date"), time("at", "Time"), t("venue", "Venue", "Auditorium, Block name"),
+      t("speaker", "Keynote speaker", "Speaker's full name and title"),
+      t("qualifications", "Qualifications", "Degrees, designation and organisation"),
+      t("participants", "Participants", "Students and Faculty Members"),
+      long("description", "Event description", "Objective of the session, introduction of the speaker and key highlights."),
+      long("topics", "Major areas addressed", "Start each line with - to make a bullet list of topics covered."),
+      long("outcomes", "Event outcome", "Overall achievement and bullet points (- item) of what participants gained."),
+      long("conclusion", "Conclusion", "Short closing summary of the session's impact."),
+      long("remarks", "Remarks or suggestions", "", false),
+    ],
+    body: `# ^ Post Event Report
+
+**Name of the Event:** {{event}}
+**Event Date:** {{on}}
+**Report Submitted:** {{date}}
+
+## Event Description:
+
+The **{{event}}** was successfully conducted on **{{on}}** at **{{at}}** at **{{venue}}**, {{institution.name}}.
+
+{{description}}
+
+## Major Areas Addressed During the Session:
+
+{{topics}}
+
+## Event Outcome:
+
+{{outcomes}}
+
+{{conclusion}}
+
+| Particulars | Details |
+| Name of the Event | {{event}} |
+| Date | {{on}} |
+| Time | {{at}} |
+| Venue | {{venue}} |
+| Keynote Speaker | {{speaker}} |
+| Qualifications | {{qualifications}} |
+| Institution | {{institution.name}} |
+| Participants | {{participants}} |
+
+---
+
+**Report Prepared by:**
+**{{sender.name}}**
+{{sender.designation}}
+{{club.name}}
+
+**Enclosures:** {{photos}} Photographs
+
+**Any remark/suggestion:**
+
+{{remarks}}
+
+[signatures:spread]
+
+[page]`,
+  },
+  {
+    slug: "recruitment-report", name: "Club recruitment post-event report",
+    description: "Structured report for club recruitment interviews: drive summary, domains evaluated, outcomes, recruitment statistics table and photos.",
+    category: "event_report", collection: "event", chain: "report", recipient: false, roles: STAFF_AND_CLUBS,
+    layout: { marks: [], signatures: [{ role: "faculty", label: "Sign of Organizing Faculty" }, { role: "hod", label: "Sign of HOD" }, { role: "management", label: "Approved by Director" }] },
+    fields: [
+      t("event", "Name of the event", "Club Recruitment Interviews 2026–27"),
+      t("tenure", "Academic tenure", "2026–27"),
+      t("dates", "Interview dates", "30 July 2026 & 31 July 2026"),
+      t("eligible", "Eligible students", "II Year & III Year B.Tech students"),
+      count("registered", "Total registrations received"),
+      count("selected", "Total members selected"),
+      long("description", "Event description", "Objective of the drive, interview process, and domains evaluated (start lines with - for bullets)."),
+      long("outcomes", "Event outcome", "How the drive fulfilled its objective and how newly recruited members will contribute (- item)."),
+      long("remarks", "Remarks or suggestions", "", false),
+    ],
+    body: `# ^ POST-EVENT REPORT
+
+**Name of the Event:** {{event}}
+**Event Date:** {{dates}}
+**Report Submitted:** {{date}}
+
+## Event Description:
+
+The **{{event}}** for the **{{tenure}}** tenure was successfully conducted on **{{dates}}** by **{{club.name}}**, {{institution.name}}. The recruitment process was open to **{{eligible}}**.
+
+A total of **{{registered}}** student registrations were received for the recruitment process. After careful evaluation of all candidates, **{{selected}}** students were selected to become members of **{{club.name}}** for the **{{tenure}}** tenure.
+
+{{description}}
+
+## Event Outcome:
+
+{{outcomes}}
+
+## Recruitment Statistics
+
+| Particulars | Details |
+| Eligible Students | {{eligible}} |
+| Interview Dates | {{dates}} |
+| Total Registrations Received | {{registered}} |
+| Total Members Selected | {{selected}} |
+
+---
+
+**Report Prepared By:**
+**{{sender.name}}**
+**{{club.name}}**
+
+Enclosures: {{photos}} Photographs
+
+**Any remark/suggestion:**
+
+{{remarks}}
+
+[signatures:spread]
+
+[page]
+
+^ **Glimpses of the Interview**`,
+  },
   ...(["Participation", "Appreciation"] as const).map((kind): Seed => ({
     slug: `certificate-of-${kind.toLowerCase()}`, name: `Certificate of ${kind.toLowerCase()}`,
     description: kind === "Participation" ? "For people who took part in an event." : "Thank a volunteer, judge or speaker.",

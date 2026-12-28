@@ -2,7 +2,7 @@
 import { useRef } from "react";
 import { useEditorState, type Editor } from "@tiptap/react";
 import { NodeSelection } from "@tiptap/pm/state";
-import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, ChevronDown, Columns3, Image as Photo, Italic, List, ListOrdered, Plus, Redo2, Rows3, Signature, SquareDashed, Table as TableIcon, Trash2, Underline, Undo2, FileText } from "lucide-react";
+import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, ChevronDown, Columns2, Columns3, Image as Photo, Italic, List, ListOrdered, Merge, Plus, Redo2, Rows3, Signature, Split, SquareDashed, Table as TableIcon, Trash2, Underline, Undo2, FileText } from "lucide-react";
 import { Tip } from "../ui/bits";
 import { Menu, MenuItem, MenuLine } from "../ui/menu";
 import { BUILT_IN } from "@/engine/fields";
@@ -24,6 +24,10 @@ export function Toolbar({ editor, fields, onPhoto, onSign }: { editor: Editor | 
       ul: e.isActive("bulletList"), ol: e.isActive("orderedList"), table: e.isActive("table"), undo: e.can().undo(), redo: e.can().redo(),
       align: (["left", "center", "right"] as const).find((a) => e.isActive({ textAlign: a })) ?? "justify",
       block: e.state.selection instanceof NodeSelection && !e.state.selection.node.isInline ? e.state.selection.node.type.name : "", signs: e.getAttributes("signatures").align as string | undefined,
+      photoSize: (e.getAttributes("photo").size as string | undefined) ?? "full",
+      photoCaption: (e.getAttributes("photo").caption as string | undefined) ?? "",
+      canMerge: e.can().mergeCells(),
+      canSplit: e.can().splitCell(),
     },
   });
   if (!editor || !s) return <div className="h-12 border-b border-line bg-surface" />;
@@ -57,9 +61,21 @@ export function Toolbar({ editor, fields, onPhoto, onSign }: { editor: Editor | 
         </div>
       </Menu>
       {s.table && <><Line /><Menu align="start" trigger={<button className={drop}><TableIcon />Table<ChevronDown /></button>}>
-        <MenuItem onSelect={() => c().addRowAfter().run()}><Rows3 />Add a row below</MenuItem><MenuItem onSelect={() => c().addColumnAfter().run()}><Columns3 />Add a column to the right</MenuItem><MenuItem onSelect={() => c().toggleHeaderRow().run()}><Bold />Bold first row</MenuItem><MenuLine />
+        <MenuItem onSelect={() => c().addRowBefore().run()}><Rows3 />Add a row above</MenuItem>
+        <MenuItem onSelect={() => c().addRowAfter().run()}><Rows3 />Add a row below</MenuItem>
+        <MenuItem onSelect={() => c().addColumnBefore().run()}><Columns3 />Add a column to the left</MenuItem>
+        <MenuItem onSelect={() => c().addColumnAfter().run()}><Columns3 />Add a column to the right</MenuItem>
+        <MenuItem onSelect={() => c().toggleHeaderRow().run()}><Bold />Bold first row</MenuItem>
+        {(s.canMerge || s.canSplit) && <MenuLine />}
+        {s.canMerge && <MenuItem onSelect={() => c().mergeCells().run()}><Merge />Merge cells</MenuItem>}
+        {s.canSplit && <MenuItem onSelect={() => c().splitCell().run()}><Split />Split cell</MenuItem>}
+        <MenuLine />
         <MenuItem danger onSelect={() => c().deleteRow().run()}><Trash2 />Delete row</MenuItem><MenuItem danger onSelect={() => c().deleteColumn().run()}><Trash2 />Delete column</MenuItem><MenuItem danger onSelect={() => c().deleteTable().run()}><Trash2 />Delete table</MenuItem>
       </Menu></>}
+      {s.block === "photo" && <><Line />
+        <B label={s.photoSize === "half" ? "Make it full width" : "Half width, two side by side"} on={s.photoSize === "half"} onClick={() => c().updateAttributes("photo", { size: s.photoSize === "half" ? "full" : "half" }).run()}><Columns2 /></B>
+        <input aria-label="Caption" value={s.photoCaption} maxLength={200} placeholder="Write a caption" onChange={(e) => editor.commands.updateAttributes("photo", { caption: e.target.value })} className="ml-1 h-8.5 w-56 shrink-0 rounded-[9px] border-2 border-ink px-2.5 text-sm outline-none placeholder:text-mute focus:bg-sand-soft" />
+      </>}
       {s.block === "signatures" && <><Line /><Menu align="start" trigger={<button className={drop}><Signature />Place<ChevronDown /></button>}>
         {([["left", "On the left"], ["center", "In the centre"], ["right", "On the right"], ["spread", "Across the page"]] as const).map(([v, l]) => <MenuItem key={v} onSelect={() => c().updateAttributes("signatures", { align: v }).run()}>{l}</MenuItem>)}
       </Menu></>}

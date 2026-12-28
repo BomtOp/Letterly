@@ -72,19 +72,29 @@ export function extensions(live: Live) {
   });
   const Photo = TNode.create({
     name: "photo", group: "block", atom: true, selectable: true, draggable: true,
-    addAttributes: () => ({ id: { default: "" }, alt: { default: "" } }),
-    parseHTML: () => [{ tag: "div[data-photo]", getAttrs: (e) => ({ id: e.dataset.photo }) }],
-    renderHTML: ({ node }) => ["div", { "data-photo": node.attrs.id }],
+    addAttributes: () => ({
+      id: { default: "" },
+      alt: { default: "" },
+      size: { default: "full" },
+      caption: { default: "" },
+    }),
+    parseHTML: () => [{ tag: "div[data-photo]", getAttrs: (e) => ({ id: e.dataset.photo, size: e.dataset.size || "full", caption: e.dataset.caption || "" }) }],
+    renderHTML: ({ node }) => ["div", { "data-photo": node.attrs.id, "data-size": node.attrs.size, "data-caption": node.attrs.caption }],
     addNodeView: () => drawn("div", live, (dom, node) => {
       const f = live.data.files[node.attrs.id];
-      const html = f ? `<div class="doc-photo"><img src="${esc(live.url(f.path))}" alt="${esc(node.attrs.alt)}" width="${f.w}" height="${f.h}"></div>` : "";
+      const half = node.attrs.size === "half";
+      dom.className = "doc-photo";
+      if (half) dom.dataset.size = "half";
+      else delete dom.dataset.size;
+      const cap = typeof node.attrs.caption === "string" && node.attrs.caption.trim() ? `<span class="doc-photo-cap">${esc(node.attrs.caption.trim())}</span>` : "";
+      const html = f ? `<img src="${esc(live.url(f.path))}" alt="${esc(node.attrs.alt)}" width="${f.w}" height="${f.h}">${cap}` : "";
       if (dom.innerHTML !== html) dom.innerHTML = html;
     }),
   });
   return [
     StarterKit.configure({ heading: { levels: [1, 2] }, link: false, code: false, codeBlock: false, blockquote: false, trailingNode: false, dropcursor: { color: "#1b1830", width: 2 } }),
     TextAlign.configure({ types: ["heading", "paragraph"], alignments: ["left", "center", "right", "justify"] }),
-    Table.configure({ resizable: false }), TableRow, TableHeader, TableCell,
+    Table.configure({ resizable: true, cellMinWidth: 60 }), TableRow, TableHeader, TableCell,
     Field, Signatures, PageBreak, Photo, pageMarks(live),
   ];
 }

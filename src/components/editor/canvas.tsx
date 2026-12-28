@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { Decoration, type EditorView } from "@tiptap/pm/view";
-import { Minus, Plus } from "lucide-react";
+import { Minimize2, Minus, Plus } from "lucide-react";
+import { toast } from "sonner";
 import { extensions, Live, pages } from "./nodes";
 import { loadFont, MM, urlOf, type Links } from "../doc/page-view";
 import { chromeHtml, docVars, pageSpec, type PageSpec } from "@/engine/render";
@@ -13,6 +14,7 @@ import { hasHeadings, pastedTable } from "@/engine/copies";
 import type { DocContent, DocumentData, Layout } from "@/engine/types";
 
 const GAP = 30;
+const pictures = (list: FileList | undefined) => [...(list ?? [])].filter((f) => /^image\/(png|jpeg|webp)$/.test(f.type));
 const spacer = (kind: "block" | "line" | "row", h: number) => {
   const el = document.createElement(kind === "row" ? "tr" : kind === "line" ? "span" : "div");
   el.className = "doc-spacer";
@@ -55,24 +57,31 @@ function paginate(view: EditorView, wrap: HTMLElement, live: Live, spec: PageSpe
 
 export type Canvas = { editor: Editor | null; node: React.ReactNode };
 /** An editor laid over real A4 sheets. The sheets and the PDF come from the same code. */
-export function useCanvas({ data, links, content, onChange, onPick, onLayout }: { data: DocumentData; links: Links; content: DocContent; onChange: (c: DocContent) => void; onPick: (key: string) => void; onLayout: (l: Layout) => void }): Canvas {
+export function useCanvas({ data, links, content, onChange, onPick, onLayout, onPhoto }: { data: DocumentData; links: Links; content: DocContent; onChange: (c: DocContent) => void; onPick: (key: string) => void; onLayout: (l: Layout) => void; onPhoto?: (files: File[]) => void }): Canvas {
   // Made once; what it holds is kept up to date below.
   const [live] = useState(() => new Live(data, urlOf(links)));
   const box = useRef<HTMLDivElement>(null), wrap = useRef<HTMLDivElement>(null);
   const [count, setCount] = useState(1);
+  const counted = useRef(1);
+  const [words, setWords] = useState(0);
+  const [over, setOver] = useState(false);
+  const [fitting, setFitting] = useState(false);
   const [fit, setFit] = useState(1);
   const [zoom, setZoom] = useState<number | null>(null);
   const frame = useRef(0);
   const spec = useMemo(() => pageSpec(data.layout), [data.layout]);
   const specRef = useRef(spec);
-  const cb = useRef({ onChange, onPick });
-  useEffect(() => { cb.current = { onChange, onPick }; });
+  const cb = useRef({ onChange, onPick, onPhoto });
+  useEffect(() => { cb.current = { onChange, onPick, onPhoto }; });
 
   const editor = useEditor({
     extensions: useMemo(() => extensions(live), [live]), content, immediatelyRender: false, shouldRerenderOnTransaction: false,
     editorProps: { attributes: { class: "doc-flow", role: "textbox", "aria-multiline": "true", "aria-label": "Text of the document", spellcheck: "true" },
       // Rows copied from a spreadsheet become a table even when only their text comes through.
       handlePaste: (view, e) => {
+        const imgs = pictures(e.clipboardData?.files);
+        // A copied table or page can carry a picture of itself. Its text is what was meant.
+        if (imgs.length && cb.current.onPhoto && !e.clipboardData?.types.includes("text/html")) { cb.current.onPhoto(imgs); return true; }
         const rows = e.clipboardData?.types.includes("text/html") ? null : pastedTable(e.clipboardData?.getData("text/plain") ?? "");
         const { table, tableRow, tableCell, tableHeader, paragraph } = view.state.schema.nodes;
         if (!rows || view.state.selection.$from.depth > 1) return false;
@@ -91,7 +100,9 @@ export function useCanvas({ data, links, content, onChange, onPick, onLayout }: 
     frame.current = requestAnimationFrame(() => {
       const e = editorRef.current;
       if (!e || e.isDestroyed || !wrap.current?.offsetWidth || e.view.composing) return;
-      setCount(paginate(e.view, wrap.current, live, specRef.current));
+      counted.current = paginate(e.view, wrap.current, live, specRef.current);
+      setCount(counted.current);
+      setWords(e.view.dom.innerText.match(/[\p{L}\p{N}][^\s]*/gu)?.length ?? 0);
     });
   }, [live]);
 
@@ -110,12 +121,29 @@ export function useCanvas({ data, links, content, onChange, onPick, onLayout }: 
     return () => { ro.disconnect(); el.removeEventListener("load", done, true); el.removeEventListener("compositionend", done); };
   }, [spec.w, again]);
 
+  /** Smaller type, closer lines and a smaller bottom margin, a step at a time, and only as far as it needs. */
+  const onePage = async () => {
+    const was = data.layout;
+    let l = was;
+    setFitting(true);
+    for (let i = 0; i < 9 && counted.current > 1; i++) {
+      const next: Layout = { ...l, size: Math.max(Math.min(10, was.size), l.size - 0.25), leading: Math.max(Math.min(1, was.leading), +(l.leading - 0.03).toFixed(2)), margins: { ...l.margins, bottom: Math.max(Math.min(14, was.margins.bottom), l.margins.bottom - 1) } };
+      l = next; onLayout(l);
+      await new Promise((r) => setTimeout(r, 90)); // Long enough to be laid out and counted again.
+    }
+    setFitting(false);
+    if (counted.current > 1) { onLayout(was); toast("There's too much here for one page, even with smaller type."); }
+    else toast("Fitted on one page", { action: { label: "Undo", onClick: () => onLayout(was) } });
+  };
   const scale = zoom ?? fit;
   const step = (by: number) => setZoom(Math.min(2, Math.max(0.3, Math.round((scale + by) * 10) / 10)));
   const url = urlOf(links);
   const tall = count * (spec.h * MM + GAP) - GAP;
   const node = (
-    <div className="relative min-h-0 flex-1">
+    <div className="relative min-h-0 flex-1"
+      onDragOver={(e) => { if (onPhoto && e.dataTransfer.types.includes("Files")) { e.preventDefault(); setOver(true); } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) setOver(false); }}
+      onDrop={(e) => { setOver(false); if (!onPhoto || !e.dataTransfer.types.includes("Files")) return; e.preventDefault(); const imgs = pictures(e.dataTransfer.files); if (imgs.length) onPhoto(imgs); else toast.error("Only PNG, JPEG and WebP pictures can go on the page."); }}>
+      {over && <div className="pointer-events-none absolute inset-4 z-30 grid place-items-center rounded-panel border-[3px] border-dashed border-ink bg-sand-soft/90 font-loud text-3xl">Drop your photographs</div>}
       <div ref={box} className="dots absolute inset-0 overflow-auto bg-sunk" onMouseDown={(e) => { if (e.target === e.currentTarget) editor?.commands.focus("end"); }}>
         <div className="mx-auto my-8 pb-16 max-sm:my-4" style={{ width: spec.w * MM * scale + 9, height: tall * scale + 64 }}>
           <div ref={wrap} className="doc relative origin-top-left" style={{ width: `${spec.w}mm`, height: tall, transform: `scale(${scale})` }}>
@@ -128,10 +156,11 @@ export function useCanvas({ data, links, content, onChange, onPick, onLayout }: 
         </div>
       </div>
       <div className="absolute bottom-4 right-5 flex items-center rounded-control border-2 border-ink bg-surface p-0.5 text-sm font-semibold shadow-float max-lg:hidden">
+        {count > 1 && <button onClick={() => void onePage()} disabled={fitting} className="mr-1 flex h-8 items-center gap-1.5 rounded-lg bg-sand px-2.5 text-[13px] font-bold disabled:opacity-60"><Minimize2 className="size-3.5" />Fit to one page</button>}
         <button aria-label="Zoom out" onClick={() => step(-0.1)} className="grid size-8 place-items-center rounded-lg hover:bg-sand-soft"><Minus className="size-4" /></button>
         <button onClick={() => setZoom(null)} title="Fit to the window" className="tnum h-8 w-13 rounded-lg hover:bg-sand-soft">{Math.round(scale * 100)}%</button>
         <button aria-label="Zoom in" onClick={() => step(0.1)} className="grid size-8 place-items-center rounded-lg hover:bg-sand-soft"><Plus className="size-4" /></button>
-        <span className="tnum border-l border-line px-3 text-mute">{count} {count === 1 ? "page" : "pages"}</span>
+        <span className="tnum border-l border-line px-3 text-mute">{words} {words === 1 ? "word" : "words"}, {count} {count === 1 ? "page" : "pages"}</span>
       </div>
     </div>
   );

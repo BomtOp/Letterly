@@ -11,7 +11,7 @@ import { toDocx } from "@/engine/docx";
 import { longDate, missing, resolveField } from "@/engine/fields";
 import { addMark, markSize, mergeLayout, pageSize, pinMarks, placeMarks, unpinMarks } from "@/engine/layout";
 import { parseMarkup, toMarkup } from "@/engine/markup";
-import { chromeHtml, flowHtml } from "@/engine/render";
+import { chromeHtml, colShares, flowHtml } from "@/engine/render";
 import { standaloneHtml } from "@/engine/standalone";
 import type { DocumentData } from "@/engine/types";
 import { removeBackground } from "@/lib/cutout";
@@ -195,6 +195,37 @@ describe("one for each person", () => {
     expect(pdf.length).toBeLessThan(2_500_000);
     expect(execFileSync("pdfimages", ["-list", file]).toString()).toContain("700");
   }, 60_000);
+});
+
+describe("photographs, columns and the draft stamp", () => {
+  const cell = (type: string, text: string, attrs?: Record<string, unknown>) => ({ type, attrs, content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+  it("keeps the widths of dragged columns, and shares the rest", () => {
+    const table = (attrs: (Record<string, unknown> | undefined)[]) => cleanContent({ type: "doc", content: [{ type: "table", content: [{ type: "tableRow", content: attrs.map((a) => cell("tableHeader", "A", a)) }] }] }).content[0];
+    const l = mergeLayout();
+    expect(colShares(table([undefined, undefined]), l)).toBeNull();
+    expect(colShares(table([{ colwidth: [100] }, { colwidth: [300] }]), l)).toEqual([0.25, 0.75]);
+    const some = colShares(table([{ colwidth: [100] }, undefined, undefined]), l)!;
+    expect(some[1]).toBe(some[2]); expect(some[0]).toBeLessThan(some[1]); expect(some.reduce((x, y) => x + y)).toBeCloseTo(1);
+    expect(table([{ colwidth: ["1px;color:red"] }]).content![0].content![0].attrs).toBeUndefined();
+  });
+  it("prints captions and pairs, and never lets a caption bring markup in", () => {
+    const d = doc("", { files: { a: { path: "a.jpg", w: 800, h: 600 } } });
+    d.content = cleanContent({ type: "doc", content: [{ type: "photo", attrs: { id: "a", alt: "", size: "half", caption: "<b>First</b> round" } }] });
+    expect(flowHtml(d, url)).toContain('data-size="half"'); expect(flowHtml(d, url)).toContain("&lt;b&gt;First&lt;/b&gt; round");
+  });
+  it("sets half-width photographs side by side in Word", async () => {
+    const jpg = await sharp({ create: { width: 80, height: 60, channels: 3, background: "#123" } }).jpeg().toBuffer();
+    const d = doc("", { files: Object.fromEntries(["a", "b", "c"].map((k) => [k, { path: `${k}.jpg`, w: 80, h: 60 }])) });
+    d.content = cleanContent({ type: "doc", content: ["a", "b", "c"].map((id) => ({ type: "photo", attrs: { id, size: "half", caption: `Photo ${id}` } })) });
+    const xml = await (await JSZip.loadAsync(await toDocx(d, async () => jpg))).file("word/document.xml")!.async("string");
+    expect(xml.match(/<w:drawing>/g)).toHaveLength(3); expect(xml.match(/<w:tc>/g)).toHaveLength(2);
+    for (const k of ["a", "b", "c"]) expect(xml).toContain(`Photo ${k}`);
+  });
+  it("stamps a page only when asked", () => {
+    const d = doc("x");
+    expect(d.layout.watermark).toBe(false); expect(chromeHtml(d.layout, d, url, 0, 1)).not.toContain("doc-watermark");
+    expect(chromeHtml(d.layout, { ...d, watermark: "DRAFT" }, url, 1, 2)).toContain("<span>DRAFT</span>");
+  });
 });
 
 describe("files", () => {

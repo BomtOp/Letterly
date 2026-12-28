@@ -130,7 +130,7 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
       el?.focus({ preventScroll: true }); el?.scrollIntoView({ block: "center", behavior: "smooth" });
     });
   }, [router]);
-  const { editor, node: canvas } = useCanvas({ data, links, content: initial.content, onChange: (c) => { setContent(c); change({ content: c }); }, onPick, onLayout });
+  const { editor, node: canvas } = useCanvas({ data, links, content: initial.content, onChange: (c) => { setContent(c); change({ content: c }); }, onPick, onLayout, onPhoto: (list) => void addPhotos(list) });
 
   const onSign = () => {
     if (!editor) return;
@@ -175,7 +175,7 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
     }
     setBusy("");
   };
-  const addPhotos = async (list: File[]) => {
+  async function addPhotos(list: File[]) {
     for (const file of list) {
       const form = new FormData();
       form.set("id", id); const t = toast.loading(`Adding ${file.name}`);
@@ -185,10 +185,10 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
       if (!r.ok) { toast.error(r.error); continue; }
       const p = r.data;
       setLinks((l) => ({ ...l, [p.path]: p.url })); setFiles((f) => ({ ...f, [p.id]: { path: p.path, w: p.w, h: p.h } }));
-      const at = editor?.isFocused ? editor.state.selection.to : editor?.state.doc.content.size ?? 0;
+      const at = editor && (editor.isFocused || editor.state.selection.to > 1) ? editor.state.selection.to : editor?.state.doc.content.size ?? 0;
       editor?.commands.insertContentAt(at, { type: "photo", attrs: { id: p.id, alt: file.name.replace(/\.\w+$/, "") } });
     }
-  };
+  }
 
   const saved = state === "saved" ? <><Check className="size-4" />Saved</> : state === "saving" ? <><LoaderCircle className="size-4 animate-spin" />Saving</> : <button onClick={() => void flush()} className="flex items-center gap-1.5 font-semibold text-danger"><CloudOff className="size-4" />Not saved. Try again</button>;
   return (
