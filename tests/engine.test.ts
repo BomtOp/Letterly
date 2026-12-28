@@ -17,6 +17,7 @@ import { standaloneHtml } from "@/engine/standalone";
 import type { DocumentData } from "@/engine/types";
 import { removeBackground } from "@/lib/cutout";
 import { liftInk } from "@/lib/ink";
+import { picked } from "@/lib/pick";
 import { htmlToPdf } from "@/lib/pdf";
 import { TEMPLATES } from "../supabase/templates";
 
@@ -312,5 +313,14 @@ describe("files", () => {
     const d = doc("x");
     d.context.letterhead = { id: "1", name: "L", path: "banner.png", w: 900, h: 100 };
     expect(chromeHtml(d.layout, d, url, 0, 2)).toContain("banner.png"); expect(chromeHtml(d.layout, d, url, 1, 2)).not.toContain("banner.png");
+  });
+});
+
+describe("the template the AI chose", () => {
+  const list = [{ name: "Letter" }, { name: "Club letter" }, { name: "Event permission" }];
+  it("understands a number, a number in words, and a name", () => {
+    for (const said of ["3", " 3.", "Template 3", "3. Event permission", "event permission", "**Event Permission**"]) expect(picked(list, said)?.name).toBe("Event permission");
+    expect(picked(list, "Club letter")?.name).toBe("Club letter");
+    for (const said of ["", "none", "0", "9"]) expect(picked(list, said)).toBeUndefined();
   });
 });
