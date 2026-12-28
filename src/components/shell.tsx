@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Files, House, Landmark, LayoutTemplate, LogOut, Menu as MenuIcon, PenLine, Settings, Shapes, Stamp, UserRound } from "lucide-react";
+import { Backers } from "./backers";
 import { MadeBy } from "./made-by";
 import { WarmLink } from "./warm-link";
 import { Wordmark } from "./wordmark";
@@ -55,14 +56,15 @@ export function Shell({ me, waiting, college, maker, children }: { me: Who; wait
             </WarmLink>
           ))}
         </nav>
+        <Backers of={maker} className="mx-1 mb-3 mt-auto h-19 w-auto justify-evenly !bg-sand-soft py-2" />
         <Menu align="start" trigger={
-          <button className="mt-auto flex items-center gap-3 rounded-control p-2 text-left transition-colors hover:bg-sand-soft">
+          <button className="flex items-center gap-3 rounded-control p-2 text-left transition-colors hover:bg-sand-soft">
             <Avatar name={me.name} className="size-9" /><span className="min-w-0 leading-tight"><b className="block truncate text-sm">{me.name}</b><span className="block truncate text-[13px] text-mute">{ROLES[me.role]}{college && !isMember(me.role) && `, ${college}`}</span></span>
           </button>}>{you}</Menu>
       </aside>
 
       <header className="sticky top-0 z-30 flex h-15 items-center justify-between bg-ground pl-5 pr-3 lg:hidden">
-        <Link href="/home" className="rounded-md"><Wordmark /></Link>
+        <div className="flex items-center gap-3"><Link href="/home" className="rounded-md"><Wordmark /></Link><Backers of={maker} plain className="h-9" /></div>
         <Menu trigger={<Button variant="ghost" size="icon" aria-label="More"><MenuIcon /></Button>}>
           {links.filter((l) => ["/directory", "/brand", "/settings"].includes(l.href)).map(({ href, label, icon: Icon }) => <MenuItem key={href} asChild><Link href={href}><Icon />{label}</Link></MenuItem>)}
           <MenuLine />{you}

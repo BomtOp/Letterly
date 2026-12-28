@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { useInView, useMotionValueEvent, useScroll } from "motion/react";
 import { Thumb } from "../doc/page-view";
+import { Backers } from "../backers";
 import { MakerBand } from "./maker";
 import { Figure } from "../figure";
 import { Squiggle } from "../squiggle";
@@ -94,7 +95,7 @@ export function Front({ college, context, layout, date, shelf, maker, door }: { 
       </section>
 
       <div className="halftone border-t-[3px] border-ink bg-sand"><section className="flex flex-wrap items-end justify-between gap-x-10 pt-20 sm:pt-24">
-        <div className="pb-16 sm:pb-24"><h2 className="shout max-w-[12ch] text-[clamp(2.8rem,6vw,5rem)] leading-[1]">What do you need to write?</h2><Button asChild variant="lead" size="lg" className="mt-9"><Link href={door.href}>{door.label}</Link></Button></div>
+        <div className="pb-16 sm:pb-24"><h2 className="shout max-w-[12ch] text-[clamp(2.8rem,6vw,5rem)] leading-[1]">What do you need to write?</h2><Button asChild variant="lead" size="lg" className="mt-9"><Link href={door.href}>{door.label}</Link></Button><Backers of={maker} className="mt-9 flex h-24 gap-5 sm:h-28 px-5 py-3 shadow-card" /></div>
         <div aria-hidden className="flex items-end gap-5"><Figure who="club" wave className="-mb-1 w-28 sm:w-36" /><Figure who="student" holding className="-mb-1 w-28 sm:w-36" /></div>
       </section></div>
     </main>

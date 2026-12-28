@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Figure } from "@/components/figure";
 import { Squiggle } from "@/components/squiggle";
 import { StatusMark } from "@/components/status";
-import { getCollege, getTemplates, profileNames, templateData } from "@/lib/library";
+import { getCollege, getTemplates, profileNames, templateCard } from "@/lib/library";
 import { requireMe } from "@/lib/session";
 import { db } from "@/lib/supabase/server";
 import { ago } from "@/lib/utils";
@@ -94,7 +94,7 @@ export default async function Home() {
 
       <section className="mb-11">
         <div className="mb-4 flex items-center justify-between"><h2 className="tape">Start something</h2><Link href="/documents/new" className="font-bold underline decoration-ready decoration-2 underline-offset-4">All templates</Link></div>
-        <div className="tints grid grid-cols-2 gap-5 lg:grid-cols-4">{picks.map((t) => <StartCard key={t.id} id={t.id} name={t.name} data={templateData(t, c, me)} />)}</div>
+        <div className="tints grid grid-cols-2 gap-5 lg:grid-cols-4">{picks.map((t) => <StartCard key={t.id} id={t.id} name={t.name} data={templateCard(t, c, me)} />)}</div>
       </section>
 
       <section>

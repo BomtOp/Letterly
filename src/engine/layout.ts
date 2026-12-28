@@ -148,6 +148,9 @@ export function placeMarks(l: Layout, c: Context): PlacedMark[] {
   });
 }
 
+/** An example always shows a club's logo beside the department's, even where the letter itself would leave them off. */
+export const exampleLayout = (l: Layout): Layout => ({ ...l, marksBox: { ...l.marksBox, show: true }, marks: [{ slot: "club" }, { slot: "department" }] });
+
 /** Fix every logo where it stands now, so that moving one doesn't shift the others. */
 export function pinMarks(l: Layout, c: Context): LogoMark[] {
   const now = placeMarks(l, c);
