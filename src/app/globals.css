@@ -158,6 +158,9 @@
 .maker .slam { opacity: 0; }
 .maker[data-seen="true"] .slam { opacity: 1; animation: slam 460ms calc(var(--i) * 42ms) var(--ease-out-quick) backwards; }
 @keyframes slam { from { opacity: 0; scale: 2.1; translate: 0 -24px; } 65% { opacity: 1; scale: 0.94; } }
+.seal-ring { transform-origin: 100px 100px; animation: spin 26s linear infinite; }
+.seal-name { transform-origin: 100px 100px; transition: scale 260ms var(--ease-out-quick), rotate 260ms var(--ease-out-quick); }
+:is(.seal, a):hover > .seal-name, a:hover .seal-name { scale: 1.16; rotate: -5deg; }
 @keyframes spin { to { rotate: 360deg; } }
 
 /* Front page: one sheet, put together in five steps */
