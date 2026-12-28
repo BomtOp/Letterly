@@ -2,10 +2,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Copy, Download, Ellipsis, FileType2, Printer, Undo2 } from "lucide-react";
+import { ArrowLeft, Copy, Download, Ellipsis, FileType2, Printer, Share, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { Pages } from "./page-view";
 import { HistoryPanel, type Version } from "../editor/history-panel";
+import { CopiesTable } from "../editor/copies";
+import { SignedCopies, type SignedCopy } from "./signed-copies";
 import { StatusTag } from "../status";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -14,16 +16,18 @@ import { Menu, MenuItem, MenuLine } from "../ui/menu";
 import type { DocumentData } from "@/engine/types";
 import { decideDocument, duplicateDocument, issueDocument, startReview, withdrawDocument } from "@/lib/actions/documents";
 import type { Abilities } from "@/lib/documents";
+import { sharePdf, useCanShare } from "@/lib/share";
 import { cn, dayTime } from "@/lib/utils";
 import type { Status } from "@/lib/words";
 
 export type Step = { name: string; status: "pending" | "approved" | "rejected" | "skipped" | "withdrawn"; who: string; at: string | null; comment: string; override: boolean };
 export type Event = { id: number; who: string; text: string; detail: string; at: string };
 
-export function Viewer({ id, data, links, status, can, owner, steps, events, versions, mine }: {
-  id: string; data: DocumentData; links: Record<string, string>; status: Status; can: Abilities; owner: string; steps: Step[]; events: Event[]; versions: Version[]; mine: boolean;
+export function Viewer({ id, data, links, status, can, owner, steps, events, versions, mine, signs }: {
+  id: string; data: DocumentData; links: Record<string, string>; status: Status; can: Abilities; owner: string; steps: Step[]; events: Event[]; versions: Version[]; mine: boolean; signs: { list: SignedCopy[]; canAdd: boolean };
 }) {
   const router = useRouter();
+  const canShare = useCanShare();
   const [note, setNote] = useState("");
   const [ask, setAsk] = useState<"back" | "issue" | "withdraw" | null>(null);
   const [busy, setBusy] = useState("");
@@ -44,8 +48,9 @@ export function Viewer({ id, data, links, status, can, owner, steps, events, ver
         <div className="min-w-0 flex-1 leading-tight"><h1 className="truncate text-[17px] leading-snug tracking-[-0.012em]">{data.title}</h1><p className="truncate text-[13px] text-mute">{owner}{data.ref && <span className="tnum">, {data.ref}</span>}</p></div>
         <StatusTag status={status} className="mr-1 hidden sm:inline-flex" />
         <Menu trigger={<Button variant="ghost" size="icon" aria-label="More" busy={busy === "copy"}>{busy !== "copy" && <Ellipsis />}</Button>}>
+          {canShare && <MenuItem onSelect={() => void sharePdf(id)}><Share />Share the PDF</MenuItem>}
           <MenuItem asChild><a href={`/api/documents/${id}/pdf?open`} target="_blank" rel="noreferrer"><Printer />Open to print</a></MenuItem>
-          <MenuItem asChild><a href={`/api/documents/${id}/docx`} download><FileType2 />Download for Word</a></MenuItem>
+          <MenuItem asChild><a href={`/api/documents/${id}/docx`} download><FileType2 />{data.copies ? "First copy for Word" : "Download for Word"}</a></MenuItem>
           <MenuItem onSelect={() => run("copy", () => duplicateDocument({ id }), (d) => router.push(`/documents/${d}`))}><Copy />Write another like this</MenuItem>
           {can.withdraw && <><MenuLine /><MenuItem onSelect={() => setAsk("withdraw")}><Undo2 />Take it back</MenuItem></>}
         </Menu>
@@ -63,6 +68,8 @@ export function Viewer({ id, data, links, status, can, owner, steps, events, ver
               <div className="mt-4 grid grid-cols-2 gap-2.5"><Button busy={busy === "no"} disabled={!!busy} onClick={() => (note.trim() ? decide(false) : setAsk("back"))}>Send back</Button><Button variant="lead" busy={busy === "yes"} disabled={!!busy} onClick={() => decide(true)}>Approve</Button></div>
             </section>
           )}
+          {data.copies && <section className="grid grid-cols-[minmax(0,1fr)] gap-3 border-b border-line p-5"><div><h2 className="text-[15px]">{data.copies.rows.length} {data.copies.rows.length === 1 ? "copy" : "copies"}</h2><p className="mt-0.5 text-sm text-mute">The page shows the first. The PDF has one for each row.</p></div><CopiesTable copies={data.copies} fields={data.fields} /></section>}
+          {(signs.list.length > 0 || (signs.canAdd && status !== "submitted" && status !== "under_review")) && <section className="grid grid-cols-[minmax(0,1fr)] gap-3 border-b border-line p-5"><h2 className="text-[15px]">Signed copy</h2><SignedCopies id={id} {...signs} /></section>}
           {steps.length > 0 && (
             <section className="border-b border-line p-5">
               <h2 className="mb-4 text-[15px]">Approval</h2>

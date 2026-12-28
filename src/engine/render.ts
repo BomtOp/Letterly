@@ -134,7 +134,7 @@ const marksHtml = (l: Layout, d: Pick<DocumentData, "context">, url: AssetUrl) =
 /** Empty floats, shaped like the room the logos take, so the text runs round them wherever they stand. */
 export function marksSpace(l: Layout, d: Pick<DocumentData, "context">): string {
   const page = pageSize(l).w, left = l.margins.left, right = page - l.margins.right, width = right - left, tall = textHeight(l, 0);
-  const rooms = placeMarks(l, d.context).filter((m) => m.wrap)
+  const rooms = placeMarks(l, d.context).filter((m) => m.wrap && m.band.bottom > l.margins.top + 0.05) // One that ends where the text begins is in nobody's way.
     .map((m) => ({ x1: Math.max(0, m.x - 4 - left), x2: Math.min(width, m.x + m.box.w + 4 - left), y1: Math.max(0, m.band.top - l.margins.top), y2: Math.min(tall, m.band.bottom + 2 - l.margins.top) }))
     .filter((r) => r.y2 > r.y1 && r.x2 > r.x1);
   if (!rooms.length) return "";

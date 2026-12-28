@@ -2,11 +2,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Check, CloudOff, Download, Ellipsis, History, LoaderCircle, PanelsTopLeft, Printer, Send, Sparkles, TextCursorInput, Trash2, TriangleAlert, FileText, FileType2 } from "lucide-react";
+import { ArrowLeft, Check, CloudOff, Download, Ellipsis, History, LoaderCircle, PanelsTopLeft, Printer, Send, Share, Sparkles, TextCursorInput, Trash2, TriangleAlert, FileText, FileType2 } from "lucide-react";
 import { toast } from "sonner";
 import { useCanvas } from "./canvas";
 import { makeSignSpace, placeMyName } from "./nodes";
 import { Toolbar } from "./toolbar";
+import { CopiesCard, CopiesDialog } from "./copies";
+import { SignedCopies, type SignedCopy } from "../doc/signed-copies";
 import { FieldInput, fieldsDone, PersonPicker } from "./fields-panel";
 import { LayoutPanel, Section } from "./layout-panel";
 import { WritePanel } from "./write-panel";
@@ -17,9 +19,11 @@ import { Field, Input } from "../ui/field";
 import { Menu, MenuItem, MenuLine } from "../ui/menu";
 import { Select } from "../ui/select";
 import { addMark, mergeLayout } from "@/engine/layout";
+import { copyFields, copyValues } from "@/engine/copies";
 import { missing, resolveField } from "@/engine/fields";
 import { fieldKeys } from "@/engine/markup";
-import type { DocContent, DocumentData, Layout, TemplateField, Values } from "@/engine/types";
+import type { Copies, DocContent, DocumentData, Layout, TemplateField, Values } from "@/engine/types";
+import { fetchFile, sharePdf, useCanShare } from "@/lib/share";
 import { shrink } from "@/lib/shrink";
 import { addPhoto, deleteDocument, saveDocument, submitDocument } from "@/lib/actions/documents";
 import { contextFor, type College, type Person, type Profile } from "@/lib/context";
@@ -28,13 +32,13 @@ import { isOffice, isStaff } from "@/lib/words";
 
 type Props = {
   id: string; initial: DocumentData; signature?: string; links: Record<string, string>; college: College; people: Person[]; photos: Record<string, string>; me: Profile; ai: boolean; needsRecipient: boolean; canDelete: boolean;
-  start: { recipient_id: string | null; club_id: string | null; club2_id: string | null; department_id: string | null; letterhead_id: string | null }; versions: Version[]; changes?: { who: string; text: string }; unstaffed?: string | null;
+  start: { recipient_id: string | null; club_id: string | null; club2_id: string | null; department_id: string | null; letterhead_id: string | null }; versions: Version[]; signs: { list: SignedCopy[]; canAdd: boolean }; changes?: { who: string; text: string }; unstaffed?: string | null;
 };
 type Patch = Omit<Parameters<typeof saveDocument>[0], "id">;
-const TABS = [{ id: "fill", label: "Fill in", icon: TextCursorInput }, { id: "page", label: "Page", icon: FileText }, { id: "write", label: "Write", icon: Sparkles }, { id: "layout", label: "Layout", icon: PanelsTopLeft }, { id: "history", label: "Versions", icon: History }] as const;
+const TABS = [{ id: "fill", label: "Fill in", icon: TextCursorInput }, { id: "page", label: "Page", icon: FileText }, { id: "write", label: "Write", icon: Sparkles }, { id: "layout", label: "Layout", icon: PanelsTopLeft }, { id: "history", label: "History", icon: History }] as const;
 type Tab = (typeof TABS)[number]["id"];
 
-export function DocumentEditor({ id, initial, signature, links: firstLinks, college, people, photos, me, ai, needsRecipient, canDelete, start, versions, changes, unstaffed }: Props) {
+export function DocumentEditor({ id, initial, signature, links: firstLinks, college, people, photos, me, ai, needsRecipient, canDelete, start, versions, signs, changes, unstaffed }: Props) {
   const router = useRouter();
   const [title, setTitle] = useState(initial.title);
   const [content, setContent] = useState<DocContent>(initial.content);
@@ -45,6 +49,9 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
   const [files, setFiles] = useState(initial.files);
   const [links, setLinks] = useState(firstLinks);
   const [tab, setTab] = useState<Tab>(initial.fields.length || needsRecipient ? "fill" : "page");
+  const [copies, setCopies] = useState<Copies | null>(initial.copies ?? null);
+  const [listing, setListing] = useState(false);
+  const canShare = useCanShare();
   const [checked, setChecked] = useState(false);
   const [ask, setAsk] = useState<"send" | "delete" | null>(null);
   const [busy, setBusy] = useState("");
@@ -91,6 +98,13 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
   }, [flush]);
 
   const setValue = (key: string, v: string) => setValues((old) => { const next = { ...old, [key]: v }; change({ values: next }); return next; });
+  const onCopies = (c: Copies | null) => {
+    setCopies(c); setListing(false);
+    if (!c) return change({ copies: null });
+    // The page shows the first person's copy, so what is on it is what they will get.
+    const next = { ...values, ...copyValues(c, 0) };
+    setValues(next); change({ copies: c, values: next });
+  };
   const setPicked = (p: Partial<typeof pick>) => { setPick((o) => ({ ...o, ...p })); change(p); };
   const onClubs = (p: { club_id?: string | null; club2_id?: string | null }) => {
     const next = { ...pick, ...p };
@@ -141,11 +155,10 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
     setBusy(kind);
     if (!(await flush())) { win?.close(); setBusy(""); return; }
     try {
-      const r = await fetch(`/api/documents/${id}/${kind === "docx" ? "docx" : "pdf"}`);
-      if (!r.ok) throw new Error((await r.json().catch(() => null))?.error);
-      const href = URL.createObjectURL(await r.blob());
+      const file = await fetchFile(id, kind === "docx" ? "docx" : "pdf");
+      const href = URL.createObjectURL(file);
       if (win) win.location.href = href;
-      else { const a = document.createElement("a"); a.href = href; a.download = decodeURIComponent(/filename\*=UTF-8''([^;]+)/.exec(r.headers.get("content-disposition") ?? "")?.[1] ?? `document.${kind}`); a.click(); }
+      else { const a = document.createElement("a"); a.href = href; a.download = file.name; a.click(); }
       setTimeout(() => URL.revokeObjectURL(href), 60_000);
     } catch (e) { win?.close(); toast.error((e instanceof Error && e.message) || "The download didn't work. Try again."); }
     setBusy("");
@@ -187,8 +200,9 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
         <span role="status" className="hidden items-center gap-1.5 text-sm text-mute sm:flex">{saved}</span>
         <div className="ml-auto flex items-center gap-2">
           <Menu trigger={<Button variant="ghost" size="icon" aria-label="More" busy={busy === "docx" || busy === "print"}>{busy === "docx" || busy === "print" ? null : <Ellipsis />}</Button>}>
+            {canShare && <MenuItem onSelect={async () => { if (await flush()) await sharePdf(id); }}><Share />Share the PDF</MenuItem>}
             <MenuItem onSelect={() => tryDownload("print")}><Printer />Open to print</MenuItem>
-            <MenuItem onSelect={() => tryDownload("docx")}><FileType2 />Download for Word</MenuItem>
+            <MenuItem onSelect={() => tryDownload("docx")}><FileType2 />{copies ? "First copy for Word" : "Download for Word"}</MenuItem>
             {needReviewer && <><MenuLine /><MenuItem disabled className="max-w-72"><Send className="shrink-0" /><span>Send for approval<span className="block text-[13px]">Nobody on letterly holds &ldquo;{unstaffed}&rdquo; yet, so print this and have it signed.</span></span></MenuItem></>}
             {canDelete && <><MenuLine /><MenuItem danger onSelect={() => setAsk("delete")}><Trash2 />Delete draft</MenuItem></>}
           </Menu>
@@ -215,7 +229,8 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
               <div className="grid gap-4.5 p-5">
                 {need > 0 && <p className="flex items-center gap-3 text-sm font-semibold"><span className="h-1.5 flex-1 overflow-hidden rounded-full bg-sunk"><span className="block h-full rounded-full bg-ink transition-[width] duration-300 ease-out-quick" style={{ width: `${(done / need) * 100}%` }} /></span><span className="tnum text-mute">{done} of {need}</span></p>}
                 {(needsRecipient || uses("recipient.")) && <Field label="To" error={checked && needsRecipient && !pick.recipient_id ? "Choose who this is addressed to." : undefined}>{(p) => <div data-group="recipient"><PersonPicker {...p} people={people} photos={photos} departments={college.departments} value={pick.recipient_id} none={needsRecipient ? undefined : "Nobody"} onChange={(recipient_id) => setPicked({ recipient_id })} /></div>}</Field>}
-                {initial.fields.map((f: TemplateField) => <FieldInput key={f.key} f={f} value={values[f.key] ?? ""} onChange={(v) => setValue(f.key, v)} ai={ai} bad={checked && f.required && !values[f.key]?.trim()} />)}
+                {copyFields(initial.fields).length > 0 && <CopiesCard copies={copies} onEdit={() => setListing(true)} onRemove={() => onCopies(null)} />}
+                {initial.fields.map((f: TemplateField) => copies?.keys.includes(f.key) ? <Field key={f.key} label={f.label}>{(p) => <Input {...p} disabled value={`${values[f.key] || "Empty"}${copies.rows.length > 1 ? `, and ${copies.rows.length - 1} more on the list` : ""}`} />}</Field> : <FieldInput key={f.key} f={f} value={values[f.key] ?? ""} onChange={(v) => setValue(f.key, v)} ai={ai} bad={checked && f.required && !values[f.key]?.trim()} />)}
                 <Field label="Date on the letter">{(p) => <Input {...p} data-field="date" type="date" value={date} onChange={(e) => { if (!e.target.value) return; setDate(e.target.value); change({ date: e.target.value }); }} />}</Field>
                 {clubs.length > 0 && <Field label="Club" optional hint={layout.marks.some((m) => m.slot === "club") ? "Its logo goes at the top of the letter." : undefined}>{(p) => <div data-group="club"><Select {...p} value={pick.club_id ?? ""} none="No club" onChange={(v) => onClubs({ club_id: v || null })} options={clubs.map((c) => ({ value: c.id, label: c.name }))} /></div>}</Field>}
                 {pick.club_id && partners.length > 0 && <Field label="Together with" optional hint={partner && !partner.logo_asset_id ? `${partner.name} has no logo yet. Add it under Brand.` : "For a letter from two clubs. Both names and logos go on it."}>{(p) => <Select {...p} value={pick.club2_id ?? ""} none="No other club" onChange={(v) => onClubs({ club2_id: v || null })} options={partners.map((c) => ({ value: c.id, label: c.name }))} />}</Field>}
@@ -225,7 +240,7 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
             </div>
             {tab === "layout" && <LayoutPanel layout={layout} onChange={(l) => { makeSignSpace(editor, layout, l, data); onLayout(l); }} college={college} people={people} letterheadId={pick.letterhead_id} onLetterhead={onLetterhead} context={data.context} canDrag canSign={!!signature} />}
             <div hidden={tab !== "write"}><WritePanel id={id} editor={editor} fields={initial.fields} ready={ai} onValues={(v) => setValues((old) => { const next = { ...old, ...v }; change({ values: next }); return next; })} /></div>
-            {tab === "history" && <Section title="Versions"><HistoryPanel id={id} versions={versions} before={flush} canRestore /></Section>}
+            {tab === "history" && <><Section title="Signed copy"><SignedCopies id={id} {...signs} /></Section><Section title="Versions"><HistoryPanel id={id} versions={versions} before={flush} canRestore /></Section></>}
           </div>
         </aside>
         <nav aria-label="Document tools" className="grid shrink-0 grid-cols-5 border-t border-line pb-[env(safe-area-inset-bottom)] lg:hidden">
@@ -233,9 +248,10 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
         </nav>
       </div>
 
+      <CopiesDialog open={listing} onClose={() => setListing(false)} fields={initial.fields} onDone={onCopies} />
       <Dialog open={ask === "send"} onOpenChange={(o) => !o && setAsk(null)} title="Send this for approval?" description="You can't edit it while it's being reviewed. You can take it back until someone decides."
         footer={<><Button onClick={() => setAsk(null)}>Keep editing</Button><Button variant="lead" busy={busy === "send"} onClick={send}><Send />Send</Button></>} />
-      <Dialog open={ask === "delete"} onOpenChange={(o) => !o && setAsk(null)} title="Delete this draft?" description="It goes for good, with its versions and photographs."
+      <Dialog open={ask === "delete"} onOpenChange={(o) => !o && setAsk(null)} title="Delete this draft?" description="It goes for good, with its versions, photographs and signed copies."
         footer={<><Button onClick={() => setAsk(null)}>Keep it</Button><Button variant="danger" busy={busy === "delete"} onClick={async () => { setBusy("delete"); patch.current = {}; clearTimeout(timer.current); const r = await deleteDocument({ id }); if (r.ok) { router.replace("/documents"); toast("Draft deleted"); } else { toast.error(r.error); setBusy(""); } }}>Delete draft</Button></>} />
     </div>
   );

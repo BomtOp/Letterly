@@ -30,6 +30,13 @@ Open http://localhost:3000/setup. The first account becomes the Super Admin, and
 
 None of this is in the code. Names, logos and signatures live only in your database.
 
+## Easy to miss
+
+- **One for each person.** In a certificate, or any template with blanks, choose "Make one for each person" and paste names from Excel. The PDF holds a copy for every row, up to 100. The list is approved with the document.
+- **Student lists.** Rows pasted from a spreadsheet into a letter or a long answer become a table.
+- **Signed on paper.** Add a scan or photo under History. It stays with the letter, and Documents can show only the signed ones.
+- **Share.** On devices that can share files, "Share the PDF" sends it to WhatsApp, Mail and the like.
+
 ## Put it online
 
 **Free, on Vercel.** Import this repository at https://vercel.com/new and add the variables from `.env.example`. `NEXT_PUBLIC_SITE_URL` and `CHROMIUM_PATH` can be left out. Vercel's free plan is for personal, non-commercial use. A free Supabase project pauses after about a week without use; open its dashboard and resume it.

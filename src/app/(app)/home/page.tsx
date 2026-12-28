@@ -22,7 +22,7 @@ export default async function Home() {
   const me = await requireMe();
   const s = await db();
   const [c, templates, { data: mine }, { data: reviews }, { data: statuses }] = await Promise.all([
-    getCollege(), getTemplates(), s.from("documents").select("id, title, status, category, updated_at, ref_no").eq("owner_id", me.id).order("updated_at", { ascending: false }).limit(6),
+    getCollege(), getTemplates(), s.from("documents").select("id, title, status, category, updated_at, ref_no, signed_copies(id)").eq("owner_id", me.id).order("updated_at", { ascending: false }).limit(6),
     s.rpc("my_reviews"), s.from("documents").select("status").eq("owner_id", me.id),
   ]);
   const can = templates.filter((t) => t.allowed_roles.includes(me.role));
@@ -97,7 +97,7 @@ export default async function Home() {
           })}</p>}
         </div>
         <div className="panel overflow-hidden">
-          {mine?.length ? <ul className="divide-y divide-line">{mine.map((d) => <DocRow key={d.id} d={d} />)}</ul>
+          {mine?.length ? <ul className="divide-y divide-line">{mine.map((d) => <DocRow key={d.id} d={{ ...d, signed: d.signed_copies.length > 0 }} />)}</ul>
             : <Empty title="Your first letter starts here" action={<Button asChild><Link href="/documents/new">Choose a template</Link></Button>}>{isOffice(me.role) ? "Circulars, orders and letters you write will be listed here." : "Pick a template, answer a few questions, and send it for approval."}</Empty>}
         </div>
         {(statuses?.length ?? 0) > 6 && <Link href="/documents" className="mt-3 inline-block font-semibold underline decoration-line-strong underline-offset-4">See all {statuses!.length}</Link>}

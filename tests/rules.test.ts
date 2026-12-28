@@ -81,6 +81,19 @@ describe.skipIf(!local)("who may do what", () => {
     expect((await status()).status).toBe("submitted");
     expect((await as.student.from("documents").update({ title: "Changed" }).eq("id", doc).select("id")).data).toEqual([]);
   });
+  it("fixes the list of copies once it is sent, and keeps signed copies to those who may see the letter", async () => {
+    const list = { keys: ["why"], rows: [["one"], ["two"]] };
+    const id = ok(await as.student.from("documents").insert({ template_id: template, title: "Many", content: { type: "doc", content: [] }, field_values: { why: "one" }, copies: list } as never).select("id").single())!.id;
+    expect((await as.student.from("documents").update({ copies: { keys: ["why"], rows: [] } }).eq("id", id)).error).not.toBeNull();
+    ok(await admin.from("signed_copies").insert({ document_id: id, path: `${id}/signed/x.pdf`, name: "Scan" }).select("id"));
+    expect((await as.student.from("signed_copies").insert({ document_id: id, path: `${doc}/other.jpg`, name: "Mine" })).error).not.toBeNull();
+    const sees = async (who: string) => (await as[who].from("signed_copies").select("id").eq("document_id", id)).data!.length;
+    expect([await sees("student"), await sees("hod"), await sees("mate")]).toEqual([1, 0, 0]);
+    ok(await as.student.rpc("submit_document", { p_document: id }) as never);
+    expect([await sees("student"), await sees("hod"), await sees("mate")]).toEqual([1, 1, 0]);
+    expect((await as.student.from("documents").update({ copies: null }).eq("id", id).select("id")).data).toEqual([]);
+    expect((await admin.from("documents").select("copies").eq("id", id).single()).data!.copies).toEqual(list);
+  });
   it("asks each reviewer in turn", async () => {
     expect((await as.wrong.from("documents").select("id").eq("id", doc)).data).toEqual([]);
     for (const who of ["wrong", "boss", "student", "mate"]) expect((await decide(who, true)).error).not.toBeNull();

@@ -8,6 +8,7 @@ import { Field, Input, Textarea, control } from "../ui/field";
 import { Select } from "../ui/select";
 import { Avatar } from "../ui/bits";
 import { Menu, MenuItem } from "../ui/menu";
+import { pastedTable } from "@/engine/copies";
 import { editText } from "@/lib/actions/ai";
 import type { TemplateField, Values } from "@/engine/types";
 import type { College, Person } from "@/lib/context";
@@ -66,11 +67,22 @@ export function PersonPicker({ people, value, onChange, photos, departments, id,
   );
 }
 
+/** Rows from a spreadsheet become a table on the page, written the way letterly writes one: | Name | Roll number | */
+const pasteRows = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+  const rows = pastedTable(e.clipboardData.getData("text/plain"));
+  if (!rows) return;
+  e.preventDefault();
+  const el = e.currentTarget, before = el.value.slice(0, el.selectionStart), after = el.value.slice(el.selectionEnd);
+  const text = rows.map((r) => `| ${r.map((c) => c.replace(/\|/g, "/")).join(" | ")} |`).join("\n");
+  // Typed in rather than set, so Undo takes it back.
+  document.execCommand("insertText", false, `${before.trim() && !/\n\s*\n$/.test(before) ? "\n\n" : ""}${text}${after.trim() ? "\n\n" : ""}`);
+};
+
 export function FieldInput({ f, value, onChange, ai, bad }: { f: TemplateField; value: string; onChange: (v: string) => void; ai: boolean; bad?: boolean }) {
   return (
     <Field label={f.label} optional={!f.required} hint={f.type === "text" || f.type === "textarea" ? undefined : f.hint} error={bad ? "This is needed before you submit." : undefined}
       action={ai && f.type === "textarea" ? <Polish text={value} onDone={onChange} /> : undefined}>
-      {(p) => f.type === "textarea" ? <Textarea {...p} data-field={f.key} value={value} onChange={(e) => onChange(e.target.value)} placeholder={f.hint} rows={4} maxLength={12000} className="field-sizing-content max-h-80" />
+      {(p) => f.type === "textarea" ? <Textarea {...p} data-field={f.key} value={value} onChange={(e) => onChange(e.target.value)} onPaste={pasteRows} placeholder={f.hint} rows={4} maxLength={12000} className="field-sizing-content max-h-80" />
         : f.type === "select" ? <Select {...p} value={value} onChange={onChange} none={f.required ? undefined : "Leave blank"} options={(f.options ?? []).map((o) => ({ value: o, label: o }))} />
           : <Input {...p} data-field={f.key} type={TYPES[f.type]} min={f.type === "number" ? 0 : undefined} value={value} onChange={(e) => onChange(e.target.value)} placeholder={f.hint} maxLength={500} />}
     </Field>

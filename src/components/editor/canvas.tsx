@@ -9,6 +9,7 @@ import { chromeHtml, docVars, pageSpec, type PageSpec } from "@/engine/render";
 import { LogoHandles } from "./logo-handles";
 import { findBreaks } from "@/engine/paginate";
 import { plain } from "@/engine/clean";
+import { hasHeadings, pastedTable } from "@/engine/copies";
 import type { DocContent, DocumentData, Layout } from "@/engine/types";
 
 const GAP = 30;
@@ -69,7 +70,17 @@ export function useCanvas({ data, links, content, onChange, onPick, onLayout }: 
 
   const editor = useEditor({
     extensions: useMemo(() => extensions(live), [live]), content, immediatelyRender: false, shouldRerenderOnTransaction: false,
-    editorProps: { attributes: { class: "doc-flow", role: "textbox", "aria-multiline": "true", "aria-label": "Text of the document", spellcheck: "true" } },
+    editorProps: { attributes: { class: "doc-flow", role: "textbox", "aria-multiline": "true", "aria-label": "Text of the document", spellcheck: "true" },
+      // Rows copied from a spreadsheet become a table even when only their text comes through.
+      handlePaste: (view, e) => {
+        const rows = e.clipboardData?.types.includes("text/html") ? null : pastedTable(e.clipboardData?.getData("text/plain") ?? "");
+        const { table, tableRow, tableCell, tableHeader, paragraph } = view.state.schema.nodes;
+        if (!rows || view.state.selection.$from.depth > 1) return false;
+        const heads = hasHeadings(rows);
+        const made = table.create(null, rows.map((r, i) => tableRow.create(null, r.map((c) => (heads && !i ? tableHeader : tableCell).create(null, paragraph.create(null, c ? view.state.schema.text(c) : null))))));
+        view.dispatch(view.state.tr.replaceSelectionWith(made).scrollIntoView());
+        return true;
+      } },
     onUpdate: ({ editor: e }) => { cb.current.onChange(plain(e.getJSON())); again(); },
   });
   const editorRef = useRef<Editor | null>(null);
