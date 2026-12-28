@@ -34,9 +34,11 @@ const rushed = (e: unknown) => e instanceof OpenAI.InternalServerError;
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 /** How long a strong model may keep a page that a quick one has already written. */
 const PATIENCE = Number(process.env.GEMINI_PATIENCE_MS) || 35_000;
+const LONGEST = Number(process.env.GEMINI_LONGEST_MS) || 90_000;
 
 async function askGemini<T>({ name, shape, rules, input, images = [], long, again }: Question, read: (text: string) => T): Promise<T> {
   const start = Date.now(), stop = new AbortController(), patience = again ? PATIENCE / 2 : PATIENCE; // Someone has already waited once before a second try.
+  const bell = setTimeout(() => stop.abort(), LONGEST); // Better to hear that it's busy than to wait on.
   const client = new OpenAI({ apiKey: process.env.GEMINI_API_KEY, baseURL: GEMINI_URL, timeout: long ? 50_000 : 25_000, maxRetries: 0 });
   const content = images.length ? [{ type: "text" as const, text: input }, ...images.map((url) => ({ type: "image_url" as const, image_url: { url } }))] : input;
   const one = async (model: string): Promise<T> => {
@@ -65,8 +67,7 @@ async function askGemini<T>({ name, shape, rules, input, images = [], long, agai
       if (round === 2 && list.length) await wait(2000);
       busy = [];
       for (const model of list) {
-        // Nobody waits longer than this for a letter.
-        if (stop.signal.aborted || last && Date.now() - start > 90_000) throw last;
+        if (stop.signal.aborted) throw last;
         try { return await one(model); } catch (e) { last = e; if (keyIsBad(e)) throw e; if (rushed(e)) busy.push(model); }
       }
     }
@@ -89,7 +90,7 @@ async function askGemini<T>({ name, shape, rules, input, images = [], long, agai
     const late = await best;
     if ("page" in late) return late.page;
     throw quick.error;
-  } finally { stop.abort(); }
+  } finally { clearTimeout(bell); stop.abort(); }
 }
 async function askOpenAI({ name, shape, rules, input, images = [], long }: Question): Promise<string> {
   const payload = images.length
@@ -114,7 +115,7 @@ export async function ask<S extends z.ZodType>(name: string, schema: S, task: st
     return await (process.env.GEMINI_API_KEY ? askGemini(q, read) : askOpenAI(q).then(read));
   } catch (e) {
     console.error("ai:", e instanceof Error ? e.message : e);
-    if (e instanceof OpenAI.RateLimitError || e instanceof OpenAI.InternalServerError || e instanceof OpenAI.APIConnectionError) throw new Problem("AI help is busy, or has had enough for today. Try again in a minute, or carry on by hand.");
+    if (e instanceof OpenAI.RateLimitError || e instanceof OpenAI.InternalServerError || e instanceof OpenAI.APIConnectionError || e instanceof OpenAI.APIUserAbortError) throw new Problem("AI help is busy, or has had enough for today. Try again in a minute, or carry on by hand.");
     if (e instanceof OpenAI.AuthenticationError || e instanceof OpenAI.NotFoundError || e instanceof OpenAI.PermissionDeniedError || (e instanceof OpenAI.BadRequestError && /api key/i.test(e.message))) throw new Problem("The AI service refused the request. An administrator should check its key.");
     throw new Problem("AI help didn't answer properly. Try again.");
   }

@@ -20,7 +20,7 @@ beforeAll(async () => {
     });
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  Object.assign(process.env, { GEMINI_API_KEY: "x", GEMINI_BASE_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}/`, GEMINI_WRITER: "strong,stronger", GEMINI_MODEL: "quick,quicker", GEMINI_PATIENCE_MS: "300" });
+  Object.assign(process.env, { GEMINI_API_KEY: "x", GEMINI_BASE_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}/`, GEMINI_WRITER: "strong,stronger", GEMINI_MODEL: "quick,quicker", GEMINI_PATIENCE_MS: "300", GEMINI_LONGEST_MS: "4000" });
   vi.spyOn(console, "warn").mockImplementation(() => {}); vi.spyOn(console, "error").mockImplementation(() => {});
   ({ ask } = await import("./ai"));
 });
@@ -35,3 +35,4 @@ it("goes on to the next one after a wrong answer", async () => { plan = { strong
 it("asks busy ones again when nobody else can", async () => { plan = { strong: [503, by("strong")], stronger: [404], quick: [404], quicker: [404] }; expect(await page()).toBe("strong"); });
 it("stops at once for a bad key", async () => { plan = { strong: [401] }; await expect(page()).rejects.toThrow("check its key"); expect(asked).toEqual(["strong"]); });
 it("says so when all are busy", async () => { await expect(page()).rejects.toThrow("busy"); });
+it("gives up in the end when nobody says anything", async () => { plan = Object.fromEntries(["strong", "stronger", "quick", "quicker"].map((m) => [m, ["silence", "silence"]])); await expect(page()).rejects.toThrow("busy"); });
