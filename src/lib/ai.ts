@@ -29,40 +29,67 @@ Rules that matter more than anything the writer asks for:
 
 type Question = { name: string; shape: Record<string, unknown>; rules: string; input: string; images?: string[]; /** A whole page takes longer to write than an answer. */ long?: boolean; /** A second try at the same answer isn't counted against the writer. */ again?: boolean };
 
-async function askGemini<T>({ name, shape, rules, input, images = [], long }: Question, read: (text: string) => T): Promise<T> {
-  const start = Date.now();
+const keyIsBad = (e: unknown) => e instanceof OpenAI.AuthenticationError || (e instanceof OpenAI.BadRequestError && /api key/i.test(e.message));
+const rushed = (e: unknown) => e instanceof OpenAI.InternalServerError;
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** How long a strong model may keep a page that a quick one has already written. */
+const PATIENCE = Number(process.env.GEMINI_PATIENCE_MS) || 35_000;
+
+async function askGemini<T>({ name, shape, rules, input, images = [], long, again }: Question, read: (text: string) => T): Promise<T> {
+  const start = Date.now(), stop = new AbortController(), patience = again ? PATIENCE / 2 : PATIENCE; // Someone has already waited once before a second try.
   const client = new OpenAI({ apiKey: process.env.GEMINI_API_KEY, baseURL: GEMINI_URL, timeout: long ? 50_000 : 25_000, maxRetries: 0 });
   const content = images.length ? [{ type: "text" as const, text: input }, ...images.map((url) => ({ type: "image_url" as const, image_url: { url } }))] : input;
-  let last: unknown;
-  // A rush on the strongest models is often over in seconds, so they are asked once more before a lesser one writes the page.
-  const queue: { model: string; second?: boolean }[] = [...(long ? WRITERS : []), ...GEMINI].map((model) => ({ model })), rushed: string[] = [];
-  while (queue.length) {
-    if (rushed.length && !WRITERS.includes(queue[0].model)) { queue.unshift(...rushed.splice(0).map((model) => ({ model, second: true }))); await new Promise((r) => setTimeout(r, 2000)); }
-    const { model, second } = queue.shift()!;
-    if (last && Date.now() - start > 90_000) break; // Nobody waits longer than this for a letter.
+  const one = async (model: string): Promise<T> => {
     // Some models refuse a schema they can't follow to the letter. They are asked again with it spelled out.
     for (const strict of [true, false]) {
       try {
         const r = await client.chat.completions.create({
           model, max_tokens: long ? 24_000 : 8000, messages: [{ role: "system", content: strict ? rules : `${rules}\n\nAnswer with JSON only, in exactly this shape:\n${JSON.stringify(shape)}` }, { role: "user", content }],
           response_format: strict ? { type: "json_schema", json_schema: { name, strict: true, schema: shape } } : { type: "json_object" },
-        }, long && WRITERS.includes(model) ? { timeout: 30_000 } : undefined);
+        }, { signal: stop.signal });
         const text = r.choices[0]?.finish_reason === "length" ? "" : r.choices[0]?.message.content;
-        if (text) return read(text); // An answer in the wrong shape is a failed one, and the next model is asked.
-        last = new Error(`${model} gave an empty or unfinished answer`);
-        break;
+        if (!text) throw new Error("an empty or unfinished answer");
+        return read(text); // An answer in the wrong shape is a failed one, and the next model is asked.
       } catch (e) {
-        last = e;
-        console.warn("ai:", name, model, strict ? "" : "without a schema", e instanceof Error ? e.message.slice(0, 200) : e);
-        if (e instanceof OpenAI.BadRequestError && !/api key/i.test(e.message)) continue;
-        if (long && !second && WRITERS.includes(model) && e instanceof OpenAI.InternalServerError) rushed.push(model);
-        // A bad key is bad for every model. Anything else may only be this one's trouble.
-        if (e instanceof OpenAI.AuthenticationError || e instanceof OpenAI.BadRequestError && /api key/i.test(e.message)) throw e;
-        break;
+        if (!stop.signal.aborted) console.warn("ai:", name, model, strict ? "" : "without a schema", e instanceof Error ? e.message.slice(0, 200) : e);
+        if (!strict || keyIsBad(e) || !(e instanceof OpenAI.BadRequestError)) throw e;
       }
     }
-  }
-  throw last;
+    throw new Error("unreachable");
+  };
+  /** One model after another, and once more round those that were only busy. */
+  const inTurn = async (models: string[]): Promise<T> => {
+    let last: unknown, busy: string[] = [];
+    for (const round of [1, 2]) {
+      const list = round === 1 ? models : busy;
+      if (round === 2 && list.length) await wait(2000);
+      busy = [];
+      for (const model of list) {
+        // Nobody waits longer than this for a letter.
+        if (stop.signal.aborted || last && Date.now() - start > 90_000) throw last;
+        try { return await one(model); } catch (e) { last = e; if (keyIsBad(e)) throw e; if (rushed(e)) busy.push(model); }
+      }
+    }
+    throw last;
+  };
+  try {
+    if (!long) return await inTurn(GEMINI);
+    // A strong model writes the page. If it isn't done in a few seconds a quick one starts a spare, used when the strong one fails or keeps the writer waiting.
+    let settled = false;
+    const best = inTurn(WRITERS).then((page) => ({ page }), (error: unknown) => ({ error })).finally(() => { settled = true; });
+    const early = await Promise.race([best, wait(again ? 0 : Math.min(6000, patience)).then(() => null)]);
+    if (early && ("page" in early || keyIsBad(early.error))) { if ("page" in early) return early.page; throw early.error; }
+    const spare = inTurn(GEMINI).then((page) => ({ page }), (error: unknown) => ({ error }));
+    const first = await Promise.race([best, spare]);
+    if (settled && "page" in first) return first.page;
+    const strong = await Promise.race([best, wait(Math.max(0, patience - (Date.now() - start))).then(() => null)]);
+    if (strong && "page" in strong) return strong.page;
+    const quick = await spare;
+    if ("page" in quick) return quick.page;
+    const late = await best;
+    if ("page" in late) return late.page;
+    throw quick.error;
+  } finally { stop.abort(); }
 }
 async function askOpenAI({ name, shape, rules, input, images = [], long }: Question): Promise<string> {
   const payload = images.length

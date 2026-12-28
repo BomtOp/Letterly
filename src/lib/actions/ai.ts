@@ -104,7 +104,7 @@ type Wrote = { letter: string };
 /** Has the page checked against everything it was made from. When facts can't be traced, the AI gets one more try, and the better page is kept. */
 async function sure<T extends Wrote>(write: (faults?: { letter: string; faults: string[] }) => Promise<T>, read: (got: T) => ReturnType<typeof checkPage> | null): Promise<{ got: T; checked: ReturnType<typeof checkPage> | null }> {
   const start = Date.now(), got = await write(), checked = read(got);
-  if (!checked?.faults.length || Date.now() - start > 40_000) return { got, checked };
+  if (!checked?.faults.length || Date.now() - start > 45_000) return { got, checked };
   try {
     const next = await write({ letter: got.letter, faults: checked.faults }), better = read(next);
     if (better && better.wrong < checked.wrong) return { got: next, checked: better };
@@ -236,8 +236,9 @@ When you do write it: ${WHOLE}\n${BLANKS}\n${markupHelp}\n${LESSON}`, `${calenda
       return { ...own, notes: [...own.notes, ...out.notes], faults: [...own.faults, ...out.faults], wrong: own.wrong + out.faults.length };
     });
   const content = checked?.markup ? woven(checked.markup, was, fields) : t.content, values = sound(got, fields, w.tell);
-  // Facts can sit in the blanks as well as on the page.
-  const doubts = [...new Set([...(checked?.notes ?? []), ...checkPage(Object.values(values).join("\n\n"), { source, said: told, today: today(), keys: [], pictures: images.length > 0 }).notes])];
+  // Facts can sit in the blanks as well as on the page. An answer the page has no blank for isn't printed.
+  const asked = checked?.markup || shown(was), printed = Object.entries(values).flatMap(([k, v]) => (asked.includes(`{{${k}}}`) ? [v] : []));
+  const doubts = [...new Set([...(checked?.notes ?? []), ...checkPage(printed.join("\n\n"), { source, said: told, today: today(), keys: [], pictures: images.length > 0 }).notes])];
   // Before the letter is made, so it already carries what was just learned.
   const learned = await learn(me, got, p.description, w.tell);
   const { data: heads } = await supabase.from("letterheads").select("id, layout").or(t.letterhead_id ? `id.eq.${t.letterhead_id}` : "is_default.eq.true");
@@ -246,6 +247,6 @@ When you do write it: ${WHOLE}\n${BLANKS}\n${markupHelp}\n${LESSON}`, `${calenda
     letterhead_id: heads?.[0]?.id ?? null, doc_date: today(), department_id: t.department_id ?? me.department_id, club_id: t.club_id ?? (pick.club.trim() ? clubs?.find((c) => c.name.toLowerCase() === pick.club.trim().toLowerCase())?.id : null) ?? me.club_id, recipient_to: w.tell(pick.to).trim().slice(0, 160),
   } as never).select("id").single();
   check(error, "The document couldn't be started. Try again.");
-  return { id: data!.id, learned, check: doubts, missing: worthAsking(got.missing.map(w.tell)) };
+  return { id: data!.id, learned, check: doubts, missing: worthAsking(got.missing.map((m) => fields.find((f) => f.key === m.trim())?.label ?? w.tell(m))) };
 });
 export async function startFromDescription(f: FormData) { return begin(f); }

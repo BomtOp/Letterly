@@ -185,3 +185,15 @@ describe("what a new letter leaves out", () => {
     ["From 22 February 2027 to 24 February 2027.", "3 days, 22 to 24 feb"], ["I was absent for two days, from 21 December 2026 to 22 December 2026.", "absent 2 days from 21 dec"], ["Attendance was 85%.", "85% attendance"],
   ])("has no quarrel with: %s", (page, said) => { expect(out(page, said)).toEqual([]); });
 });
+
+describe("a letter the real AI wrote", () => {
+  it.each([
+    ["**Subject: Proposal to conduct **Web Workshop****", "**Subject: Proposal to conduct Web Workshop**"], ["**Subject: Request for **the lab** today**", "**Subject: Request for the lab today**"],
+    ["**Date: **5 March", "**Date: **5 March"], ["**A** and **B**", "**A** and **B**"], ["Never closed **here", "Never closed here"], ["**Subject:** A **bold** word", "**Subject:** A **bold** word"], ["**A****B**", "**AB**"],
+  ])("bold in %s", (a, b) => { expect(tidyPage(a, [])).toBe(b); });
+  it("gives the budget the total of its table", () => {
+    const { markup } = sums("| Detail | Plan |\n| People | 80 |\n| Estimated budget | ₹ 41814 |\n\n| Item | Count | Rate | Total |\n| Kits | 80 | 150 | 12000 |\n| Trophies | 3 | 1175 | 3525 |\n| Lunch | 240 | 90 | 21600 |\n| Subtotal | - | - | 37125 |\n| GST 18% | - | - | 6682.50 |\n| Grand Total | - | - | 43807.50 |", "80 kits 150 each");
+    expect(markup).toContain("| Estimated budget | ₹ 43807.50 |");
+    expect(markup).toContain("| Grand Total | - | - | 43807.50 |");
+  });
+});
