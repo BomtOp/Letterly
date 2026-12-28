@@ -125,13 +125,15 @@ describe.skipIf(!local)("who may do what", () => {
       expect(ok(await guest.from("assets").select("id").in("kind", ["photo", "signature"]))).toEqual([]);
       expect((await as.student.from("documents").select("id").eq("id", letter)).data).toEqual([]);
     });
-    it("can't send for approval, promote themselves, use AI or fill the database", async () => {
+    it("can't send for approval, promote themselves, use up the AI help or fill the database", async () => {
       expect((await guest.rpc("submit_document", { p_document: letter })).error).not.toBeNull();
       expect((await admin.from("documents").select("status").eq("id", letter).single()).data).toEqual({ status: "draft" });
       await guest.from("profiles").update({ role: "super_admin" } as never).eq("id", ids.guest);
       expect((await guest.rpc("set_profile_access", { p_id: ids.guest, p_role: "super_admin", p_department_id: null as never, p_club_id: null as never, p_active: true })).error).not.toBeNull();
       expect((await admin.from("profiles").select("role").eq("id", ids.guest).single()).data).toEqual({ role: "member" });
-      expect((await guest.rpc("take_ai_turn", { p_daily_limit: 50 })).data).toBe(false);
+      const turns = [];
+      for (let i = 0; i < 21; i++) turns.push((await guest.rpc("take_ai_turn", { p_daily_limit: 50 })).data);
+      expect(turns).toEqual([...Array(20).fill(true), false]);
       const one = { template_id: shared, title: "More", content: { type: "doc", content: [] } };
       expect((await guest.from("documents").insert(Array.from({ length: 49 }, () => one) as never)).error).toBeNull();
       expect((await guest.from("documents").insert(one as never)).error?.message).toContain("50 letters");

@@ -255,15 +255,19 @@ export function PhotoHandles({ editor, data, scale, sheets, settle }: { editor: 
     const root = spot.current?.parentElement;
     if (!editor || !root) return;
     const onPhoto = (e: Event) => { const el = (e.target as HTMLElement).closest?.(".doc-photo"); return el && e.target instanceof HTMLImageElement && editor.view.dom.contains(el) ? el : null; };
+    const choose = (el: Element) => {
+      const photo = photosIn(editor.state, now.current.data).find((p) => { const d = editor.view.nodeDOM(p.pos); return d instanceof HTMLElement && (d === el || d.contains(el)); });
+      if (photo) editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, photo.pos)));
+      return photo;
+    };
     const press = (e: PointerEvent) => {
       const el = e.pointerType !== "touch" && !e.button && !e.shiftKey ? onPhoto(e) : null;
       if (!el) return;
-      const photo = photosIn(editor.state, now.current.data).find((p) => { const d = editor.view.nodeDOM(p.pos); return d instanceof HTMLElement && (d === el || d.contains(el)); });
-      if (!photo) return;
       editor.view.focus();
-      editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, photo.pos)));
-      follow(e, "move", photo);
+      const photo = choose(el);
+      if (photo) follow(e, "move", photo);
     };
+    const tap = (e: Event) => { const el = (e as PointerEvent).pointerType === "touch" && onPhoto(e); if (el) choose(el); }; // Without the keyboard coming up.
     const hold = (e: Event) => { if (onPhoto(e)) e.preventDefault(); };
     const keys = (e: KeyboardEvent) => {
       const s = editor.state.selection;
@@ -275,15 +279,15 @@ export function PhotoHandles({ editor, data, scale, sheets, settle }: { editor: 
       const { data: d, settle: lay } = now.current, it = lift(editor, d, s.from, lay), by = e.shiftKey ? 10 : 1, size = pageSize(d.layout);
       if (it) leaveAt(editor, d.layout, it, { ...it.from, x: clamp(it.from.x + dx * by, 0, size.w - it.from.w), y: clamp(it.from.y + dy * by, 0, size.h - it.from.h) }, lay);
     };
-    root.addEventListener("pointerdown", press, true); root.addEventListener("mousedown", hold, true); root.addEventListener("dragstart", hold, true); root.addEventListener("keydown", keys, true);
-    return () => { root.removeEventListener("pointerdown", press, true); root.removeEventListener("mousedown", hold, true); root.removeEventListener("dragstart", hold, true); root.removeEventListener("keydown", keys, true); };
+    root.addEventListener("pointerdown", press, true); root.addEventListener("click", tap, true); root.addEventListener("mousedown", hold, true); root.addEventListener("dragstart", hold, true); root.addEventListener("keydown", keys, true);
+    return () => { root.removeEventListener("pointerdown", press, true); root.removeEventListener("click", tap, true); root.removeEventListener("mousedown", hold, true); root.removeEventListener("dragstart", hold, true); root.removeEventListener("keydown", keys, true); };
   }, [editor, follow]);
 
   const grab = (e: React.PointerEvent<HTMLElement>) => {
     const kind = e.currentTarget.dataset.grip as "move" | Edge;
         if (e.button || !one) return;
     e.preventDefault(); e.stopPropagation();
-    if (kind === "move") editor!.view.focus();
+    if (kind === "move" && e.pointerType !== "touch") editor!.view.focus();
     follow(e, kind, one, kind !== "move" && inLine(one) ? (dx, dy, free) => inLineTo(one, kind, dx, dy, free) : undefined);
   };
   const keys = (edge: Edge) => (e: React.KeyboardEvent) => {

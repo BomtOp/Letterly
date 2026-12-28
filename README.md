@@ -63,7 +63,7 @@ docker build -t letterly \
 docker run -p 3000:3000 --env-file .env.production letterly
 ```
 
-`SUPABASE_SECRET_KEY` and `OPENAI_API_KEY` are read when the app runs, and must never be build arguments. Without an OpenAI key everything works except the AI writer. New database changes go up with `npx supabase db push`.
+`SUPABASE_SECRET_KEY`, `GEMINI_API_KEY` and `OPENAI_API_KEY` are read when the app runs, and must never be build arguments. AI help needs one of the last two; a free Gemini key is enough. Everything else works without it. New database changes go up with `npx supabase db push`.
 
 **Finish /setup before you share the address.** Until the first account exists, whoever opens that page becomes the Super Admin.
 

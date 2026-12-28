@@ -146,7 +146,7 @@ function mine(doc: PMNode, d: DocumentData): number | null {
 /** Draws the logos beside the first lines, opens the gaps between pages, and hides address lines with nothing in them. */
 function pageMarks(live: Live) {
   let touched = 0;
-  const touch = (_: unknown, e: Event) => { touched = e.timeStamp; return false; };
+  const touch = (_: unknown, e: Event) => { if (!(e.target as HTMLElement).closest?.(".doc-photo")) touched = e.timeStamp; return false; };
   return Extension.create({
     name: "pages",
     addProseMirrorPlugins: () => [new Plugin<{ breaks: Decoration[]; trying: Trying; sheets: Map<number, number> }>({

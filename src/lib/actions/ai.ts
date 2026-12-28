@@ -4,9 +4,11 @@ import { cleanContent } from "@/engine/clean";
 import { mergeLayout } from "@/engine/layout";
 import { fieldKeys, parseMarkup, toMarkup } from "@/engine/markup";
 import type { DocContent, TemplateField, Values } from "@/engine/types";
+import { resolveField } from "@/engine/fields";
 import { received, action, check, Problem } from "@/lib/action";
 import { ask } from "@/lib/ai";
 import type { Json } from "@/lib/database.types";
+import { getDocument, toData } from "@/lib/documents";
 import { db } from "@/lib/supabase/server";
 import { today } from "@/lib/utils";
 import { CATEGORIES } from "@/lib/words";
@@ -85,6 +87,54 @@ const write = action(z.object({ id: z.uuid(), description: describe, content: z.
 });
 const keepPhotos = (next: DocContent, old: DocContent): DocContent => ({ type: "doc", content: [...next.content, ...old.content.filter((n) => n.type === "photo")] });
 export async function writeLetter(i: Parameters<typeof write>[0]) { return write(i); }
+
+/** Answers that say who somebody is, or how to reach them, never leave letterly. */
+const PRIVATE = /name|roll|phone|mobile|contact|e-?mail|address|coordinator|student|member|organi[sz]er|speaker|guest|prepared|register|\bid\b/i;
+const open = (f: TemplateField) => /^(event|event_name)$/.test(f.key) || !PRIVATE.test(`${f.key} ${f.label}`);
+const known = (fields: TemplateField[], v: Values, skip?: string) => fields.filter((f) => f.key !== skip && open(f) && v[f.key]?.trim()).map((f) => `- ${f.label}: ${v[f.key].trim().slice(0, 1500)}`).join("\n");
+const given = z.record(z.string(), z.string().max(20000));
+
+const answer = action(z.object({ id: z.uuid(), key: z.string().max(80), values: given }), async (p, me) => {
+  const d = await draft(p.id, me.id), fields = d.fields as unknown as TemplateField[], f = fields.find((x) => x.key === p.key);
+  if (f?.type !== "textarea") throw new Problem("That can't be written for you.");
+  const notes = p.values[p.key]?.trim(), facts = known(fields, p.values, p.key);
+  if (!notes && !facts) throw new Problem("Answer a few of the short questions first, or write a line or two of notes here, so there's something to go on.");
+  const got = await ask("answer", z.object({ text: z.string() }), `Write the answer to one question in a college document. ${notes ? "Turn the writer's notes into clear, complete sentences, and keep every fact in them." : "Base it only on the other answers, so keep it general where they say little."} 60 to 140 words, unless the question asks for a list, in which case use "- item" lines. No heading and no {{blanks}}.`,
+    `Document: ${d.title} (${CATEGORIES[d.category]}).\nQuestion: ${f.label}${f.hint ? `. Example: ${f.hint}` : ""}\nOther answers:\n${facts || "None yet"}${notes ? `\n\nNotes:\n${wrap(notes)}` : ""}`);
+  return got.text.replace(/\{\{[^}]*\}\}/g, "").trim();
+});
+export async function writeAnswer(i: Parameters<typeof answer>[0]) { return answer(i); }
+
+export type Note = { where: string; quote: string; problem: string; fix: string };
+const look = action(z.object({ id: z.uuid(), content: z.unknown(), values: given }), async (p, me) => {
+  const d = await draft(p.id, me.id), fields = d.fields as unknown as TemplateField[], page = toMarkup(cleanContent(p.content)).slice(0, 14000);
+  const own = fields.filter((f) => (f.type === "text" || f.type === "textarea") && open(f) && p.values[f.key]?.trim());
+  const got = await ask("check", z.object({ verdict: z.string(), notes: z.array(z.object({ where: z.string(), quote: z.string(), problem: z.string(), fix: z.string() })) }),
+    `Proofread a document before it is sent. List only real problems, the most serious first, at most 8: wrong grammar or spelling, a tone unfit for the reader, dates or facts that disagree with each other, something the reader would need and can't find. If it is good, return no notes.
+For each: "where" is "page" for the document itself or the key of the answer it is in; "quote" is the shortest exact copy of the words at fault, or empty if something is missing; "problem" is one plain sentence; "fix" is the exact words to put in place of the quote, or empty if only the writer can know them. Never put a {{blank}} in a quote. An unfilled {{blank}} on the page is not a problem.
+"verdict" is one short sentence on whether it is ready.`,
+    `Today is ${today()}. Document: ${CATEGORIES[d.category]}.\n\nPage:\n${wrap(page)}\n\nAnswers that go in its blanks:\n${own.map((f) => `[${f.key}] ${f.label}:\n${wrap(p.values[f.key].slice(0, 6000))}`).join("\n") || "None"}`);
+  const bare = page.replace(/\*\*/g, "");
+  const notes: Note[] = got.notes.slice(0, 8).flatMap((n) => {
+    const at = own.find((f) => f.key === n.where), quote = n.quote.replace(/\*\*/g, "").trim(), there = quote && (at ? p.values[at.key].includes(quote) : bare.includes(quote));
+    if (!n.problem.trim() || quote === n.fix.trim() && quote) return [];
+    return [{ where: at?.key ?? "page", quote: there ? quote : "", problem: n.problem.trim(), fix: there && !/\{\{/.test(n.fix) ? n.fix.replace(/\*\*/g, "").trim() : "" }];
+  });
+  return { verdict: got.verdict.trim(), notes };
+});
+export async function checkLetter(i: Parameters<typeof look>[0]) { return look(i); }
+
+const gist = action(z.object({ id: z.uuid() }), async (p) => {
+  const found = await getDocument(p.id); // Only what this person may read.
+  if (!found) throw new Problem("That document can't be found.");
+  const d = toData(found.row, found.files);
+  const got = await ask("summary", z.object({ summary: z.string(), look_at: z.array(z.string()) }), `Help a busy head of department decide on this document. "summary" is at most 3 short sentences: what is asked for, when, where and for whom. "look_at" lists up to 4 things worth checking before approving, such as a clash of dates or something left out, or nothing. Don't recommend approving or refusing it.`,
+    `Today is ${today()}. Document: ${CATEGORIES[found.row.category]}.\n\nPage:\n${wrap(toMarkup(d.content).slice(0, 14000))}\n\nWhat its blanks hold:\n${known(d.fields, d.values) || "Nothing that can be shared"}`);
+  // Names the service never saw are put back here.
+  const told = (s: string) => s.replace(/\{\{([^}]+)\}\}/g, (_, k: string) => { const r = resolveField(k.trim(), d); return r.text || r.label.toLowerCase(); }).trim();
+  return { summary: told(got.summary), look: got.look_at.map(told).filter(Boolean).slice(0, 4) };
+});
+export async function sumUp(i: Parameters<typeof gist>[0]) { return gist(i); }
 
 const HOW = {
   grammar: "Correct the grammar, spelling and punctuation. Change nothing that is already right.",

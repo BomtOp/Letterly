@@ -9,7 +9,7 @@ import { Select } from "../ui/select";
 import { Avatar } from "../ui/bits";
 import { Menu, MenuItem } from "../ui/menu";
 import { pastedTable } from "@/engine/copies";
-import { editText } from "@/lib/actions/ai";
+import { editText, writeAnswer } from "@/lib/actions/ai";
 import type { TemplateField, Values } from "@/engine/types";
 import type { College, Person } from "@/lib/context";
 import { cn } from "@/lib/utils";
@@ -17,19 +17,20 @@ import { cn } from "@/lib/utils";
 const TYPES = { text: "text", number: "number", date: "date", time: "time" } as const;
 
 /** Tidy one long answer without leaving the form. */
-export function Polish({ text, onDone }: { text: string; onDone: (t: string) => void }) {
+export function Polish({ text, onDone, label, write }: { text: string; onDone: (t: string) => void; /** What is being worded, for people who can't see which box this belongs to. */ label: string; write?: () => ReturnType<typeof writeAnswer> }) {
   const [busy, setBusy] = useState(false);
-  const run = async (how: "grammar" | "formal" | "shorter" | "clearer") => {
+  const run = async (how: "grammar" | "formal" | "shorter" | "clearer" | "write") => {
     setBusy(true);
-    const r = await editText({ text, how });
+    const r = await (how === "write" ? write!() : editText({ text, how })).catch(() => ({ ok: false as const, error: "That didn't reach the server. Check your connection and try again." }));
     setBusy(false);
     if (!r.ok) return void toast.error(r.error);
     onDone(r.data);
-    toast("Rewritten", { action: { label: "Undo", onClick: () => onDone(text) } });
+    toast(how === "write" ? "Written. Check it says what happened." : "Rewritten", { action: { label: "Undo", onClick: () => onDone(text) } });
   };
   return (
-    <Menu trigger={<button type="button" disabled={busy || text.trim().length < 2} className="flex items-center gap-1 rounded-md text-[13px] font-semibold text-mute hover:text-ink disabled:opacity-40">{busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}Improve</button>}>
-      <MenuItem onSelect={() => run("grammar")}>Fix grammar</MenuItem><MenuItem onSelect={() => run("formal")}>More formal</MenuItem><MenuItem onSelect={() => run("clearer")}>Clearer</MenuItem><MenuItem onSelect={() => run("shorter")}>Shorter</MenuItem>
+    <Menu trigger={<button type="button" disabled={busy || (!write && text.trim().length < 2)} aria-busy={busy || undefined} className="flex min-h-7 items-center gap-1.5 rounded-[9px] border-2 border-ink bg-field-say px-2 text-[13px] font-bold hover:bg-sand-soft disabled:opacity-40">{busy ? <LoaderCircle aria-hidden className="size-3.5 animate-spin" /> : <Sparkles aria-hidden className="size-3.5" />}{busy ? "Writing" : text.trim() ? "Improve" : "Write for me"}<span className="sr-only">: {label}</span></button>}>
+      {write && <MenuItem onSelect={() => run("write")}>{text.trim() ? "Turn my notes into full sentences" : "Write it from my other answers"}</MenuItem>}
+      {text.trim().length > 1 && <><MenuItem onSelect={() => run("grammar")}>Fix grammar</MenuItem><MenuItem onSelect={() => run("formal")}>More formal</MenuItem><MenuItem onSelect={() => run("clearer")}>Clearer</MenuItem><MenuItem onSelect={() => run("shorter")}>Shorter</MenuItem></>}
     </Menu>
   );
 }
@@ -92,12 +93,12 @@ const carryOn = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
   else document.execCommand("insertText", false, `\n${m[2] ? `${+m[2] + 1}. ` : `${m[1]} `}`);
 };
 
-export function FieldInput({ f, value, onChange, ai, bad }: { f: TemplateField; value: string; onChange: (v: string) => void; ai: boolean; bad?: boolean }) {
+export function FieldInput({ f, value, onChange, ai, bad, write }: { write?: () => ReturnType<typeof writeAnswer>; f: TemplateField; value: string; onChange: (v: string) => void; ai: boolean; bad?: boolean }) {
   return (
     <Field label={f.label} optional={!f.required} hint={f.type === "text" || f.type === "textarea" ? undefined : f.hint} error={bad ? "This is needed before you submit." : undefined}
-      action={ai && f.type === "textarea" ? <Polish text={value} onDone={onChange} /> : undefined}>
+      action={ai && f.type === "textarea" ? <Polish text={value} onDone={onChange} label={f.label} write={write} /> : undefined}>
       {(p) => f.type === "textarea" ? <Textarea {...p} data-field={f.key} value={value} onChange={(e) => onChange(e.target.value)} onPaste={pasteRows} onKeyDown={carryOn} placeholder={f.hint} rows={4} maxLength={12000} className="field-sizing-content max-h-80" />
-        : f.type === "select" ? <Select {...p} value={value} onChange={onChange} none={f.required ? undefined : "Leave blank"} options={(f.options ?? []).map((o) => ({ value: o, label: o }))} />
+        : f.type === "select" ? <div data-group={f.key}><Select {...p} value={value} onChange={onChange} none={f.required ? undefined : "Leave blank"} options={(f.options ?? []).map((o) => ({ value: o, label: o }))} /></div>
           : <Input {...p} data-field={f.key} type={TYPES[f.type]} min={f.type === "number" ? 0 : undefined} value={value} onChange={(e) => onChange(e.target.value)} placeholder={f.hint} maxLength={500} />}
     </Field>
   );

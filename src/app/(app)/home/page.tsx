@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Check, ChevronRight } from "lucide-react";
+import { AskBox } from "@/components/ai";
 import { DocRow } from "@/components/doc/rows";
 import { StartCard } from "@/components/doc/start";
 import { Empty } from "@/components/empty";
@@ -9,6 +10,7 @@ import { Figure } from "@/components/figure";
 import { Seal } from "@/components/seal";
 import { Squiggle } from "@/components/squiggle";
 import { StatusMark } from "@/components/status";
+import { aiReady } from "@/lib/ai";
 import { getCollege, getTemplates, profileNames, templateCard } from "@/lib/library";
 import { getMaker } from "@/lib/maker";
 import { requireMe } from "@/lib/session";
@@ -57,6 +59,8 @@ export default async function Home() {
         <Figure who={me.role === "student" ? "student" : me.role === "hod" || me.role === "faculty" ? "hod" : me.role === "club_head" ? "club" : "principal"} wave className="absolute bottom-3 right-4 w-31 sm:right-14 sm:w-37" />
       </section>
 
+      {aiReady() && <div className="mb-11"><AskBox /></div>}
+
       {!!statuses?.length && !isMember(me.role) && (
         <ul className="mb-11 grid grid-cols-2 gap-4 lg:grid-cols-4">{(["draft", "under_review", "approved", "issued"] as const).map((x) => (
           <li key={x}><Link href={`/documents?status=${x}`} className="panel flex items-center gap-3.5 px-4 py-3.5 shadow-press transition-transform duration-90 hover:bg-sand-soft active:translate-1 active:shadow-none">
@@ -96,7 +100,7 @@ export default async function Home() {
       )}
 
       <section className="mb-11">
-        <div className="mb-4 flex items-center justify-between"><h2 className="tape">Start something</h2><Link href="/documents/new" className="font-bold underline decoration-ready decoration-2 underline-offset-4">All templates</Link></div>
+        <div className="mb-4 flex items-center justify-between"><h2 className="tape">{aiReady() ? "Or pick a template" : "Start something"}</h2><Link href="/documents/new" className="font-bold underline decoration-ready decoration-2 underline-offset-4">All templates</Link></div>
         <div className="tints grid grid-cols-2 gap-5 lg:grid-cols-4">{picks.map((t) => <StartCard key={t.id} id={t.id} name={t.name} data={templateCard(t, c, me)} />)}</div>
       </section>
 
