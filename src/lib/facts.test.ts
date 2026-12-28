@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { clock, longDate } from "@/engine/fields";
 import { parseMarkup, toMarkup } from "@/engine/markup";
 import { TEMPLATES } from "../../supabase/templates";
-import { checkPage, dates, sums, tidyPage, worthAsking } from "./facts";
+import { checkPage, leftOut, dates, sums, tidyPage, worthAsking } from "./facts";
 import { shown, woven } from "./papers";
 
 const today = "2026-12-28";
@@ -162,7 +162,26 @@ it("never doubts a faithful letter, and nearly always catches a wrong fact", () 
     const good = write(), r = look(good, source);
     expect(r.notes, source).toEqual([]);
     expect(r.markup, source).toBe(good);
+    expect(leftOut(good, source, today).notes, source).toEqual([]);
     for (const bad of [write({ a: on(days + 20) }), write({ people: people + int(1000, 3000) }), write({ from: "07:20" })]) { tries++; if (!look(bad, source).notes.some((n) => /^Not in/.test(n))) missed++; }
   }
   expect(missed / tries).toBeLessThan(0.02);
+});
+
+describe("what a new letter leaves out", () => {
+  const ask = "principal ki letter rayi, mana club lo 3 rojula web dev workshop, feb 24 nunchi, 80 members, 9.30 to 4. budget table kavali: 80 kits 150 each, 3 trophies 1175 each, plus 18% gst";
+  const full = "From **24 February 2027** to 26 February 2027, 9:30 AM to 4:00 PM, for 80 students.\n\n| Item | Quantity | Rate | Amount |\n| Kits | 80 | 150 | 12,000 |\n| Trophies | 3 | 1,175 | 3,525 |\n| GST 18% |  |  | 2,794.50 |\n| Total |  |  | 18,319.50 |";
+  const out = (page: string, said: string, had = "") => leftOut(page, said, today, had).notes;
+  it("has nothing to say about a full one", () => { expect(out(full, ask)).toEqual([]); });
+  it("sees a lost last day, table and total", () => {
+    const template = "| Detail | Plan |\n| Date | 2027-02-24, 09:30 to 16:00 |\n| People | 80 |\n| Budget | 80 kits at 150, 3 trophies at 1175, 18 percent GST |";
+    expect(out(template, ask, "| Detail | Plan |\n| Date | {{d}} |")).toEqual(["You said 3 days, but the letter doesn't give the last day, 26 February 2027.", "You asked for a table, and there isn't one in the letter.", "The costs aren't added up to a total."]);
+  });
+  it("sees facts that went missing", () => { expect(out("A talk on 5 March 2027.", "talk on 5 march at 2.30 pm for 120 students in lab 304")).toEqual(["You gave me this, but it isn't in the letter: 2.30 pm, 120, 304."]); });
+  it.each([
+    ["Permission for the table tennis meet on 5 March 2027.", "letter for the table tennis meet on 5 march"], ["We need 12 tables and a table fan.", "need 12 tables and a table fan"],
+    ["The event is on 5 March 2027.", "event on 5 march, approve it within 3 days, keep it to 150 words, 1 page"], ["The fee is Rs. 5,000 for twenty-five students.", "fee 5k for 25 students"],
+    ["Call 98765 43210 on 5 March 2027 from 10:00 AM to 4:00 PM.", "call 9876543210, 5th march, 10 to 4"], ["On 5 March 2027 at 10:30 AM.", "05/03/2027 at 10.30"], ["On 22 February 2027 and 24 February 2027.", "22 and 24 feb"],
+    ["From 22 February 2027 to 24 February 2027.", "3 days, 22 to 24 feb"], ["I was absent for two days, from 21 December 2026 to 22 December 2026.", "absent 2 days from 21 dec"], ["Attendance was 85%.", "85% attendance"],
+  ])("has no quarrel with: %s", (page, said) => { expect(out(page, said)).toEqual([]); });
 });

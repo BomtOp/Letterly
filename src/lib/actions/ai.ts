@@ -11,7 +11,7 @@ import type { Json } from "@/lib/database.types";
 import { getDocument, toData } from "@/lib/documents";
 import { numbered, PAPERS, plainDates, shown, withTables, woven, type Paper } from "@/lib/papers";
 import { picked, titled } from "@/lib/pick";
-import { checkPage, worthAsking } from "@/lib/facts";
+import { checkPage, leftOut, worthAsking } from "@/lib/facts";
 import { learn, LESSON, lesson, open, writer } from "@/lib/remember";
 import { db } from "@/lib/supabase/server";
 import { today } from "@/lib/utils";
@@ -230,8 +230,12 @@ const begin = action(z.instanceof(FormData), async (form, me) => {
   const { got, checked } = await sure((bad) => ask("page", page, `${FILL}
 "letter" is the whole page, and only needed when filling in the blanks isn't enough: when the writer asks for a table, a list, a section or wording that the template has no place for, or brought files with more in them than the blanks can hold. Otherwise leave it empty, and the template's own page is used.
 When you do write it: ${WHOLE}\n${BLANKS}\n${markupHelp}\n${LESSON}`, `${calendar()} Document: ${t.name}.\nBlanks:\n${questions(fields) || "None"}\n\nThe template's page:\n<page>\n${shown(was)}\n</page>\n\n${w.about}\n\n${wrap(w.hide(wish))}${enclosed(files.text, images, w.hide)}${redo(bad && { ...bad, faults: bad.faults.map(w.hide) })}`, { images, long: true, again: !!bad }),
-    (g) => (g.letter.trim() ? checkPage(withTables(plainDates(w.page(g.letter)), files.tables), { source, said: told, today: today(), keys: fields.map((f) => f.key), had: shown(was), pictures: images.length > 0 }) : null));
-  const content = checked ? woven(checked.markup, was, fields) : t.content, values = sound(got, fields, w.tell);
+    (g) => {
+      const own = g.letter.trim() ? checkPage(withTables(plainDates(w.page(g.letter)), files.tables), { source, said: told, today: today(), keys: fields.map((f) => f.key), had: shown(was), pictures: images.length > 0 }) : { markup: "", notes: [], faults: [], wrong: 0 };
+      const held = sound(g, fields, w.tell), out = leftOut((own.markup || shown(was)).replace(/\{\{([\w.]+)\}\}/g, (x, k: string) => held[k] ?? x), wish, today(), shown(was));
+      return { ...own, notes: [...own.notes, ...out.notes], faults: [...own.faults, ...out.faults], wrong: own.wrong + out.faults.length };
+    });
+  const content = checked?.markup ? woven(checked.markup, was, fields) : t.content, values = sound(got, fields, w.tell);
   // Facts can sit in the blanks as well as on the page.
   const doubts = [...new Set([...(checked?.notes ?? []), ...checkPage(Object.values(values).join("\n\n"), { source, said: told, today: today(), keys: [], pictures: images.length > 0 }).notes])];
   // Before the letter is made, so it already carries what was just learned.
