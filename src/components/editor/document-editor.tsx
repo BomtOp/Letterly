@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useWarmPdf } from "../doc/warm-pdf";
 import { WarmLink } from "../warm-link";
-import { ArrowLeft, Check, CloudOff, Download, Ellipsis, History, ImagePlus, LoaderCircle, PanelsTopLeft, Printer, Send, Share, Sparkles, TextCursorInput, Trash2, TriangleAlert, FileText, FileType2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, CloudOff, Download, Ellipsis, History, ImagePlus, LoaderCircle, PanelsTopLeft, Printer, Send, Share, Sparkles, SpellCheck, TextCursorInput, Trash2, TriangleAlert, FileText, FileType2 } from "lucide-react";
 import { toast } from "sonner";
 import { NodeSelection } from "@tiptap/pm/state";
 import { useCanvas } from "./canvas";
@@ -16,7 +16,10 @@ import { SignedCopies, type SignedCopy } from "../doc/signed-copies";
 import { FieldInput, fieldsDone, PersonPicker } from "./fields-panel";
 import { LayoutPanel, Section } from "./layout-panel";
 import { WritePanel } from "./write-panel";
+import { Describe } from "../ai";
+import { writeAnswer } from "@/lib/actions/ai";
 import { HistoryPanel, type Version } from "./history-panel";
+import { ThemeButton } from "../theme";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, Input } from "../ui/field";
@@ -25,7 +28,7 @@ import { Select } from "../ui/select";
 import { addMark, mergeLayout } from "@/engine/layout";
 import { copyFields, copyValues } from "@/engine/copies";
 import { missing, resolveField } from "@/engine/fields";
-import { photoSize, textWidth } from "@/engine/photos";
+import { nextSpots, photoSize, spotOf, textWidth } from "@/engine/photos";
 import { fieldKeys } from "@/engine/markup";
 import type { Copies, DocContent, DocumentData, Layout, TemplateField, Values } from "@/engine/types";
 import { fetchFile, sharePdf, useCanShare } from "@/lib/share";
@@ -40,7 +43,7 @@ type Props = {
   start: { recipient_id: string | null; recipient_to: string; club_id: string | null; club2_id: string | null; department_id: string | null; letterhead_id: string | null }; versions: Version[]; signs: { list: SignedCopy[]; canAdd: boolean }; changes?: { who: string; text: string }; unstaffed?: string | null;
 };
 type Patch = Omit<Parameters<typeof saveDocument>[0], "id">;
-const TABS = [{ id: "fill", label: "Fill in", icon: TextCursorInput }, { id: "page", label: "Page", icon: FileText }, { id: "write", label: "Write", icon: Sparkles }, { id: "layout", label: "Layout", icon: PanelsTopLeft }, { id: "history", label: "History", icon: History }] as const;
+const TABS = [{ id: "fill", label: "Fill in", icon: TextCursorInput }, { id: "page", label: "Page", icon: FileText }, { id: "write", label: "AI help", icon: Sparkles }, { id: "layout", label: "Layout", icon: PanelsTopLeft }, { id: "history", label: "History", icon: History }] as const;
 type Tab = (typeof TABS)[number]["id"];
 
 export function DocumentEditor({ id, initial, signature, links: firstLinks, college, people, photos, me, ai, needsRecipient, canDelete, start, versions, signs, changes, unstaffed }: Props) {
@@ -58,6 +61,7 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
   const [listing, setListing] = useState(false);
   const canShare = useCanShare();
   const [checked, setChecked] = useState(false);
+  const [check, setCheck] = useState(0);
   const [ask, setAsk] = useState<"send" | "delete" | null>(null);
   const [busy, setBusy] = useState("");
   const pictures = useRef<HTMLInputElement>(null);
@@ -154,7 +158,10 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
   const uses = (g: string) => fieldKeys(content).some((k) => k.startsWith(g));
   const photoCount = content.content.filter((n) => n.type === "photo").length;
   const clubs = college.clubs;
-  const tabs = TABS.filter((t) => t.id !== "write" || !isMember(me.role));
+  const tabs = TABS;
+  const goTo = onPick, addValues = (v: Values) => setValues((old) => { const next = { ...old, ...v }; change({ values: next }); return next; });
+  const checkIt = () => { setAsk(null); setTab("write"); setCheck((n) => n + 1); };
+  const first = needsRecipient && !data.context.recipient ? { key: "recipient.name", label: "Who it’s addressed to" } : initial.fields.find((f) => f.required && !copies?.keys.includes(f.key) && !values[f.key]?.trim());
   const partners = college.clubs.filter((c) => c.id !== pick.club_id), partner = partners.find((c) => c.id === pick.club2_id);
   const needReviewer = !!unstaffed;
   const alone = needReviewer || isMember(me.role); // Nobody to send it to, so the PDF is the way out.
@@ -191,7 +198,10 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
     const { selection: sel, doc } = editor.state, end = doc.content.size;
     let at = last || (!editor.isFocused && sel.to <= 1) ? end : sel instanceof NodeSelection ? sel.to : sel.$to.depth ? sel.$to.after(1) : sel.to;
     // New ones take after the ones already there.
-    const like = content.content.find((n) => n.type === "photo" && n.attrs?.width)?.attrs;
+    const like = content.content.find((n) => n.type === "photo" && n.attrs?.width && !n.attrs.at)?.attrs;
+    // Beside photographs placed by hand they get pages of their own, so they don't land on top of one.
+    const beside = doc.resolve(Math.min(at, end)).nodeBefore, byHand = beside?.type.name === "photo" && !!spotOf(beside.attrs);
+    const used = Math.max(0, ...content.content.map((n) => spotOf(n.attrs)?.page ?? 0)), added: { w: number; h: number }[] = [];
     const t = toast.loading(list.length > 1 ? `Adding ${list.length} photographs` : "Adding the photograph");
     let first = -1, done = 0;
     for (const file of list) {
@@ -202,7 +212,8 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
       if (!r.ok) { toast.error(r.error); continue; }
       const p = r.data;
       setLinks((l) => ({ ...l, [p.path]: p.url })); setFiles((f) => ({ ...f, [p.id]: { path: p.path, w: p.w, h: p.h } }));
-      const size = like ? { width: like.width, ratio: like.ratio ?? null } : { width: Math.min(100, Math.round((photoSize(undefined, p, layout).w / textWidth(layout)) * 1000) / 10) };
+      added.push(p);
+      const size = byHand ? nextSpots(added, used, layout).at(-1)! : like ? { width: like.width, ratio: like.ratio ?? null } : { width: Math.min(100, Math.round((photoSize(undefined, p, layout).w / textWidth(layout)) * 1000) / 10) };
       at = Math.min(at, editor.state.doc.content.size);
       // An empty line waiting for something to go in it gives up its place.
       const spare = editor.state.doc.resolve(at).nodeBefore, over = first < 0 && spare?.type.name === "paragraph" && !spare.childCount && editor.state.doc.childCount > 1 ? spare.nodeSize : 0;
@@ -219,12 +230,12 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
   return (
     <div className="flex h-dvh flex-col bg-surface">
       <header className="flex h-16 shrink-0 items-center gap-2 border-b-[2.5px] border-ink bg-surface pl-2 pr-3 sm:gap-3 sm:pl-3">
-        <Button asChild variant="ghost" size="icon"><WarmLink href="/documents" aria-label="Back to documents"><ArrowLeft /></WarmLink></Button>
+        <Button asChild variant="ghost" className="shrink-0 px-2.5"><WarmLink href="/documents"><ArrowLeft aria-hidden /><span className="max-md:sr-only"><span className="sr-only">Back to </span>Documents</span></WarmLink></Button><span aria-hidden className="h-6 w-0.5 shrink-0 rounded-full bg-line max-md:hidden" />
         <input aria-label="Document name" value={title} maxLength={200} onChange={(e) => { setTitle(e.target.value); if (e.target.value.trim()) change({ title: e.target.value }); }} onBlur={() => { if (!title.trim()) setTitle(initial.title); }}
           className="h-9 min-w-0 flex-1 truncate rounded-lg border border-transparent px-2 text-[17px] font-bold tracking-[-0.012em] outline-none hover:border-line focus:border-ink lg:max-w-md" />
         <span role="status" className="hidden items-center gap-1.5 text-sm text-mute sm:flex">{saved}</span>
         <div className="ml-auto flex items-center gap-2">
-          <Menu trigger={<Button variant="ghost" size="icon" aria-label="More" busy={busy === "docx" || busy === "print"}>{busy === "docx" || busy === "print" ? null : <Ellipsis />}</Button>}>
+          <ThemeButton className="max-sm:hidden" /><Menu trigger={<Button variant="ghost" size="icon" aria-label="More" busy={busy === "docx" || busy === "print"}>{busy === "docx" || busy === "print" ? null : <Ellipsis />}</Button>}>
             {canShare && <MenuItem onSelect={async () => { if (await flush()) await sharePdf(id); }}><Share />Share the PDF</MenuItem>}
             <MenuItem onSelect={() => tryDownload("print")}><Printer />Open to print</MenuItem>
             <MenuItem onSelect={() => tryDownload("docx")}><FileType2 />{copies ? "First copy for Word" : "Download for Word"}</MenuItem>
@@ -238,7 +249,7 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", tab !== "page" && "max-lg:hidden")}>
-          <Toolbar editor={editor} fields={initial.fields} onPhoto={addPhotos} onSign={onSign} onAlign={(a) => editor && alignPhoto(editor, data, a)} />
+          <Toolbar editor={editor} fields={initial.fields} onPhoto={addPhotos} onSign={onSign} onAlign={(a) => editor && alignPhoto(editor, data, a)} onCheck={ai ? checkIt : undefined} />
           {canvas}
         </div>
         <aside className={cn("flex min-h-0 flex-col border-ink max-lg:flex-1 lg:w-[23.5rem] lg:border-l-[2.5px]", tab === "page" && "max-lg:hidden")}>
@@ -253,26 +264,32 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
             <div hidden={tab !== "fill" && tab !== "page"}>
               <div className="grid gap-4.5 p-5">
                 {need > 0 && <p className="flex items-center gap-3 text-sm font-semibold"><span className="h-3.5 flex-1 overflow-hidden rounded-full border-2 border-ink bg-surface"><span className="block h-full bg-ready transition-[width] duration-300 ease-out-quick" style={{ width: `${(done / need) * 100}%` }} /></span><span className="tnum text-mute">{done} of {need}</span></p>}
+                {need > 0 && (first
+                  ? <button onClick={() => goTo(first.key)} className="-mt-1.5 flex items-center gap-2 justify-self-start rounded-md text-left text-sm font-bold underline decoration-ready decoration-2 underline-offset-4">{done ? "Next" : "Start here"}: {first.label}<ArrowRight aria-hidden className="size-4 shrink-0" /></button>
+                  : <div className="rounded-[16px] border-2 border-ink bg-field-ready p-4"><p className="flex items-center gap-2 text-sm font-bold"><Check aria-hidden className="size-4" />Everything needed is filled in</p><p className="mt-0.5 text-sm">{alone ? "Read it through, then download the PDF." : "Read it through, then send it for approval."}</p>
+                    <div className="mt-3 flex flex-wrap gap-2">{ai && <Button size="sm" onClick={checkIt}><SpellCheck aria-hidden />Check it with AI</Button>}{alone ? <Button size="sm" variant="lead" busy={busy === "pdf"} onClick={() => tryDownload("pdf")}>Download the PDF</Button> : <Button size="sm" variant="lead" onClick={trySend}>Send for approval</Button>}</div></div>)}
+                {ai && initial.fields.length > 0 && <details open={!done} className="group rounded-[16px] border-2 border-ink bg-field-say p-4"><summary className="flex cursor-pointer list-none items-center gap-2 rounded-md text-sm font-bold [&::-webkit-details-marker]:hidden"><Sparkles aria-hidden className="size-4" />Fill this in with AI<ChevronDown aria-hidden className="ml-auto size-4 transition-transform group-open:rotate-180" /></summary>
+                  <div className="mt-3 grid gap-3"><Describe id={id} fields={initial.fields} onValues={addValues} rows={3} /></div></details>}
                 {(needsRecipient || uses("recipient.")) && <Field label="To" error={checked && needsRecipient && !data.context.recipient ? "Say who this is addressed to." : undefined}>{(p) => <div data-group="recipient">{people.length
                   ? <PersonPicker {...p} people={people} photos={photos} departments={college.departments} value={pick.recipient_id} none={needsRecipient ? undefined : "Nobody"} typed={pick.recipient_to} onTyped={(recipient_to) => setPicked({ recipient_id: null, recipient_to })} onChange={(recipient_id) => setPicked({ recipient_id, recipient_to: "" })} />
                   : <Input {...p} value={pick.recipient_to} maxLength={160} placeholder="The Principal" onChange={(e) => setPicked({ recipient_to: e.target.value })} />}</div>}</Field>}
                 {copyFields(initial.fields).length > 0 && <CopiesCard copies={copies} onEdit={() => setListing(true)} onRemove={() => onCopies(null)} />}
-                {initial.fields.map((f: TemplateField) => copies?.keys.includes(f.key) ? <Field key={f.key} label={f.label}>{(p) => <Input {...p} disabled value={`${values[f.key] || "Empty"}${copies.rows.length > 1 ? `, and ${copies.rows.length - 1} more on the list` : ""}`} />}</Field> : <FieldInput key={f.key} f={f} value={values[f.key] ?? ""} onChange={(v) => setValue(f.key, v)} ai={ai} bad={checked && f.required && !values[f.key]?.trim()} />)}
+                {initial.fields.map((f: TemplateField) => copies?.keys.includes(f.key) ? <Field key={f.key} label={f.label}>{(p) => <Input {...p} disabled value={`${values[f.key] || "Empty"}${copies.rows.length > 1 ? `, and ${copies.rows.length - 1} more on the list` : ""}`} />}</Field> : <FieldInput key={f.key} f={f} value={values[f.key] ?? ""} onChange={(v) => setValue(f.key, v)} ai={ai} write={() => writeAnswer({ id, key: f.key, values })} bad={checked && f.required && !values[f.key]?.trim()} />)}
                 {uses("photos") && <div className="rounded-[16px] border-2 border-ink bg-sand-soft p-4">
                   <p className="text-sm font-bold">Photographs{photoCount > 0 && <span className="font-medium text-mute">, {photoCount} on the page</span>}</p>
-                  <p className="mb-3 mt-0.5 text-sm text-mute">{photoCount ? "Click one on the page to resize it, trim it, or lay them all out two, four or six to a page." : "They go on their own pages at the end."}</p>
+                  <p className="mb-3 mt-0.5 text-sm text-mute">{photoCount ? "Drag one anywhere on any page, and drag its corners to any size. The bar above it lays them all out neatly again." : "They go on their own pages at the end."}</p>
                   <Button size="sm" onClick={() => pictures.current?.click()}><ImagePlus />{photoCount ? "Add more" : "Add photographs"}</Button>
                   <input ref={pictures} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={(e) => { void addPhotos([...(e.target.files ?? [])], true); e.target.value = ""; }} />
                 </div>}
                 <Field label="Date on the letter">{(p) => <Input {...p} data-field="date" type="date" value={date} onChange={(e) => { if (!e.target.value) return; setDate(e.target.value); change({ date: e.target.value }); }} />}</Field>
                 {clubs.length > 0 && <Field label="Club" optional hint={layout.marks.some((m) => m.slot === "club") ? "Its logo goes at the top of the letter." : undefined}>{(p) => <div data-group="club"><Select {...p} value={pick.club_id ?? ""} none="No club" onChange={(v) => onClubs({ club_id: v || null })} options={clubs.map((c) => ({ value: c.id, label: c.name }))} /></div>}</Field>}
-                {pick.club_id && partners.length > 0 && <Field label="Together with" optional hint={partner && !partner.logo_asset_id ? `${partner.name} has no logo yet. Add it under Brand.` : "For a letter from two clubs. Both names and logos go on it."}>{(p) => <Select {...p} value={pick.club2_id ?? ""} none="No other club" onChange={(v) => onClubs({ club2_id: v || null })} options={partners.map((c) => ({ value: c.id, label: c.name }))} />}</Field>}
+                {pick.club_id && partners.length > 0 && <Field label="Together with" optional hint={partner && !partner.logo_asset_id ? `${partner.name} has no logo yet. Add it under Logos.` : "For a letter from two clubs. Both names and logos go on it."}>{(p) => <Select {...p} value={pick.club2_id ?? ""} none="No other club" onChange={(v) => onClubs({ club2_id: v || null })} options={partners.map((c) => ({ value: c.id, label: c.name }))} />}</Field>}
                 {(isOffice(me.role) || isMember(me.role)) && college.departments.length > 0 && <Field label="Department" optional>{(p) => <div data-group="department"><Select {...p} value={pick.department_id ?? ""} none="No department" onChange={(v) => setPicked({ department_id: v || null })} options={college.departments.map((c) => ({ value: c.id, label: c.name }))} /></div>}</Field>}
                 {mine.length > 0 && <p className="rounded-control bg-sand-soft p-3.5 text-sm">This letter also uses {mine.map((k) => resolveField(k, data).label.toLowerCase()).join(", ")}. <Link href="/account" className="font-semibold underline underline-offset-4">Add it to your details</Link></p>}
               </div>
             </div>
             {tab === "layout" && <LayoutPanel layout={layout} onChange={(l) => { makeSignSpace(editor, layout, l, data); onLayout(l); }} college={college} people={people} letterheadId={pick.letterhead_id} onLetterhead={onLetterhead} context={data.context} canDrag canSign={!!signature} />}
-            <div hidden={tab !== "write"}><WritePanel id={id} editor={editor} fields={initial.fields} ready={ai} onValues={(v) => setValues((old) => { const next = { ...old, ...v }; change({ values: next }); return next; })} /></div>
+            <div hidden={tab !== "write"}><WritePanel id={id} editor={editor} fields={initial.fields} ready={ai} values={values} check={check} onShow={goTo} onValues={addValues} /></div>
             {tab === "history" && <><Section title="Signed copy"><SignedCopies id={id} {...signs} /></Section><Section title="Versions"><HistoryPanel id={id} versions={versions} before={flush} canRestore /></Section></>}
           </div>
         </aside>
@@ -283,7 +300,7 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
 
       <CopiesDialog open={listing} onClose={() => setListing(false)} fields={initial.fields} onDone={onCopies} />
       <Dialog open={ask === "send"} onOpenChange={(o) => !o && setAsk(null)} title="Send this for approval?" description="You can't edit it while it's being reviewed. You can take it back until someone decides."
-        footer={<><Button onClick={() => setAsk(null)}>Keep editing</Button><Button variant="lead" busy={busy === "send"} onClick={send}><Send />Send</Button></>} />
+        footer={<><Button onClick={() => setAsk(null)}>Keep editing</Button>{ai && <Button onClick={checkIt}><SpellCheck aria-hidden />Check it first</Button>}<Button variant="lead" busy={busy === "send"} onClick={send}><Send />Send</Button></>} />
       <Dialog open={ask === "delete"} onOpenChange={(o) => !o && setAsk(null)} title="Delete this draft?" description="It goes for good, with its versions, photographs and signed copies."
         footer={<><Button onClick={() => setAsk(null)}>Keep it</Button><Button variant="danger" busy={busy === "delete"} onClick={async () => { setBusy("delete"); patch.current = {}; clearTimeout(timer.current); const r = await deleteDocument({ id }); if (r.ok) { router.replace("/documents"); toast("Draft deleted"); } else { toast.error(r.error); setBusy(""); } }}>Delete draft</Button></>} />
     </div>

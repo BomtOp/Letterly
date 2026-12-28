@@ -9,6 +9,7 @@ import { makeSignSpace } from "./nodes";
 import { Toolbar } from "./toolbar";
 import { LayoutPanel, Section } from "./layout-panel";
 import { Toggle } from "../ui/bits";
+import { ThemeButton } from "../theme";
 import { Button } from "../ui/button";
 import { Field, Input, Textarea } from "../ui/field";
 import { Select } from "../ui/select";
@@ -77,7 +78,7 @@ export function TemplateEditor({ start, initial, college, people, chains, me }: 
         <Button asChild variant="ghost" size="icon"><Link href="/templates" aria-label="Back to templates"><ArrowLeft /></Link></Button>
         <input aria-label="Template name" value={s.name} maxLength={120} onChange={(e) => put({ name: e.target.value })} className="h-9 min-w-0 flex-1 truncate rounded-lg border border-transparent px-2 text-[17px] font-bold tracking-[-0.012em] outline-none hover:border-line focus:border-ink lg:max-w-md" />
         <span className="ml-auto text-sm text-mute max-sm:hidden">{dirty ? "Not saved yet" : "Saved"}</span>
-        <Button variant="lead" busy={busy} disabled={!dirty || !s.name.trim()} onClick={save}>Save template</Button>
+        <ThemeButton className="max-sm:ml-auto" /><Button variant="lead" busy={busy} disabled={!dirty || !s.name.trim()} onClick={save}>Save template</Button>
       </header>
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", tab !== "page" && "max-lg:hidden")}><Toolbar editor={editor} fields={fields} />{node}</div>

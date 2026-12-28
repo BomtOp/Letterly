@@ -3,13 +3,17 @@ import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { useInView, useMotionValueEvent, useScroll } from "motion/react";
 import { Thumb } from "../doc/page-view";
+import { Backers } from "../backers";
+import { MakerBand } from "./maker";
 import { Figure } from "../figure";
+import { Seal } from "../seal";
 import { Squiggle } from "../squiggle";
 import { StatusTag } from "../status";
 import { Button } from "../ui/button";
 import { Field, Input } from "../ui/field";
 import { parseMarkup } from "@/engine/markup";
 import type { Context, DocumentData, Layout, TemplateField } from "@/engine/types";
+import type { Maker } from "@/lib/maker";
 import { cn } from "@/lib/utils";
 
 const FIELDS: TemplateField[] = [{ key: "event", label: "What are you planning?", type: "text", required: true }, { key: "venue", label: "Where?", type: "text", required: true }, { key: "on", label: "Which day?", type: "date", required: true }];
@@ -45,7 +49,7 @@ const STEPS = [
   { title: "Signed, and ready to print.", text: "Send it for approval here, or print it and have it signed by hand." },
 ];
 
-export function Front({ college, context, layout, date, shelf, door }: { college: string; context: Context; layout: Layout; date: string; shelf: { name: string; data: DocumentData }[]; door: { href: string; label: string } }) {
+export function Front({ college, context, layout, date, shelf, maker, door }: { college: string; context: Context; layout: Layout; date: string; shelf: { name: string; data: DocumentData }[]; maker: Maker | null; door: { href: string; label: string } }) {
   const soon = new Date(Date.parse(date) + 14 * 864e5).toISOString().slice(0, 10);
   const [v, setV] = useState({ event: "Code Sprint", venue: "Seminar Hall 2", on: soon });
   const letter = useMemo(() => (values: typeof v, signed: boolean): DocumentData => ({
@@ -55,19 +59,22 @@ export function Front({ college, context, layout, date, shelf, door }: { college
   const live = useMemo(() => letter(v, false), [letter, v]);
   return (
     <main className="[&_section]:mx-auto [&_section]:max-w-[1180px] [&_section]:px-5 sm:[&_section]:px-8">
-      <section className="pt-12 sm:pt-18">
+      <section className="relative pt-12 sm:pt-18">
+        {maker && <a href="#maker" className="absolute -bottom-9 right-5 w-26 rotate-6 rounded-full sm:bottom-auto sm:right-8 sm:top-14 sm:w-40 lg:right-14 lg:w-64"><Seal maker={maker} /></a>}
         <h1 className="max-w-[11ch] text-[clamp(4rem,12vw,9.5rem)] leading-[0.92]">Every document. Effortlessly.</h1>
         <Squiggle className="mt-5 w-32 text-trouble sm:w-44" />
         <div className="mt-6 grid justify-items-start gap-7">
           <p className="max-w-[40ch] text-[clamp(1.125rem,1.7vw,1.375rem)] font-medium leading-snug text-mute">Letters, permissions and event reports{college && ` for ${college}`}, on the official letterhead and ready to sign.</p>
-          <Button asChild variant="lead" size="lg"><Link href={door.href}>{door.label}</Link></Button>
+          <div className="flex flex-wrap items-center gap-x-7 gap-y-5"><Button asChild variant="lead" size="lg"><Link href={door.href}>{door.label}</Link></Button>
+            {maker && <a href="#maker" className="tape max-sm:!hidden !rotate-2 !bg-ready !text-[clamp(1.25rem,2vw,1.6rem)] transition-transform duration-200 ease-out-quick hover:!-rotate-1 hover:scale-105">Built by {maker.name}</a>}</div>
         </div>
       </section>
 
       <div aria-hidden className="mx-auto -mb-1 mt-12 flex max-w-[1180px] items-end justify-around px-3 lg:-mt-32 lg:justify-end lg:gap-9 lg:px-12">
         <Figure who="club" className="w-[20vw] max-w-27" /><Figure who="student" holding className="w-[20vw] max-w-27" /><Figure who="hod" className="w-[20vw] max-w-27" /><Figure who="principal" wave className="w-[20vw] max-w-27" />
       </div>
-      <div className="overflow-hidden border-y-[3px] border-ink bg-lead">
+      {maker && <MakerBand maker={maker} />}
+      <div className="overflow-hidden border-y-[3px] border-ink bg-field-lead">
         <section className="grid grid-cols-[minmax(0,1fr)] items-start gap-9 pt-10 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-16 lg:pt-20">
           <div className="panel grid gap-4 p-6 lg:sticky lg:top-28">
             <h2 className="text-[34px]">Try it. Type here.</h2>
@@ -89,9 +96,9 @@ export function Front({ college, context, layout, date, shelf, door }: { college
         ))}</ul>
       </section>
 
-      <div className="halftone border-t-[3px] border-ink bg-sand"><section className="flex flex-wrap items-end justify-between gap-x-10 pt-20 sm:pt-24">
-        <div className="pb-16 sm:pb-24"><h2 className="shout max-w-[12ch] text-[clamp(2.8rem,6vw,5rem)] leading-[1]">What do you need to write?</h2><Button asChild variant="lead" size="lg" className="mt-9"><Link href={door.href}>{door.label}</Link></Button></div>
-        <div aria-hidden className="flex items-end gap-5"><Figure who="club" wave className="-mb-1 w-28 sm:w-36" /><Figure who="student" holding className="-mb-1 w-28 sm:w-36" /></div>
+      <div className="halftone border-t-[3px] border-ink bg-field-sand"><section className="flex flex-wrap items-end justify-between gap-x-10 pt-20 sm:pt-24">
+        <div className="pb-16 sm:pb-24"><h2 className="shout max-w-[12ch] text-[clamp(2.8rem,6vw,5rem)] leading-[1]">What do you need to write?</h2><Button asChild variant="lead" size="lg" className="mt-9"><Link href={door.href}>{door.label}</Link></Button><Backers of={maker} className="mt-9 flex h-24 gap-5 sm:h-28 px-5 py-3 shadow-card" /></div>
+        <div className="flex items-end gap-5"><Seal maker={maker} className="mb-16 w-32 -rotate-6 max-lg:hidden lg:w-44" /><Figure who="club" wave className="-mb-1 w-28 sm:w-36" /><Figure who="student" holding className="-mb-1 w-28 sm:w-36" /></div>
       </section></div>
     </main>
   );

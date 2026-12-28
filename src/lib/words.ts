@@ -25,6 +25,6 @@ export const PERSON_CATEGORIES: Record<PersonCategory, string> = {
 export const keysOf = <T extends object>(o: T) => Object.keys(o) as [keyof T & string, ...(keyof T & string)[]];
 export const isOffice = (r: Role) => r === "super_admin" || r === "management";
 export const isStaff = (r: Role) => isOffice(r) || r === "hod" || r === "faculty";
-/** Signed up from outside the college: their own letters only, no directory, approvals or AI. */
+/** Signed up from outside the college: their own letters only, no directory or approvals, and a smaller share of AI help. */
 export const isMember = (r: Role) => r === "member";
 export const canMakeTemplates = (r: Role) => isOffice(r) || r === "hod" || r === "club_head";

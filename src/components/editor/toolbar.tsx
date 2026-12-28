@@ -2,7 +2,8 @@
 import { useRef } from "react";
 import { useEditorState, type Editor } from "@tiptap/react";
 import { NodeSelection } from "@tiptap/pm/state";
-import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, ChevronDown, Columns3, Image as Photo, Italic, List, ListOrdered, Merge, Plus, Redo2, Rows3, Signature, Split, SquareDashed, Table as TableIcon, Trash2, Underline, Undo2, FileText } from "lucide-react";
+import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, ChevronDown, Columns3, Image as Photo, Italic, List, ListOrdered, Merge, Plus, Redo2, Rows3, Signature, Sparkles, SpellCheck, Split, SquareDashed, Table as TableIcon, Trash2, Underline, Undo2, FileText } from "lucide-react";
+import { HOWS, usePassage } from "../ai";
 import { Tip } from "../ui/bits";
 import { Menu, MenuItem, MenuLine } from "../ui/menu";
 import { BUILT_IN } from "@/engine/fields";
@@ -15,8 +16,9 @@ export const B = ({ label, on, children, ...p }: { label: string; on?: boolean }
 export const Line = () => <span className="mx-1 h-5 w-px shrink-0 bg-line" />;
 export const drop = "flex h-8.5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[9px] px-2.5 text-sm font-semibold hover:bg-sand-soft [&_svg]:size-4";
 
-export function Toolbar({ editor, fields, onPhoto, onSign, onAlign }: { /** Lines up the chosen photograph. */ onAlign?: (a: "left" | "center" | "right") => void; editor: Editor | null; fields: TemplateField[]; onPhoto?: (files: File[]) => void; onSign?: () => void }) {
+export function Toolbar({ editor, fields, onPhoto, onSign, onAlign, onCheck }: { /** Given when AI help is on. */ onCheck?: () => void; /** Lines up the chosen photograph. */ onAlign?: (a: "left" | "center" | "right") => void; editor: Editor | null; fields: TemplateField[]; onPhoto?: (files: File[]) => void; onSign?: () => void }) {
   const file = useRef<HTMLInputElement>(null);
+  const passage = usePassage(editor, fields);
   const s = useEditorState({
     editor,
     selector: ({ editor: e }) => e && {
@@ -26,6 +28,7 @@ export function Toolbar({ editor, fields, onPhoto, onSign, onAlign }: { /** Line
       block: e.state.selection instanceof NodeSelection && !e.state.selection.node.isInline ? e.state.selection.node.type.name : "", signs: e.getAttributes("signatures").align as string | undefined,
       canMerge: e.can().mergeCells(),
       canSplit: e.can().splitCell(),
+      picked: !e.state.selection.empty && e.state.doc.textBetween(e.state.selection.from, e.state.selection.to, " ").trim().length > 1,
     },
   });
   if (!editor || !s) return <div className="h-12 border-b border-line bg-surface" />;
@@ -58,6 +61,12 @@ export function Toolbar({ editor, fields, onPhoto, onSign, onAlign }: { /** Line
           {Object.entries(BUILT_IN).map(([k, label]) => <MenuItem key={k} onSelect={() => c().insertContent({ type: "field", attrs: { key: k } }).run()}>{label}</MenuItem>)}
         </div>
       </Menu>
+      {onCheck && <><Line /><Menu align="start" trigger={<button aria-busy={!!passage.busy || undefined} className={cn(drop, "border-2 border-ink bg-field-say font-bold")}><Sparkles aria-hidden />AI help<ChevronDown aria-hidden /></button>}>
+        {!s.picked && <p className="max-w-60 px-3 py-2 text-sm text-mute">Select some words on the page to change just those.</p>}
+        {HOWS.map(([how, label]) => <MenuItem key={how} disabled={!s.picked || !!passage.busy} onSelect={() => passage.change(how)}>{label}</MenuItem>)}
+        <MenuLine />
+        <MenuItem onSelect={onCheck}><SpellCheck />Check the whole letter</MenuItem>
+      </Menu></>}
       {s.table && <><Line /><Menu align="start" trigger={<button className={drop}><TableIcon />Table<ChevronDown /></button>}>
         <MenuItem onSelect={() => c().addRowBefore().run()}><Rows3 />Add a row above</MenuItem>
         <MenuItem onSelect={() => c().addRowAfter().run()}><Rows3 />Add a row below</MenuItem>

@@ -2,14 +2,18 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Copy, Download, Ellipsis, FileType2, Printer, Share, Undo2 } from "lucide-react";
+import { ArrowLeft, Copy, Download, Ellipsis, FileType2, Printer, Share, Sparkles, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { Pages } from "./page-view";
 import { useWarmPdf } from "./warm-pdf";
 import { HistoryPanel, type Version } from "../editor/history-panel";
 import { CopiesTable } from "../editor/copies";
+import { Polish } from "../editor/fields-panel";
+import { useAsk, Working } from "../ai";
+import { sumUp } from "@/lib/actions/ai";
 import { SignedCopies, type SignedCopy } from "./signed-copies";
 import { StatusTag } from "../status";
+import { ThemeButton } from "../theme";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, Textarea } from "../ui/field";
@@ -24,7 +28,7 @@ import type { Status } from "@/lib/words";
 export type Step = { name: string; status: "pending" | "approved" | "rejected" | "skipped" | "withdrawn"; who: string; at: string | null; comment: string; override: boolean };
 export type Event = { id: number; who: string; text: string; detail: string; at: string };
 
-export function Viewer({ id, data, links, status, can, owner, steps, events, versions, mine, signs }: {
+export function Viewer({ id, data, links, status, can, owner, steps, events, versions, mine, signs, ai }: { ai: boolean;
   id: string; data: DocumentData; links: Record<string, string>; status: Status; can: Abilities; owner: string; steps: Step[]; events: Event[]; versions: Version[]; mine: boolean; signs: { list: SignedCopy[]; canAdd: boolean };
 }) {
   const router = useRouter();
@@ -42,14 +46,16 @@ export function Viewer({ id, data, links, status, can, owner, steps, events, ver
     if (r.ok) { setAsk(null); then(r.data); } else toast.error(r.error);
   };
   const decide = (approve: boolean) => run(approve ? "yes" : "no", () => decideDocument({ id, approve, comment: note }), () => { toast(approve ? "Approved" : "Sent back for changes"); setNote(""); router.refresh(); });
+  const { busy: reading, run: ask2 } = useAsk();
+  const [gist, setGist] = useState<{ summary: string; look: string[] } | null>(null);
   const current = steps.findIndex((s) => s.status === "pending");
   return (
     <div className="flex h-dvh flex-col bg-surface">
       <header className="flex h-16 shrink-0 items-center gap-2 border-b-[2.5px] border-ink bg-surface pl-2 pr-3 sm:gap-3 sm:pl-3">
-        <Button asChild variant="ghost" size="icon"><Link href={mine ? "/documents" : "/approvals"} aria-label="Back"><ArrowLeft /></Link></Button>
+        <Button asChild variant="ghost" className="shrink-0 px-2.5"><Link href={mine ? "/documents" : "/approvals"}><ArrowLeft aria-hidden /><span className="max-md:sr-only"><span className="sr-only">Back to </span>{mine ? "Documents" : "Approvals"}</span></Link></Button><span aria-hidden className="h-6 w-0.5 shrink-0 rounded-full bg-line max-md:hidden" />
         <div className="min-w-0 flex-1 leading-tight"><h1 className="quiet truncate text-[17px] leading-snug tracking-[-0.012em]">{data.title}</h1><p className="truncate text-[13px] text-mute">{owner}{data.ref && <span className="tnum">, {data.ref}</span>}</p></div>
         <StatusTag status={status} className="mr-1 hidden sm:inline-flex" />
-        <Menu trigger={<Button variant="ghost" size="icon" aria-label="More" busy={busy === "copy"}>{busy !== "copy" && <Ellipsis />}</Button>}>
+        <ThemeButton className="max-sm:hidden" /><Menu trigger={<Button variant="ghost" size="icon" aria-label="More" busy={busy === "copy"}>{busy !== "copy" && <Ellipsis />}</Button>}>
           {canShare && <MenuItem onSelect={() => void sharePdf(id)}><Share />Share the PDF</MenuItem>}
           <MenuItem asChild><a href={`/api/documents/${id}/pdf?open`} target="_blank" rel="noreferrer"><Printer />Open to print</a></MenuItem>
           <MenuItem asChild><a href={`/api/documents/${id}/docx`} download><FileType2 />{data.copies ? "First copy for Word" : "Download for Word"}</a></MenuItem>
@@ -66,7 +72,11 @@ export function Viewer({ id, data, links, status, can, owner, steps, events, ver
             <section className="border-b border-line p-5">
               <h2 className="text-[25px]">{can.review ? "Your decision" : "Decide for them"}</h2>
               {!can.review && <p className="mt-1 text-sm text-mute">It&rsquo;s waiting for {steps[current]?.name}. As a Super Admin you can step in, and the record will say so. Their signature won&rsquo;t be used.</p>}
-              <Field label="Comment" optional hint="Needed if you send it back." className="mt-3.5">{(p) => <Textarea {...p} value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} />}</Field>
+              {ai && <div className="mt-3.5 grid gap-2.5 rounded-[16px] border-2 border-ink bg-field-say p-4">
+                {gist ? <div aria-live="polite" className="text-sm"><h3 className="quiet text-sm font-bold">In short</h3><p className="mt-1">{gist.summary}</p>{gist.look.length > 0 && <><h3 className="quiet mt-3 text-sm font-bold">Worth a look</h3><ul className="mt-1 grid list-disc gap-1 pl-4">{gist.look.map((x) => <li key={x}>{x}</li>)}</ul></>}<p className="mt-3 text-[13px]">Written by AI. Read the letter before you decide.</p></div>
+                  : <><Button size="sm" className="justify-self-start" busy={!!reading} onClick={() => ask2("gist", () => sumUp({ id }), setGist)}>{!reading && <Sparkles aria-hidden />}Sum it up for me</Button><Working on={!!reading}>Reading the letter. This takes a few seconds.</Working></>}
+              </div>}
+              <Field label="Comment" optional hint="Needed if you send it back." className="mt-3.5" action={ai && note.trim().length > 1 ? <Polish text={note} onDone={setNote} label="Comment" /> : undefined}>{(p) => <Textarea {...p} value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} />}</Field>
               <div className="mt-4 grid grid-cols-2 gap-2.5"><Button busy={busy === "no"} disabled={!!busy} onClick={() => (note.trim() ? decide(false) : setAsk("back"))}>Send back</Button><Button variant="lead" busy={busy === "yes"} disabled={!!busy} onClick={() => decide(true)}>Approve</Button></div>
             </section>
           )}

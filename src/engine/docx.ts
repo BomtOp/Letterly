@@ -1,5 +1,5 @@
 import {
-  AlignmentType, BorderStyle, Document, Footer, Header, HorizontalPositionRelativeFrom, ImageRun, LevelFormat, Packer, PageBorderDisplay,
+  AlignmentType, BorderStyle, Document, Footer, FrameAnchorType, FrameWrap, Header, HorizontalPositionRelativeFrom, ImageRun, LevelFormat, Packer, PageBorderDisplay,
   PageBorderOffsetFrom, PageNumber, PageOrientation, Paragraph, TabStopType, Table, TableCell, TableRow, TextRun, TextWrappingSide,
   TextWrappingType, UnderlineType, VerticalPositionRelativeFrom, WidthType, type ISectionOptions, type ParagraphChild,
 } from "docx";
@@ -145,7 +145,7 @@ export async function toDocx(d: DocumentData, image: (path: string, crop?: { rat
   const none = { style: BorderStyle.NONE, size: 0, color: "auto" }, bare = { top: none, bottom: none, left: none, right: none };
   const nodes = expand(d.content.content, d), placed = placePhotos(nodes, d);
   // Word counts the space below the last row too, so photographs that fill a page need a hair less room.
-  for (const p of placed.values()) { p.left += p.w * 0.01; p.w *= 0.98; p.h *= 0.98; }
+  for (const p of placed.values()) if (!p.free) { p.left += p.w * 0.01; p.w *= 0.98; p.h *= 0.98; }
   const photos = new Map(await Promise.all([...placed].map(async ([i, p]) => [i, await image(d.files[String(nodes[i].attrs?.id)].path, p.cropped ? { ratio: p.w / p.h, at: p.at } : undefined)] as const)));
   const photo = (i: number, at: object): Paragraph[] => {
     const p = placed.get(i)!, cap = caption(nodes[i].attrs), below = twip(PHOTO_BELOW);
@@ -154,8 +154,29 @@ export async function toDocx(d: DocumentData, image: (path: string, crop?: { rat
       ...(cap ? [new Paragraph({ ...at, alignment: AlignmentType.CENTER, spacing: { after: below }, children: [new TextRun({ text: cap, italics: true, size: Math.round(l.size * 1.7) })] })] : []),
     ];
   };
-  const body = nodes.flatMap((x, i) => {
+  // Photographs placed by hand float at the same spot of the page, held by a line too thin to see.
+  const floating = (list: number[], next = false): Paragraph[] => {
+    const own = list.map((i) => [i, placed.get(i)!] as const).sort(([, a], [, b]) => a.free!.z - b.free!.z);
+    return [
+      new Paragraph({ ...(next ? { pageBreakBefore: true } : {}), spacing: { before: 0, after: 0, line: 20, lineRule: "exact" }, children: own.map(([i, p]) => new ImageRun({
+        type: "jpg", data: photos.get(i)!, transformation: { width: px(p.w), height: px(p.h) },
+        floating: { horizontalPosition: { relative: HorizontalPositionRelativeFrom.PAGE, offset: emu(p.free!.x) }, verticalPosition: { relative: VerticalPositionRelativeFrom.PAGE, offset: emu(p.free!.y) }, allowOverlap: true, zIndex: 10 + p.free!.z, wrap: { type: TextWrappingType.NONE } },
+      })) }),
+      ...own.filter(([i]) => caption(nodes[i].attrs)).map(([i, p]) => new Paragraph({
+        frame: { type: "absolute", position: { x: twip(p.free!.x), y: twip(p.free!.y + p.h + 1.5) }, width: twip(p.w), height: twip(5), anchor: { horizontal: FrameAnchorType.PAGE, vertical: FrameAnchorType.PAGE }, wrap: FrameWrap.NONE },
+        alignment: AlignmentType.CENTER, spacing: { after: 0 }, children: [new TextRun({ text: caption(nodes[i].attrs), italics: true, size: Math.round(l.size * 1.7) })],
+      })),
+    ];
+  };
+  // After the last words there is nothing left to push them along, so their pages are made here.
+  let end = nodes.length;
+  while (end && placed.get(end - 1)?.free) end--;
+  const tail = nodes.slice(end).map((_, k) => end + k), pagesAfter = Math.max(-1, ...tail.map((i) => placed.get(i)!.free!.page));
+  const ending = Array.from({ length: pagesAfter + 1 }, (_, k) => floating(tail.filter((i) => Math.max(0, placed.get(i)!.free!.page) === k), k > 0)).flat();
+  const body = nodes.slice(0, end).flatMap((x, i) => {
     const p = placed.get(i);
+    if (p?.free) return floating([i]);
+    if (x.type === "pageBreak" && i === end - 1 && pagesAfter < 0) return []; // Nothing stands on the page it would begin.
     if (!p) return x.type === "photo" ? [] : block(x);
     const row = [...placed].filter(([, q]) => q.row === p.row);
     if (row.length === 1) return photo(i, { alignment: AlignmentType.LEFT, indent: { left: twip(p.left), right: twip(p.right) } });
@@ -201,7 +222,7 @@ export async function toDocx(d: DocumentData, image: (path: string, crop?: { rat
       // The first page needs room for the letterhead that later pages don't have. Word drops space before the first
       // line of a page, so a thin line of exact height does the job instead.
       new Paragraph({ children: logos, spacing: { before: 0, after: 0, line: Math.max(20, twip(l.margins.top - textTop(l, 1))), lineRule: "exact" } }),
-      ...body,
+      ...body, ...ending,
     ],
   };
 

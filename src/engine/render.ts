@@ -211,7 +211,7 @@ export function photoInside(a: Record<string, unknown> | undefined, d: Pick<Docu
 }
 export function flowHtml(d: DocumentData, url: AssetUrl): string {
   const nodes = expand(d.content.content ?? [], d), photos = placePhotos(nodes, d);
-  return marksSpace(d.layout, d) + nodes.map((n, i) => { const p = photos.get(i); return p ? `<div class="doc-photo" style="${photoStyle(p)}">${photoInside(n.attrs, d, url)}</div>` : render(n, d, url); }).join("");
+  return marksSpace(d.layout, d) + nodes.map((n, i) => { const p = photos.get(i); return p ? `<div class="doc-photo${p.free ? " doc-free" : ""}"${p.free ? ` data-page="${p.free.page}"` : ""} style="${photoStyle(p)}">${photoInside(n.attrs, d, url)}</div>` : render(n, d, url); }).join("");
 }
 
 /** Everything on a page that isn't the text: letterhead, border, watermark and footer. */

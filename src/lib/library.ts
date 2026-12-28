@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { cleanContent } from "@/engine/clean";
-import { mergeLayout } from "@/engine/layout";
+import { exampleLayout, mergeLayout } from "@/engine/layout";
 import type { DocumentData, TemplateField } from "@/engine/types";
 import { contextFor, type College } from "./context";
 import type { Database } from "./database.types";
@@ -31,6 +31,14 @@ export function templateData(t: Template, c: College, me: Profile): DocumentData
     title: t.name, content: cleanContent(t.content), fields: t.fields as unknown as TemplateField[], values: {}, layout, date: today(), ref: null, files: {},
     context: contextFor(c, me, layout, { department_id: t.department_id ?? me.department_id, club_id: t.club_id ?? me.club_id }),
   };
+}
+
+/** Whose logos the examples carry: letterly is made for Byte Club and the Department of CSE. */
+export const exampleUnits = (c: College) => ({ department_id: c.departments.find((d) => d.code === "CSE" && d.logo_asset_id)?.id, club_id: c.clubs.find((d) => d.code === "BYTE" && d.logo_asset_id)?.id });
+/** The same template as a picture on a card. Only the picture carries the example logos: the letter that opens has the writer's own. */
+export function templateCard(t: Template, c: College, me: Profile): DocumentData {
+  const d = templateData(t, c, me), eg = exampleUnits(c), layout = exampleLayout(d.layout);
+  return { ...d, layout, context: contextFor(c, me, layout, { department_id: t.department_id ?? eg.department_id ?? me.department_id, club_id: t.club_id ?? eg.club_id ?? me.club_id }) };
 }
 
 /** Short-lived links to directory photographs. */

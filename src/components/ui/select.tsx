@@ -15,7 +15,7 @@ export function Select({ value, onChange, options, none, placeholder = "Choose",
   const all = none ? [{ value: NONE, label: none }, ...options] : options;
   return (
     <S.Root value={value || (none ? NONE : undefined)} onValueChange={(v) => onChange(v === NONE ? "" : v)} disabled={disabled}>
-      <S.Trigger id={id} {...aria} className={cn(control, "flex h-10 items-center justify-between gap-2 text-left data-placeholder:text-mute/80 [&>span]:truncate", className)}>
+      <S.Trigger id={id} {...aria} className={cn(control, "flex h-10 items-center justify-between gap-2 text-left data-placeholder:text-mute [&>span]:truncate", className)}>
         <S.Value placeholder={placeholder} /><S.Icon><ChevronDown className="size-4 text-mute" /></S.Icon>
       </S.Trigger>
       <S.Portal>

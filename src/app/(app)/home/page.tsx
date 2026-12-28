@@ -1,14 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Check, ChevronRight } from "lucide-react";
+import { AskBox } from "@/components/ai";
 import { DocRow } from "@/components/doc/rows";
 import { StartCard } from "@/components/doc/start";
 import { Empty } from "@/components/empty";
 import { Button } from "@/components/ui/button";
 import { Figure } from "@/components/figure";
+import { Seal } from "@/components/seal";
 import { Squiggle } from "@/components/squiggle";
 import { StatusMark } from "@/components/status";
-import { getCollege, getTemplates, profileNames, templateData } from "@/lib/library";
+import { aiReady } from "@/lib/ai";
+import { getCollege, getTemplates, profileNames, templateCard } from "@/lib/library";
+import { getMaker } from "@/lib/maker";
 import { requireMe } from "@/lib/session";
 import { db } from "@/lib/supabase/server";
 import { ago } from "@/lib/utils";
@@ -19,10 +23,10 @@ export const metadata: Metadata = { title: "Home" };
 export default async function Home() {
   const me = await requireMe();
   const s = await db();
-  const [c, templates, { data: mine }, { data: reviews }, { data: statuses }, { data: used }] = await Promise.all([
+  const [c, templates, { data: mine }, { data: reviews }, { data: statuses }, { data: used }, maker] = await Promise.all([
     getCollege(), getTemplates(), s.from("documents").select("id, title, status, category, updated_at, ref_no, signed_copies(id)").eq("owner_id", me.id).order("updated_at", { ascending: false }).limit(6),
     s.rpc("my_reviews"), s.from("documents").select("status").eq("owner_id", me.id),
-    s.from("documents").select("template_id").eq("owner_id", me.id).order("created_at", { ascending: false }).limit(40),
+    s.from("documents").select("template_id").eq("owner_id", me.id).order("created_at", { ascending: false }).limit(40), getMaker(),
   ]);
   const can = templates.filter((t) => t.allowed_roles.includes(me.role));
   const recent = [...new Set((used ?? []).map((u) => u.template_id))].flatMap((id) => can.find((t) => t.id === id) ?? []);
@@ -46,13 +50,16 @@ export default async function Home() {
 
   return (
     <>
-      <section className="panel halftone relative mb-6 min-h-56 overflow-hidden !bg-sand px-6 pb-8 pt-7 sm:px-9">
+      <section className="panel halftone relative mb-6 min-h-56 overflow-hidden !bg-field-sand px-6 pb-8 pt-7 sm:px-9">
         <p className="relative font-bold">{hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"}, {first}</p>
         <h1 className="shout relative mt-2.5 max-w-[11ch] text-[clamp(2.6rem,6.4vw,4.4rem)] max-sm:max-w-[8ch]">{reviews?.length ? `${reviews.length} ${reviews.length === 1 ? "letter needs" : "letters need"} your yes` : count("rejected") ? "A letter needs changes" : "What are you writing today?"}</h1>
         <Squiggle className="relative mt-4 w-24 text-trouble" />
+        <Seal maker={maker} className="absolute right-4 top-4 w-21 rotate-6 sm:right-56 sm:top-6 sm:w-30 lg:right-96 lg:w-44" />
         <Figure who={me.role === "student" ? "hod" : "student"} holding className="absolute bottom-3 right-56 w-31 max-lg:hidden" />
         <Figure who={me.role === "student" ? "student" : me.role === "hod" || me.role === "faculty" ? "hod" : me.role === "club_head" ? "club" : "principal"} wave className="absolute bottom-3 right-4 w-31 sm:right-14 sm:w-37" />
       </section>
+
+      {aiReady() && <div className="mb-11"><AskBox /></div>}
 
       {!!statuses?.length && !isMember(me.role) && (
         <ul className="mb-11 grid grid-cols-2 gap-4 lg:grid-cols-4">{(["draft", "under_review", "approved", "issued"] as const).map((x) => (
@@ -93,8 +100,8 @@ export default async function Home() {
       )}
 
       <section className="mb-11">
-        <div className="mb-4 flex items-center justify-between"><h2 className="tape">Start something</h2><Link href="/documents/new" className="font-bold underline decoration-ready decoration-2 underline-offset-4">All templates</Link></div>
-        <div className="tints grid grid-cols-2 gap-5 lg:grid-cols-4">{picks.map((t) => <StartCard key={t.id} id={t.id} name={t.name} data={templateData(t, c, me)} />)}</div>
+        <div className="mb-4 flex items-center justify-between"><h2 className="tape">{aiReady() ? "Or pick a template" : "Start something"}</h2><Link href="/documents/new" className="font-bold underline decoration-ready decoration-2 underline-offset-4">All templates</Link></div>
+        <div className="tints grid grid-cols-2 gap-5 lg:grid-cols-4">{picks.map((t) => <StartCard key={t.id} id={t.id} name={t.name} data={templateCard(t, c, me)} />)}</div>
       </section>
 
       <section>

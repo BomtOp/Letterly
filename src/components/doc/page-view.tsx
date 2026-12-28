@@ -8,6 +8,8 @@ import { brandUrl, small } from "@/lib/assets";
 import { cn } from "@/lib/utils";
 
 export const MM = 96 / 25.4;
+/** Between the sheets in the editor, in pixels. */
+export const SHEET_GAP = 30;
 export type Links = Record<string, string>;
 export const urlOf = (links: Links = {}, w: 640 | 1920 = 1920) => (path: string) => links[path] ?? small(brandUrl(path), w);
 

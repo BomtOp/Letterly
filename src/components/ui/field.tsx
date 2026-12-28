@@ -3,7 +3,7 @@ import { useId } from "react";
 import { cn } from "@/lib/utils";
 
 export const control =
-  "w-full rounded-control border-2 border-ink bg-surface px-3 text-[15px] font-[475] text-ink outline-none transition-shadow duration-100 placeholder:text-mute/80 focus:shadow-[3px_3px_0_var(--ink)] focus-visible:outline-none disabled:bg-sunk disabled:text-mute aria-invalid:border-danger";
+  "w-full rounded-control border-2 border-ink bg-surface px-3 text-[15px] font-[475] text-ink outline-none transition-shadow duration-100 placeholder:text-mute focus:shadow-[3px_3px_0_var(--shade)] focus-visible:outline-none disabled:bg-sunk disabled:text-mute aria-invalid:border-danger";
 
 export const Input = ({ className, ...p }: React.ComponentProps<"input">) => <input className={cn(control, "h-10", className)} {...p} />;
 export const Textarea = ({ className, ...p }: React.ComponentProps<"textarea">) => <textarea className={cn(control, "min-h-22 resize-y py-2 leading-normal", className)} {...p} />;

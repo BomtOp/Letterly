@@ -3,7 +3,7 @@ import { Switch as SW, Tooltip as T } from "radix-ui";
 import { cn, initials } from "@/lib/utils";
 
 export const Tip = ({ label, children, side = "bottom" }: { label: string; children: React.ReactNode; side?: "top" | "bottom" | "left" | "right" }) => (
-  <T.Provider delayDuration={350}><T.Root><T.Trigger asChild>{children}</T.Trigger><T.Portal><T.Content side={side} sideOffset={6} className="z-70 rounded-lg bg-ink px-2.5 py-1.5 text-[13px] font-medium text-white">{label}</T.Content></T.Portal></T.Root></T.Provider>
+  <T.Provider delayDuration={350}><T.Root><T.Trigger asChild>{children}</T.Trigger><T.Portal><T.Content side={side} sideOffset={6} className="z-70 rounded-lg bg-ink px-2.5 py-1.5 text-[13px] font-medium text-surface">{label}</T.Content></T.Portal></T.Root></T.Provider>
 );
 
 export const Toggle = ({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) => (
@@ -28,4 +28,4 @@ const TINTS = ["#ffd23f", "#a8dbff", "#ffb8d9", "#ffb877"];
 /** Somebody without a picture gets their initials on a colour that stays theirs. */
 export const Avatar = ({ name, src, className }: { name: string; src?: string | null; className?: string }) =>
   src ? <img src={src} alt="" className={cn("size-10 shrink-0 rounded-full border-2 border-ink object-cover", className)} />
-    : <span aria-hidden className={cn("grid size-10 shrink-0 place-items-center rounded-full border-2 border-ink text-[13px] font-extrabold text-ink", className)} style={{ background: TINTS[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % TINTS.length] }}>{initials(name)}</span>;
+    : <span aria-hidden className={cn("grid size-10 shrink-0 place-items-center day rounded-full border-2 border-ink text-[13px] font-extrabold text-ink", className)} style={{ background: TINTS[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % TINTS.length] }}>{initials(name)}</span>;
