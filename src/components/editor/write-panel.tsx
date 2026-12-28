@@ -4,7 +4,7 @@ import { useEditorState, type Editor } from "@tiptap/react";
 import { toast } from "sonner";
 import { CircleCheck, Sparkles, SpellCheck } from "lucide-react";
 import { Section } from "./layout-panel";
-import { Talk } from "./talk";
+import { Talk, type Who } from "./talk";
 import { HOWS, useAsk, usePassage, Working } from "../ai";
 import { Button } from "../ui/button";
 import { Field, Input } from "../ui/field";
@@ -25,8 +25,8 @@ function find(editor: Editor, words: string) {
   return at as { from: number; to: number } | null;
 }
 
-export function WritePanel({ id, editor, fields, values, onValues, onShow, onSee, ready, check, left }: {
-  id: string; editor: Editor | null; fields: TemplateField[]; values: Values; onValues: (v: Values) => void; /** Take the writer to an answer. */ onShow: (key: string) => void; /** Take them to the page, on a phone. */ onSee: () => void; ready: boolean; /** Goes up each time somebody asks for a check from elsewhere. */ check: number; /** What still has to be filled in. */ left: string[];
+export function WritePanel({ id, editor, fields, values, onValues, to, onTo, onShow, onSee, ready, check, left }: {
+  id: string; editor: Editor | null; fields: TemplateField[]; values: Values; onValues: (v: Values) => void; to: Who; onTo: (to: Who) => void; /** Take the writer to an answer. */ onShow: (key: string) => void; /** Take them to the page, on a phone. */ onSee: () => void; ready: boolean; /** Goes up each time somebody asks for a check from elsewhere. */ check: number; /** What still has to be filled in. */ left: string[];
 }) {
   const [wish, setWish] = useState("");
   const [subjects, setSubjects] = useState<string[]>([]);
@@ -71,7 +71,7 @@ export function WritePanel({ id, editor, fields, values, onValues, onShow, onSee
   };
   return (
     <>
-      <Talk id={id} editor={editor} fields={fields} values={values} onValues={onValues} onSee={onSee} />
+      <Talk id={id} editor={editor} fields={fields} values={values} onValues={onValues} to={to} onTo={onTo} onSee={onSee} />
       <Section title="Check it">
         <p className="-mt-1.5 text-sm text-mute">Finds mistakes, clashing dates and anything the reader would miss.</p>
         <Button size="sm" className="justify-self-start" busy={busy === "check"} disabled={!!busy} onClick={look}>{busy !== "check" && <SpellCheck aria-hidden />}{found ? "Check again" : "Check my letter"}</Button>

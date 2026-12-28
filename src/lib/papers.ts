@@ -1,3 +1,4 @@
+import { clock, longDate } from "@/engine/fields";
 import { parseMarkup, toMarkup } from "@/engine/markup";
 import type { DocContent, Node, TemplateField } from "@/engine/types";
 
@@ -54,8 +55,17 @@ export const withTables = (markup: string, tables: string[][][]) => markup.repla
   return `\n${rowsText(pick?.length ? t.map((r) => pick.map((c) => r[c] ?? "")) : t)}\n`;
 });
 
+const CLOCK = /(?<![\d:.])(?:[01]\d|2[0-3]):[0-5]\d(?![\d:]|\s*[ap]\.?m\b)/gi;
+/** Dates and times the AI left the way blanks hold them, written as a letter does. Times change only when one is past noon by the 24-hour clock, since 02:30 alone may already mean the afternoon. */
+export function plainDates(markup: string): string {
+  const s = markup.replace(/(?<![\w-])\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?![\w-])/g, longDate);
+  return (s.match(CLOCK) ?? []).some((t) => +t.slice(0, 2) > 12) ? s.replace(new RegExp(`${CLOCK.source}(?:\\s*(?:hrs?|hours)\\b\\.?)?`, "gi"), clock) : s;
+}
+
 const WHO = /\b(?:names?|students?|participants?|members?|coordinators?|co-ordinators?|conven[eo]rs?|faculty|speakers?|guests?|judges?|mentors?|volunteers?|winners?|roll|h\.?t\.?|hall ?ticket|reg(?:istration|d)?|phone|mobile|contact|e-?mail)\b/i;
 const NOT_WHO = /\b(?:event|club|college|department|dept|branch|company|institut\w+|venue|activity|topic|item|team|project|course|subject|number of|no\.? of|total|count|date|time)\b/i;
+/** Words that head a column beside the names, and are nobody's. */
+const HEADING = /^(?:cost|costs|price|amount|total|marks?|score|rank|place|position|prize|year|section|branch|class|status|remarks?|signature|sign|role|designation|topic|address|age|gender|attendance|present|absent|details|quantity|qty|fee|paid|size)s?$/i;
 const CODE = /(?<![\p{L}\p{N}])(?=[A-Z0-9]*[A-Z])(?=(?:[A-Z]*\d){4})[A-Z0-9]{8,14}(?![\p{L}\p{N}])/giu;
 const PHONE = /(?<![\d.])(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)/g;
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
@@ -64,7 +74,7 @@ const PLACE = /\b(?:Hall|Lab|Laboratory|Block|Room|Auditorium|Club|Department|Co
 /** People and numbers that lists and reports carry: name and contact columns, roll numbers, phones, emails, and names on the same line as one. */
 export function listed(text: string): string[] {
   const out = [...(text.match(CODE) ?? []), ...(text.match(PHONE) ?? []), ...(text.match(EMAIL) ?? [])];
-  const keep = (c: string) => { const v = c.replace(/\*\*/g, "").trim(); if (v.length > 2 && v.length < 80 && !/\{\{/.test(v) && (/\p{L}{3}|\p{L}[. ]\p{L}/u.test(v) || v.replace(/\D/g, "").length > 5)) out.push(v); };
+  const keep = (c: string) => { const v = c.replace(/\*\*/g, "").trim(); if (v.length > 2 && v.length < 80 && !/\{\{/.test(v) && !HEADING.test(v) && (/[\p{L}\p{M}]{3}|\p{L}[. ]\p{L}/u.test(v) || v.replace(/\D/g, "").length > 5)) out.push(v); };
   for (const { table, lines } of runs(text)) {
     if (table) {
       const rows = lines.map(cells), who = rows[0].map((h) => WHO.test(h) && !NOT_WHO.test(h));

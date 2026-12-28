@@ -16,7 +16,7 @@ import { SignedCopies, type SignedCopy } from "../doc/signed-copies";
 import { FieldInput, fieldsDone, PersonPicker } from "./fields-panel";
 import { LayoutPanel, Section } from "./layout-panel";
 import { WritePanel } from "./write-panel";
-import { Describe } from "../ai";
+import { Describe, LeftOver } from "../ai";
 import { writeAnswer } from "@/lib/actions/ai";
 import { HistoryPanel, type Version } from "./history-panel";
 import { ThemeButton } from "../theme";
@@ -308,6 +308,7 @@ export function DocumentEditor({ id, savedAt, initial, signature, links: firstLi
             {changes && <div className="m-4 mb-0 flex gap-3 rounded-[16px] border-2 border-ink bg-sand-soft p-4"><TriangleAlert className="mt-0.5 size-5 shrink-0" /><p className="text-sm"><b className="block">{changes.who} asked for changes</b>{changes.text}</p></div>}
             <div hidden={tab !== "fill" && tab !== "page"}>
               <div className="grid gap-4.5 p-5">
+                {ai && <LeftOver id={id} />}
                 {need > 0 && <p className="flex items-center gap-3 text-sm font-semibold"><span className="h-3.5 flex-1 overflow-hidden rounded-full border-2 border-ink bg-surface"><span className="block h-full bg-ready transition-[width] duration-300 ease-out-quick" style={{ width: `${(done / need) * 100}%` }} /></span><span className="tnum text-mute">{done} of {need}</span></p>}
                 {need > 0 && (first
                   ? <button onClick={() => goTo(first.key)} className="-mt-1.5 flex items-center gap-2 justify-self-start rounded-md text-left text-sm font-bold underline decoration-ready decoration-2 underline-offset-4">{done ? "Next" : "Start here"}: {first.label}<ArrowRight aria-hidden className="size-4 shrink-0" /></button>
@@ -335,7 +336,7 @@ export function DocumentEditor({ id, savedAt, initial, signature, links: firstLi
               </div>
             </div>
             {tab === "layout" && <LayoutPanel layout={layout} onChange={(l) => { makeSignSpace(editor, layout, l, data); onLayout(l); }} college={college} people={people} letterheadId={pick.letterhead_id} onLetterhead={onLetterhead} context={data.context} canDrag canSign={!!signature} />}
-            <div hidden={tab !== "write"}><WritePanel id={id} editor={editor} fields={initial.fields} ready={ai} values={values} check={check} left={left.map((l) => (l === "Recipient" ? "Who it’s addressed to" : l))} onShow={goTo} onSee={() => setTab("page")} onValues={addValues} /></div>
+            <div hidden={tab !== "write"}><WritePanel id={id} editor={editor} fields={initial.fields} ready={ai} values={values} check={check} left={left.map((l) => (l === "Recipient" ? "Who it’s addressed to" : l))} onShow={goTo} onSee={() => setTab("page")} onValues={addValues} to={{ recipient_id: pick.recipient_id, recipient_to: pick.recipient_to }} onTo={setPicked} /></div>
             {tab === "history" && <><Section title="Signed copy"><SignedCopies id={id} {...signs} /></Section><Section title="Versions"><HistoryPanel id={id} versions={versions} before={flush} canRestore current={data} /></Section></>}
           </div>
         </aside>

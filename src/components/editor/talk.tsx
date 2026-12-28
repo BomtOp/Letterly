@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { ArrowUp, Eye, Sparkles, Undo2 } from "lucide-react";
 import { toast } from "sonner";
-import { Kept, tellLearned, useAsk } from "../ai";
+import { Checks, Kept, tellLearned, useAsk } from "../ai";
 import { Attach, Attached, pack, useFiles } from "../files";
 import { Spoken, VoiceButton } from "../voice";
 import { Button } from "../ui/button";
@@ -13,22 +13,25 @@ import type { DocContent, TemplateField, Values } from "@/engine/types";
 import { talkOver } from "@/lib/actions/ai";
 import { cn } from "@/lib/utils";
 
-type Said = { n: number; mine: boolean; text: string; files?: string[]; missing?: string[]; filled?: string[]; /** A page that is waiting, because the writer kept typing. */ next?: { content: DocContent | null; values: Values }; /** How things were before. */ back?: { content: DocContent | null; values: Values }; undone?: boolean };
+export type Who = { recipient_id: string | null; recipient_to: string };
+type Change = { content: DocContent | null; values: Values; to?: Who };
+type Said = { n: number; mine: boolean; text: string; files?: string[]; missing?: string[]; check?: string[]; filled?: string[]; /** A page that is waiting, because the writer kept typing. */ next?: Change; /** How things were before. */ back?: Change; undone?: boolean };
 const STARTS = ["Write the whole letter for me", "Put the details in a table", "Make it shorter and more formal"];
 const WITH = ["Write the whole document from this", "Put what's in it in a table", "Add a summary of it to the letter"];
 
 /** A conversation about the open document. Each answer can rewrite the page, and each can be taken back. */
-export function Talk({ id, editor, fields, values, onValues, onSee }: { id: string; editor: Editor | null; fields: TemplateField[]; values: Values; onValues: (v: Values) => void; onSee: () => void }) {
+export function Talk({ id, editor, fields, values, onValues, to, onTo, onSee }: { id: string; editor: Editor | null; fields: TemplateField[]; values: Values; onValues: (v: Values) => void; /** Who it is addressed to. */ to: Who; onTo: (to: Who) => void; onSee: () => void }) {
   const [wish, setWish] = useState(""), [said, setSaid] = useState<Said[]>([]);
   const files = useFiles(), { busy, run } = useAsk();
-  const box = useRef<HTMLTextAreaElement>(null), end = useRef<HTMLDivElement>(null), count = useRef(0), held = useRef(values);
-  useEffect(() => { held.current = values; });
+  const box = useRef<HTMLTextAreaElement>(null), end = useRef<HTMLDivElement>(null), count = useRef(0), held = useRef(values), sent = useRef(to);
+  useEffect(() => { held.current = values; sent.current = to; });
   useEffect(() => { if (said.length) end.current?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }, [said.length, busy]);
   const patch = (n: number, p: Partial<Said>) => setSaid((l) => l.map((s) => (s.n === n ? { ...s, ...p } : s)));
   const apply = (next: NonNullable<Said["next"]>): NonNullable<Said["back"]> => {
-    const back = { content: next.content && plain(editor!.getJSON()), values: Object.fromEntries(Object.keys(next.values).map((k) => [k, held.current[k] ?? ""])) };
+    const back = { content: next.content && plain(editor!.getJSON()), values: Object.fromEntries(Object.keys(next.values).map((k) => [k, held.current[k] ?? ""])), ...(next.to !== undefined ? { to: sent.current } : {}) };
     if (next.content) editor!.commands.setContent(next.content, { emitUpdate: true });
     if (Object.keys(next.values).length) onValues(next.values);
+    if (next.to !== undefined) onTo(next.to);
     return back;
   };
   const go = (text = wish) => {
@@ -40,10 +43,10 @@ export function Talk({ id, editor, fields, values, onValues, onSee }: { id: stri
     let got = false;
     void run("talk", async () => talkOver(await pack({ id, wish: t, content: plain(editor.getJSON()), values: held.current, before }, files.list)), (d) => {
       got = true;
-      const next = { content: d.content, values: d.values }, any = !!d.content || Object.keys(d.values).length > 0, free = !d.content || editor.state.doc.eq(was);
-      const filled = Object.keys(d.values).filter((k) => d.values[k] !== held.current[k]).map((k) => fields.find((f) => f.key === k)?.label ?? k);
+      const next: Change = { content: d.content, values: d.values, ...(d.to && d.to !== sent.current.recipient_to ? { to: { recipient_id: null, recipient_to: d.to } } : {}) }, any = !!d.content || next.to !== undefined || Object.keys(d.values).length > 0, free = !d.content || editor.state.doc.eq(was);
+      const filled = Object.keys(d.values).filter((k) => d.values[k] !== held.current[k]).map((k) => fields.find((f) => f.key === k)?.label ?? k).concat(next.to ? "To" : []);
       const n = ++count.current, put: Partial<Said> = any ? (free ? { back: apply(next) } : { next }) : {};
-      setSaid((l) => [...l, { n, mine: false, text: d.reply || "Done.", missing: d.missing, filled, ...put }]);
+      setSaid((l) => [...l, { n, mine: false, text: d.reply || "Done.", missing: d.missing, check: d.check, filled, ...put }]);
       tellLearned(d.learned);
     }).then(() => { if (!got) { setSaid((l) => l.filter((s) => s !== mine)); setWish((w) => w || t); } });
   };
@@ -58,6 +61,7 @@ export function Talk({ id, editor, fields, values, onValues, onSee }: { id: stri
           <span className="sr-only">{s.mine ? "You: " : "Letterly: "}</span><p className="whitespace-pre-wrap break-words font-medium">{s.text}</p>
           {!!s.files?.length && <p className="mt-1 break-words text-[13px]">With {s.files.join(", ")}</p>}
           {!!s.filled?.length && <p className="mt-1.5 text-[13px]"><b>Filled in:</b> {s.filled.join(", ")}</p>}
+          {!!s.check?.length && <div className="mt-2"><Checks notes={s.check} /></div>}
           {!!s.missing?.length && <><p className="mt-1.5 text-[13px] font-bold">Still needed</p><ul className="grid list-disc gap-0.5 pl-4 text-[13px]">{s.missing.map((m) => <li key={m}>{m}</li>)}</ul></>}
           {s.next && <><p className="mt-1.5 text-[13px] font-semibold">You changed the page while it was writing, so nothing was replaced.</p><Button size="sm" variant="solid" className="mt-2" onClick={() => { const back = apply(s.next!); patch(s.n, { back, next: undefined }); }}>Use its version</Button></>}
           {s.undone ? <p className="mt-1.5 text-[13px] text-mute">Taken back</p> : s === last && !on && <div className="mt-2 flex flex-wrap gap-2"><Button size="sm" onClick={() => undo(s)}><Undo2 aria-hidden />Take it back</Button><Button size="sm" className="lg:hidden" onClick={onSee}><Eye aria-hidden />See the page</Button></div>}

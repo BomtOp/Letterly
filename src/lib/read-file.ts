@@ -55,6 +55,13 @@ async function pdf(file: File): Promise<Omit<Read, "name">> {
   } finally { void task.destroy(); }
 }
 
+/** Excel saves text in several ways, and only some of them are UTF-8. */
+const words = async (file: File) => {
+  const b = new Uint8Array(await file.arrayBuffer());
+  if (b[0] === 0xff && b[1] === 0xfe) return new TextDecoder("utf-16le").decode(b);
+  if (b[0] === 0xfe && b[1] === 0xff) return new TextDecoder("utf-16be").decode(b);
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(b); } catch { return new TextDecoder("windows-1252").decode(b); }
+};
 type Zip = Record<string, Uint8Array>;
 const open = async (file: File): Promise<Zip> => {
   try { return unzipSync(new Uint8Array(await file.arrayBuffer()), { filter: (f) => /\.(xml|rels)$/.test(f.name) && f.originalSize < 60_000_000 }); } catch { throw new Unread(`${file.name} couldn't be opened. It may be damaged, or locked with a password.`); }
@@ -81,15 +88,18 @@ function docx(zip: Zip): string {
 function xlsx(zip: Zip): string {
   const said = all(xml(zip, "xl/sharedStrings.xml"), "si").map((s) => all(s, "t").filter((t) => !t.closest("rPh")).map((t) => t.textContent).join(""));
   const styles = xml(zip, "xl/styles.xml"), custom = new Map(all(styles, "numFmt").map((f) => [attr(f, "numFmtId"), attr(f, "formatCode")]));
-  const kinds = all(all(styles, "cellXfs")[0], "xf").map((x) => { const id = attr(x, "numFmtId"), code = (custom.get(id) ?? "").replace(/"[^"]*"|\[[^\]]*\]/g, ""), n = Number(id); return (n >= 14 && n <= 17) || n === 22 || /[dy]/i.test(code) ? "date" : (n >= 18 && n <= 21) || (n >= 45 && n <= 47) || /h/i.test(code) ? "time" : ""; });
-  const names = all(xml(zip, "xl/workbook.xml"), "sheet"), links = new Map(all(xml(zip, "xl/_rels/workbook.xml.rels"), "Relationship").map((r) => [attr(r, "Id"), attr(r, "Target")]));
+  const kinds = all(all(styles, "cellXfs")[0], "xf").map((x) => { const id = attr(x, "numFmtId"), code = (custom.get(id) ?? "").replace(/"[^"]*"|\[[^\]]*\]/g, ""), n = Number(id); return (n >= 14 && n <= 17) || n === 22 || /[dy]/i.test(code) ? "date" : (n >= 18 && n <= 21) || (n >= 45 && n <= 47) || /h/i.test(code) ? "time" : n === 9 || n === 10 || /%/.test(code) ? "percent" : ""; });
+  // A hidden sheet was hidden for a reason.
+  const names = all(xml(zip, "xl/workbook.xml"), "sheet").filter((s) => !/hidden/i.test(attr(s, "state"))), links = new Map(all(xml(zip, "xl/_rels/workbook.xml.rels"), "Relationship").map((r) => [attr(r, "Id"), attr(r, "Target")]));
   const value = (c: Element): string => {
     const type = attr(c, "t"), v = all(c, "v")[0]?.textContent ?? "";
     if (type === "s") return said[Number(v)] ?? "";
     if (type === "inlineStr") return all(c, "t").map((t) => t.textContent).join("");
     if (type === "b") return v === "1" ? "Yes" : "No";
-    if (type || !v || Number.isNaN(Number(v))) return v;
+    if (type === "d") return v.slice(0, 10);
+    if ((type && type !== "n") || !v || Number.isNaN(Number(v))) return v;
     const kind = kinds[Number(attr(c, "s"))];
+    if (kind === "percent") return `${Number((Number(v) * 100).toFixed(4))}%`;
     // Excel counts days from the end of 1899.
     if (kind && Number(v) >= 0) { const d = new Date(Math.round((Number(v) - 25569) * 86400) * 1000).toISOString(); return kind === "date" ? d.slice(0, 10) : d.slice(11, 16); }
     return String(Number(Number(v).toPrecision(12)));
@@ -113,7 +123,7 @@ export async function readFile(file: File): Promise<Read> {
   if (file.size > 25_000_000) throw new Unread(`${name} is over 25 MB. Use a smaller copy.`);
   if (file.type.startsWith("image/")) return { name, text: "", pictures: [await picture(file)] };
   if (["doc", "xls", "ppt", "rtf", "odt", "pages", "numbers"].includes(kind)) throw new Unread(`${name} is in a format letterly can't read. Save it as a PDF, or as .docx, .xlsx or .pptx, and try again.`);
-  const got = kind === "pdf" ? await pdf(file) : { pictures: [] as File[], text: kind === "docx" ? docx(await open(file)) : kind === "xlsx" ? xlsx(await open(file)) : kind === "pptx" ? pptx(await open(file)) : ["csv", "tsv"].includes(kind) ? rowsText(csvRows(await file.text())) : kind === "txt" || kind === "md" || file.type.startsWith("text/") ? await file.text() : "" };
+  const got = kind === "pdf" ? await pdf(file) : { pictures: [] as File[], text: kind === "docx" ? docx(await open(file)) : kind === "xlsx" ? xlsx(await open(file)) : kind === "pptx" ? pptx(await open(file)) : ["csv", "tsv"].includes(kind) ? rowsText(csvRows(await words(file))) : kind === "txt" || kind === "md" || file.type.startsWith("text/") ? await words(file) : "" };
   if (!got.text.trim() && !got.pictures.length) throw new Unread(`Letterly found nothing to read in ${name}. Try a photo, PDF, Word, Excel, PowerPoint, CSV or text file.`);
   return { name, ...got };
 }

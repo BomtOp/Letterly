@@ -4,13 +4,14 @@ import { cleanContent } from "@/engine/clean";
 import { mergeLayout } from "@/engine/layout";
 import { fieldKeys, toMarkup } from "@/engine/markup";
 import type { TemplateField, Values } from "@/engine/types";
-import { resolveField } from "@/engine/fields";
+import { BUILT_IN, resolveField } from "@/engine/fields";
 import { received, action, check, Problem } from "@/lib/action";
 import { ask } from "@/lib/ai";
 import type { Json } from "@/lib/database.types";
 import { getDocument, toData } from "@/lib/documents";
-import { numbered, PAPERS, shown, withTables, woven, type Paper } from "@/lib/papers";
+import { numbered, PAPERS, plainDates, shown, withTables, woven, type Paper } from "@/lib/papers";
 import { picked, titled } from "@/lib/pick";
+import { checkPage, worthAsking } from "@/lib/facts";
 import { learn, LESSON, lesson, open, writer } from "@/lib/remember";
 import { db } from "@/lib/supabase/server";
 import { today } from "@/lib/utils";
@@ -80,7 +81,8 @@ const fill = action(z.instanceof(FormData), async (form, me) => {
   if (!fields.length) throw new Problem("This template has no blanks to fill. Ask for the whole letter under AI help instead.");
   const w = await writer(me, p.description, d.id, files.text);
   const got = await ask("answers", lessons, `${FILL}\n${LESSON}`, `${calendar()} Document: ${w.hide(d.title)} (${CATEGORIES[d.category]}).\nBlanks:\n${questions(fields)}\n\n${w.about}\n\n${wrap(w.hide(p.description) || "Fill in what the files answer.")}${enclosed(files.text, images, w.hide)}`, { images });
-  return { values: sound(got, fields, w.tell), missing: got.missing.map(w.tell).slice(0, 12), learned: await learn(me, got, p.description, w.tell) };
+  const values = sound(got, fields, w.tell), said = `${p.description}\n${files.text}`;
+  return { values, missing: worthAsking(got.missing.map(w.tell)), check: checkPage(Object.values(values).join("\n\n"), { source: [said, w.tell(w.about), d.title].join("\n"), said, today: today(), keys: [], pictures: images.length > 0 }).notes, learned: await learn(me, got, p.description, w.tell) };
 });
 export async function fillBlanks(f: FormData) { return fill(f); }
 
@@ -91,9 +93,25 @@ Tables read from files are numbered. To put one on the page whole, write only "[
 "[photo:1]" is a photograph already on the page. Keep each one, on its own line, where it belongs.`;
 const WHOLE = `You may change anything on the page: the subject, the structure, the order, the length, every paragraph. Do all of what the writer asks for, on the whole page, and write in full: never "as above", never a placeholder.
 Keep what a formal letter needs unless they ask otherwise: the date, who it is addressed to, "Subject:", the greeting, the closing and the signature, with their {{blanks}}. Copy every part you don't need to change exactly as it is.
-Where a blank on the page holds what is needed, keep it and give its answer under "values". Take a blank off the page when the new words say it already or no longer need it, and write facts that fit no blank as plain words. Answers follow these rules: dates are YYYY-MM-DD, times HH:MM in 24 hours, numbers digits only, and a short text blank is a phrase inside a sentence.
+Where a blank on the page holds what is needed, keep it and give its answer under "values". Take a blank off the page when the new words say it already or no longer need it, and write facts that fit no blank as plain words. Answers follow these rules: dates are YYYY-MM-DD, times HH:MM in 24 hours, numbers digits only, and a short text blank is a phrase inside a sentence. In the page itself write dates and times out, such as "05 August 2026" and "2:30 PM".
+When one part of the request needs a fact nobody gave, still do every other part in full, and ask for that fact under "missing".
 Take every fact from the writer, the files, the page or <about>. Say only what they say: no needs, numbers, aims or results that nobody mentioned.`;
+const BLANKS = `Letterly fills these in by itself, and they always hold the right words, so never ask about them, call them empty, or write other words in their place: ${Object.entries(BUILT_IN).map(([k, l]) => `{{${k}}} ${l.toLowerCase()}`).join(", ")}. There are no other blanks than these and the ones listed under "blanks".
+A new letter opens with "**Date:** {{date}}", then "**To**" with "**{{recipient.designation}}**", {{institution.name}}, {{institution.address}} and {{institution.city}} on lines of their own, then "**Subject:** ..." and the greeting. It closes with "Thanking you.", "Yours faithfully," and {{sender.name}} with the details of the writer that the page had.`;
 const page = z.object({ letter: z.string(), values: z.array(z.object({ key: z.string(), value: z.string() })), missing: z.array(z.string()), ...lesson });
+
+type Wrote = { letter: string };
+/** Has the page checked against everything it was made from. When facts can't be traced, the AI gets one more try, and the better page is kept. */
+async function sure<T extends Wrote>(write: (faults?: { letter: string; faults: string[] }) => Promise<T>, read: (got: T) => ReturnType<typeof checkPage> | null): Promise<{ got: T; checked: ReturnType<typeof checkPage> | null }> {
+  const start = Date.now(), got = await write(), checked = read(got);
+  if (!checked?.faults.length || Date.now() - start > 40_000) return { got, checked };
+  try {
+    const next = await write({ letter: got.letter, faults: checked.faults }), better = read(next);
+    if (better && better.wrong < checked.wrong) return { got: next, checked: better };
+  } catch (e) { console.warn("ai: second try", e instanceof Error ? e.message : e); }
+  return { got, checked };
+}
+const redo = (f?: { letter: string; faults: string[] }) => (f ? `\n\nYou already wrote this page:\n<page>\n${f.letter}\n</page>\nThese are wrong with it:\n${f.faults.map((x) => `- ${x}`).join("\n")}\nAnswer again in full, with only those put right.` : "");
 
 const turn = z.object({ mine: z.boolean(), text: z.string().max(4000) });
 const talkAsk = z.object({ id: z.uuid(), wish: said, content: z.unknown(), values: z.record(z.string(), z.string().max(20000)), before: z.array(turn).max(12).default([]), papers });
@@ -104,17 +122,21 @@ const talk = action(z.instanceof(FormData), async (form, me) => {
   const fields = d.fields as unknown as TemplateField[], was = received(p.content), now = shown(was).slice(0, 40_000);
   const wish = p.wish || "Read what I attached and use it to write this document in full.", held = known(fields, p.values), earlier = p.before.map((t) => `${t.mine ? "Writer" : "You"}: ${t.text}`).join("\n");
   const w = await writer(me, [wish, ...p.before.filter((t) => t.mine).map((t) => t.text)].join("\n"), d.id, `${files.text}\n\n${now}\n\n${Object.values(p.values).join("\n\n")}\n\n${earlier}`);
-  const got = await ask("page", page.extend({ reply: z.string() }),
+  const told = [wish, ...p.before.filter((t) => t.mine).map((t) => t.text), files.text].join("\n"), source = [told, earlier, was ? toMarkup(was) : "", Object.values(p.values).join("\n"), w.tell(w.about), d.title].join("\n");
+  const { got, checked } = await sure((bad) => ask("page", page.extend({ reply: z.string(), to: z.string() }),
     `Help the writer with the document they have open, the way a capable colleague would.
 "letter" is the whole new page, whenever the writer wants anything on it written, added, removed, changed or put in a table. When they only ask a question, or only give an answer that belongs in a blank, leave "letter" empty.
 "reply" is one to three plain sentences to the writer: what you did, or the answer to their question, and anything in the files that looked wrong or couldn't be read. Never say you did something that isn't in "letter" or "values". No markup.
+"to" is the post the document is addressed to, such as "The Head of the Department", only when the writer wants it addressed to someone else than now; otherwise empty. Never a person's name. The page keeps {{recipient.designation}} either way.
 "missing" lists only facts the document can't do without, as short questions.
-${WHOLE}\n${markupHelp}\n${LESSON}`,
-    `${calendar()} Document: ${w.hide(d.title)} (${CATEGORIES[d.category]}).\nIts blanks:\n${questions(fields) || "None of its own"}\nBlanks letterly fills in: ${[...new Set([...fieldKeys(was).filter((k) => !fields.some((f) => f.key === k)), "sender.name", "sender.department"])].map((k) => `{{${k}}}`).join(" ")}\nWhat its blanks hold now:\n${w.hide(held) || "Nothing yet"}\n\nThe page now:\n<page>\n${w.hide(now)}\n</page>\n\n${w.about}${earlier ? `\n\nThe conversation so far:\n${wrap(w.hide(earlier))}` : ""}${enclosed(files.text, images, w.hide)}\n\nWhat the writer wants now:\n${wrap(w.hide(wish))}`, { images, long: true });
-  const next = got.letter.trim() ? woven(withTables(w.page(got.letter), files.tables), was, fields) : null;
+${WHOLE}\n${BLANKS}\n${markupHelp}\n${LESSON}`,
+    `${calendar()} Document: ${w.hide(d.title)} (${CATEGORIES[d.category]}).\nIts blanks:\n${questions(fields) || "None of its own"}\nBlanks letterly fills in: ${[...new Set([...fieldKeys(was).filter((k) => !fields.some((f) => f.key === k)), "sender.name", "sender.department"])].map((k) => `{{${k}}}`).join(" ")}\nWhat its blanks hold now:\n${w.hide(held) || "Nothing yet"}\n\nThe page now:\n<page>\n${w.hide(now)}\n</page>\n\n${w.about}${earlier ? `\n\nThe conversation so far:\n${wrap(w.hide(earlier))}` : ""}${enclosed(files.text, images, w.hide)}\n\nWhat the writer wants now:\n${wrap(w.hide(wish))}${redo(bad && { ...bad, faults: bad.faults.map(w.hide) })}`, { images, long: true, again: !!bad }),
+    (g) => (g.letter.trim() ? checkPage(withTables(plainDates(w.page(g.letter)), files.tables), { source, said: told, today: today(), keys: fields.map((f) => f.key), had: now, pictures: images.length > 0 }) : null));
+  const values = sound(got, fields, w.tell), more = checkPage(Object.values(values).join("\n\n"), { source, said: told, today: today(), keys: [], pictures: images.length > 0 }).notes;
+  const next = checked ? woven(checked.markup, was, fields) : null, to = w.tell(got.to).trim();
   return {
-    reply: w.tell(got.reply).replace(/\*\*/g, "").trim(), content: next && toMarkup(next) !== toMarkup(was) ? next : null, values: sound(got, fields, w.tell),
-    missing: got.missing.map(w.tell).slice(0, 12), learned: await learn(me, got, p.wish, w.tell),
+    reply: w.tell(got.reply).replace(/\*\*/g, "").trim(), content: next && toMarkup(next) !== toMarkup(was) ? next : null, values, to: /\{\{|\d/.test(to) ? "" : to.slice(0, 160),
+    missing: worthAsking(got.missing.map(w.tell)), check: checked || Object.keys(values).length ? [...new Set([...(checked?.notes ?? []), ...more])] : [], learned: await learn(me, got, p.wish, w.tell),
   };
 });
 export async function talkOver(f: FormData) { return talk(f); }
@@ -204,18 +226,22 @@ const begin = action(z.instanceof(FormData), async (form, me) => {
   if (!t) throw new Problem("Nothing in the library matches that. Pick a template yourself, then ask for help inside it.");
   const fields = t.fields as unknown as TemplateField[];
   const was = cleanContent(t.content);
-  const got = await ask("page", page, `${FILL}
+  const told = `${wish}\n${files.text}`, source = [told, toMarkup(was), w.tell(w.about)].join("\n");
+  const { got, checked } = await sure((bad) => ask("page", page, `${FILL}
 "letter" is the whole page, and only needed when filling in the blanks isn't enough: when the writer asks for a table, a list, a section or wording that the template has no place for, or brought files with more in them than the blanks can hold. Otherwise leave it empty, and the template's own page is used.
-When you do write it: ${WHOLE}\n${markupHelp}\n${LESSON}`, `${calendar()} Document: ${t.name}.\nBlanks:\n${questions(fields) || "None"}\n\nThe template's page:\n<page>\n${shown(was)}\n</page>\n\n${w.about}\n\n${wrap(w.hide(wish))}${enclosed(files.text, images, w.hide)}`, { images, long: true });
-  const content = got.letter.trim() ? woven(withTables(w.page(got.letter), files.tables), was, fields) : t.content;
+When you do write it: ${WHOLE}\n${BLANKS}\n${markupHelp}\n${LESSON}`, `${calendar()} Document: ${t.name}.\nBlanks:\n${questions(fields) || "None"}\n\nThe template's page:\n<page>\n${shown(was)}\n</page>\n\n${w.about}\n\n${wrap(w.hide(wish))}${enclosed(files.text, images, w.hide)}${redo(bad && { ...bad, faults: bad.faults.map(w.hide) })}`, { images, long: true, again: !!bad }),
+    (g) => (g.letter.trim() ? checkPage(withTables(plainDates(w.page(g.letter)), files.tables), { source, said: told, today: today(), keys: fields.map((f) => f.key), had: shown(was), pictures: images.length > 0 }) : null));
+  const content = checked ? woven(checked.markup, was, fields) : t.content, values = sound(got, fields, w.tell);
+  // Facts can sit in the blanks as well as on the page.
+  const doubts = [...new Set([...(checked?.notes ?? []), ...checkPage(Object.values(values).join("\n\n"), { source, said: told, today: today(), keys: [], pictures: images.length > 0 }).notes])];
   // Before the letter is made, so it already carries what was just learned.
   const learned = await learn(me, got, p.description, w.tell);
   const { data: heads } = await supabase.from("letterheads").select("id, layout").or(t.letterhead_id ? `id.eq.${t.letterhead_id}` : "is_default.eq.true");
   const { data, error } = await supabase.from("documents").insert({
-    template_id: t.id, title: w.tell(pick.title).trim().slice(0, 200) || t.name, content, plain_text: "", field_values: sound(got, fields, w.tell), layout: mergeLayout(heads?.[0]?.layout, t.layout) as unknown as Json,
+    template_id: t.id, title: w.tell(pick.title).trim().slice(0, 200) || t.name, content, plain_text: "", field_values: values, layout: mergeLayout(heads?.[0]?.layout, t.layout) as unknown as Json,
     letterhead_id: heads?.[0]?.id ?? null, doc_date: today(), department_id: t.department_id ?? me.department_id, club_id: t.club_id ?? (pick.club.trim() ? clubs?.find((c) => c.name.toLowerCase() === pick.club.trim().toLowerCase())?.id : null) ?? me.club_id, recipient_to: w.tell(pick.to).trim().slice(0, 160),
   } as never).select("id").single();
   check(error, "The document couldn't be started. Try again.");
-  return { id: data!.id, learned };
+  return { id: data!.id, learned, check: doubts, missing: worthAsking(got.missing.map(w.tell)) };
 });
 export async function startFromDescription(f: FormData) { return begin(f); }

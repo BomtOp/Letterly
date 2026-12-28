@@ -1,9 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
-import { Sparkles } from "lucide-react";
+import { Sparkles, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Attach, Attached, pack, useFiles } from "./files";
 import { Button } from "./ui/button";
@@ -38,6 +38,29 @@ export function tellLearned(l: Learned) {
   toast([...(keys.length ? [`Saved your ${keys.map((k) => NAMED[k]).join(", ")}.`] : []), ...(l.facts.length ? [`I'll remember: ${l.facts.map((f) => f.fact).join(" ")}`] : [])].join(" "), { duration: 10000, action: { label: "Undo", onClick: () => void forget({ ids: l.facts.map((f) => f.id), details: keys }).then((r) => (r.ok ? toast("Forgotten") : toast.error(r.error))) } });
 }
 
+/** What code found in the AI's work that only the writer can settle. */
+export const Checks = ({ notes }: { notes: string[] }) => <div role="status" className="rounded-control border-2 border-ink bg-sand-soft p-3 text-[13px]"><b className="flex items-center gap-1.5"><TriangleAlert aria-hidden className="size-4 shrink-0" />Check these</b><ul className="mt-1 grid list-disc gap-1 break-words pl-5 leading-snug">{notes.map((n) => <li key={n}>{n}</li>)}</ul></div>;
+type Left = { check: string[]; missing: string[] };
+const spot = (id: string) => `letterly:left:${id}`;
+/** Carries what was found over to the page the new draft opens on. */
+const leave = (id: string, { check, missing }: Left) => { try { if (check.length || missing.length) sessionStorage.setItem(spot(id), JSON.stringify({ check, missing })); } catch { /* Private windows may refuse. The page itself is safe. */ } };
+const pickUp = (id: string): Left | null => { try { const s = sessionStorage.getItem(spot(id)); return s ? JSON.parse(s) as Left : null; } catch { return null; } };
+const settle = (id: string) => { try { sessionStorage.removeItem(spot(id)); } catch { /* Nothing was kept. */ } };
+/** The same notes at the top of the new draft, until the writer has dealt with them. */
+export function LeftOver({ id }: { id: string }) {
+  const [left, setLeft] = useState<Left | null>(null);
+  useEffect(() => { const t = setTimeout(() => setLeft(pickUp(id))); return () => clearTimeout(t); }, [id]);
+  if (!left) return null;
+  return (
+    <div className="grid gap-3">
+      {left.check.length > 0 && <Checks notes={left.check} />}
+      {left.missing.length > 0 && <Needed list={left.missing} />}
+      <Button size="sm" className="justify-self-start" onClick={() => { settle(id); setLeft(null); }}>I&rsquo;ve checked</Button>
+    </div>
+  );
+}
+const Needed = ({ list }: { list: string[] }) => <div role="status" className="rounded-control border-2 border-ink bg-surface p-3.5 text-sm"><b>Still needed</b><ul className="mt-1 grid list-disc gap-0.5 pl-4">{list.map((a) => <li key={a}>{a}</li>)}</ul></div>;
+
 const IDEAS = ["Permission for a one-day coding workshop in Seminar Hall 2 next Friday, 60 students", "On duty for six of us at a two-day hackathon next month", "A report on yesterday's guest lecture about cloud computing"];
 /** Say it in your own words, and the right template opens with its blanks filled. */
 export function AskBox({ start = "", autoFocus, as, lacks = [] }: { start?: string; autoFocus?: boolean; /** Who it writes as. */ as?: string; /** Details that would save typing. */ lacks?: string[] }) {
@@ -46,7 +69,7 @@ export function AskBox({ start = "", autoFocus, as, lacks = [] }: { start?: stri
   const [leaving, setLeaving] = useState(false);
   const { busy, run } = useAsk();
   const files = useFiles(), on = !!busy || leaving, short = files.reading || (about.trim().length < 8 && !files.list.length);
-  const go = () => { if (!short && !on) void run("start", async () => startFromDescription(await pack({ description: about }, files.list)), (d) => { setLeaving(true); toast("Your draft is ready. Check the dates, then fill in what's left."); tellLearned(d.learned); router.push(`/documents/${d.id}`); }); };
+  const go = () => { if (!short && !on) void run("start", async () => startFromDescription(await pack({ description: about }, files.list)), (d) => { setLeaving(true); toast(d.check.length ? "Your draft is ready, with a few things to check." : "Your draft is ready. Read it through, then fill in what's left."); leave(d.id, d); tellLearned(d.learned); router.push(`/documents/${d.id}`); }); };
   return (
     <form {...files.zone} className={`panel !bg-field-say p-5 sm:p-6 ${files.over ? "outline-4 outline-offset-4 outline-ready" : ""}`} onSubmit={(e) => { e.preventDefault(); go(); }}>
       <label htmlFor={id} className="flex items-center gap-2 font-loud text-[26px] tracking-[0.025em]"><Sparkles aria-hidden className="size-5" />Say what you need</label>
@@ -66,10 +89,10 @@ export function AskBox({ start = "", autoFocus, as, lacks = [] }: { start?: stri
 
 /** Fills the blanks of the open document from a description, a poster or any other file. */
 export function Describe({ id, onValues, rows = 4 }: { id: string; onValues: (v: Values) => void; rows?: number }) {
-  const [about, setAbout] = useState(""), [asks, setAsks] = useState<string[]>([]);
+  const [about, setAbout] = useState(""), [asks, setAsks] = useState<string[]>([]), [check, setCheck] = useState<string[]>([]);
   const { busy, run } = useAsk(), files = useFiles();
   const go = () => run("fill", async () => fillBlanks(await pack({ id, description: about }, files.list)), (d) => {
-    onValues(d.values); setAsks(d.missing);
+    onValues(d.values); setAsks(d.missing); setCheck(d.check);
     const n = Object.keys(d.values).length;
     toast(n ? `Filled ${n} ${n === 1 ? "blank" : "blanks"}. Read them before you send it.` : "Nothing in that matched a blank.");
     tellLearned(d.learned);
@@ -83,7 +106,8 @@ export function Describe({ id, onValues, rows = 4 }: { id: string; onValues: (v:
         <Attach files={files} disabled={!!busy} />
       </div>
       <Working on={!!busy}>{files.list.length ? "Reading your files. This takes a few seconds." : undefined}</Working>
-      {asks.length > 0 && <div role="status" className="rounded-control border-2 border-ink bg-surface p-3.5 text-sm"><b>Still needed</b><ul className="mt-1 grid list-disc gap-0.5 pl-4">{asks.map((a) => <li key={a}>{a}</li>)}</ul></div>}
+      {check.length > 0 && <Checks notes={check} />}
+      {asks.length > 0 && <Needed list={asks} />}
       <Kept />
     </div>
   );
