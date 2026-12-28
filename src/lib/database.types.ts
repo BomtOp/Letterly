@@ -265,14 +265,14 @@ isOneToOne: false
                   ]
                 },"institution": {
                   Row: {
-                    "address": string,"city": string,"email": string,"id": boolean,"letterhead_asset_id": string | null,"logo_asset_id": string | null,"name": string,"open_signup": boolean,"phone": string,"ref_format": string,"short_name": string,"updated_at": string,"website": string
+                    "address": string,"city": string,"email": string,"email_signup": boolean,"id": boolean,"letterhead_asset_id": string | null,"logo_asset_id": string | null,"name": string,"open_signup": boolean,"phone": string,"ref_format": string,"short_name": string,"updated_at": string,"website": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string,"city"?: string,"email"?: string,"id"?: boolean,"letterhead_asset_id"?: string | null,"logo_asset_id"?: string | null,"name"?: string,"open_signup"?: boolean,"phone"?: string,"ref_format"?: string,"short_name"?: string,"updated_at"?: string,"website"?: string
+                    "address"?: string,"city"?: string,"email"?: string,"email_signup"?: boolean,"id"?: boolean,"letterhead_asset_id"?: string | null,"logo_asset_id"?: string | null,"name"?: string,"open_signup"?: boolean,"phone"?: string,"ref_format"?: string,"short_name"?: string,"updated_at"?: string,"website"?: string
                   }
                   Update: {
-                    "address"?: string,"city"?: string,"email"?: string,"id"?: boolean,"letterhead_asset_id"?: string | null,"logo_asset_id"?: string | null,"name"?: string,"open_signup"?: boolean,"phone"?: string,"ref_format"?: string,"short_name"?: string,"updated_at"?: string,"website"?: string
+                    "address"?: string,"city"?: string,"email"?: string,"email_signup"?: boolean,"id"?: boolean,"letterhead_asset_id"?: string | null,"logo_asset_id"?: string | null,"name"?: string,"open_signup"?: boolean,"phone"?: string,"ref_format"?: string,"short_name"?: string,"updated_at"?: string,"website"?: string
                   }
                   Relationships: [
                     {

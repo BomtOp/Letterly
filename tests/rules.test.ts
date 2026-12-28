@@ -44,7 +44,7 @@ describe.skipIf(!local)("who may do what", () => {
   const status = async () => (await admin.from("documents").select("status, ref_no").eq("id", doc).single()).data!;
   const decide = (who: string, yes: boolean, note = "") => as[who].rpc("decide_document", { p_document: doc, p_approve: yes, p_comment: note });
 
-  it("lets nobody sign themselves up", async () => {
+  it("lets nobody sign themselves up while joining is closed", async () => {
     const r = await createClient(url, pub).auth.signUp({ email: `x-${tag}@test.example`, password: "test-password-1", options: { data: { added: "yes", role: "super_admin" } } });
     expect(r.error).not.toBeNull(); // Supabase hides the database's reason, so check that no account came of it.
     expect((await admin.from("profiles").select("id").ilike("email", `x-${tag}@test.example`)).data).toEqual([]);
@@ -82,22 +82,29 @@ describe.skipIf(!local)("who may do what", () => {
         values ('00000000-0000-0000-0000-000000000000', '${id}', 'authenticated', 'authenticated', '${address}', extensions.crypt('test-password-1', extensions.gen_salt('bf')), now(), '{"provider":"${provider}"}', '{"full_name":"Guest","role":"super_admin","provider":"google"}', now(), now(), '', '', '', '')`;
       try { execFileSync("docker", ["exec", "-i", box, "psql", "-U", "postgres", "-qv", "ON_ERROR_STOP=1"], { input: q, stdio: "pipe" }); return id; } catch (e) { return String((e as { stderr?: Buffer }).stderr ?? e); }
     };
-    let was = false, guest: Db, shared = "", letter = "";
+    let was = { open_signup: false, email_signup: false }, guest: Db, shared = "", letter = "";
     beforeAll(async () => {
-      was = ok(await admin.from("institution").select("open_signup").single())!.open_signup;
+      was = ok(await admin.from("institution").select("open_signup, email_signup").single())!;
       shared = ok(await admin.from("templates").insert({ name: `G ${tag}`, category: "leave", collection: "student", content: { type: "doc", content: [] }, allowed_roles: ["member"] } as never).select("id").single())!.id;
       ok(await admin.from("people").insert({ name: `P ${tag}`, designation: "Dean", category: "dean" } as never).select("id"));
     });
     afterAll(async () => {
-      await admin.from("institution").update({ open_signup: was }).eq("id", true);
+      await admin.from("institution").update(was).eq("id", true);
       await admin.from("documents").delete().eq("template_id", shared); await admin.from("templates").delete().eq("id", shared); await admin.from("people").delete().eq("name", `P ${tag}`);
     });
     it("is turned away until a Super Admin opens the door", async () => {
-      ok(await admin.from("institution").update({ open_signup: false }).eq("id", true).select("id"));
+      ok(await admin.from("institution").update({ open_signup: false, email_signup: false }).eq("id", true).select("id"));
       expect(join(email, "google")).toContain("Ask an administrator");
       expect((await as.hod.from("institution").update({ open_signup: true }).eq("id", true).select("id")).data ?? []).toEqual([]);
       expect(ok(await as.root.from("institution").update({ open_signup: true }).eq("id", true).select("open_signup"))).toEqual([{ open_signup: true }]);
       expect(join(`mail-${email}`, "email")).toContain("Ask an administrator");
+      const typed = `typed-${email}`;
+      ok(await as.root.from("institution").update({ email_signup: true }).eq("id", true).select("id"));
+      ids.typed = join(typed, "email");
+      expect(ok(await admin.from("profiles").select("role").eq("id", ids.typed).single())).toEqual({ role: "member" });
+      ok(await admin.from("institution").update({ open_signup: false }).eq("id", true).select("id")); // The main switch closes both ways in.
+      expect(join(`late-${email}`, "email")).toContain("Ask an administrator");
+      ok(await admin.from("institution").update({ open_signup: true, email_signup: false }).eq("id", true).select("id"));
       ids.guest = join(email, "google");
       expect(ok(await admin.from("profiles").select("role, full_name").eq("id", ids.guest).single())).toEqual({ role: "member", full_name: "Guest" });
       guest = as.guest = createClient(url, pub, { auth: { persistSession: false } });

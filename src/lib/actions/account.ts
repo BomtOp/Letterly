@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { action, check, Problem, type Result } from "@/lib/action";
+import { joining } from "@/lib/joining";
 import { adminDb, db } from "@/lib/supabase/server";
 import { localPath } from "@/lib/utils";
 
@@ -12,8 +13,13 @@ const password = z.string().min(10, "Use at least 10 characters for your passwor
 
 const said = (code: string | undefined) => ({
   invalid_credentials: "That email and password don't match.",
+  email_not_confirmed: "Open the link we sent to your email first. Look in spam if you can't find it.",
   over_request_rate_limit: "Too many tries. Wait a few minutes and try again.",
   weak_password: "That password is too easy to guess. Try a longer one.",
+  over_email_send_rate_limit: "Too many emails have gone out this hour. Try again later, or continue with Google.",
+  email_address_invalid: "That email address can't be used. Check it and try again.",
+  email_address_not_authorized: "We couldn't send your confirmation email. Continue with Google instead, or tell whoever runs letterly.",
+  user_already_exists: "That email already has an account. Sign in instead.",
   same_password: "That's already your password.",
 } as Record<string, string>)[code ?? ""] ?? "That didn't work. Try again.";
 
@@ -24,12 +30,29 @@ export async function signIn(input: { email: string; password: string; next?: st
   if (error) return { ok: false, error: said(error.code) };
   redirect(localPath(input.next));
 }
-/** Sends someone to Google. They come back to /auth/callback, signed in. */
-export async function continueWithGoogle(input: { next?: string }): Promise<Result> {
+/** Where Supabase sends people back to. It only uses addresses on its own list, so a made-up host goes nowhere. */
+async function callback(next: string) {
   const h = await headers(), host = h.get("x-forwarded-host") ?? h.get("host");
   const back = new URL("/auth/callback", `${h.get("x-forwarded-proto") ?? "http"}://${host}`);
-  back.searchParams.set("next", localPath(typeof input?.next === "string" ? input.next : undefined));
-  // Supabase only sends people back to addresses on its own list, so a made-up host goes nowhere.
+  back.searchParams.set("next", next);
+  return back;
+}
+/** Makes an account with a password. Nobody gets in until they open the link sent to the address. */
+export async function signUp(input: { name: string; email: string; password: string }): Promise<Result<{ email: string }>> {
+  const p = z.object({ name: z.string().trim().min(2, "Enter your full name.").max(120), email, password }).safeParse(input);
+  if (!p.success) return { ok: false, error: p.error.issues[0].message };
+  if (!(await joining()).email) return { ok: false, error: "New accounts are closed just now." };
+  const back = await callback("/home");
+  back.searchParams.set("from", "email");
+  const { data, error } = await (await db()).auth.signUp({ email: p.data.email, password: p.data.password, options: { data: { full_name: p.data.name }, emailRedirectTo: back.href } });
+  if (error) { console.error("sign up:", error.code, error.message); return { ok: false, error: said(error.code) }; }
+  if (data.session) redirect("/home");
+  // The same answer whether or not the address already has an account, so nobody can find out who is here.
+  return { ok: true, data: { email: p.data.email } };
+}
+/** Sends someone to Google. They come back to /auth/callback, signed in. */
+export async function continueWithGoogle(input: { next?: string }): Promise<Result> {
+  const back = await callback(localPath(typeof input?.next === "string" ? input.next : undefined));
   const { data, error } = await (await db()).auth.signInWithOAuth({ provider: "google", options: { redirectTo: back.href, skipBrowserRedirect: true, queryParams: { prompt: "select_account" } } });
   if (error || !data.url) return { ok: false, error: "Google sign-in isn't answering. Try again in a minute." };
   redirect(data.url);
@@ -70,9 +93,9 @@ const profile = action(z.object({ full_name: short.min(2, "Enter your full name.
 export async function saveProfile(input: Parameters<typeof profile>[0]) { return profile(input); }
 
 /** Opens or closes the door to people from outside the college. */
-const opening = action(z.object({ open: z.boolean() }), async (p, me) => {
+const opening = action(z.object({ open: z.boolean().optional(), email: z.boolean().optional() }), async (p, me) => {
   if (me.role !== "super_admin") throw new Problem("Only a Super Admin can change who can join.");
-  check((await (await db()).from("institution").update({ open_signup: p.open }).eq("id", true).select("id").single()).error);
+  check((await (await db()).from("institution").update({ ...(p.open !== undefined && { open_signup: p.open }), ...(p.email !== undefined && { email_signup: p.email }) }).eq("id", true).select("id").single()).error);
   revalidatePath("/", "layout");
 });
-export async function setOpenSignup(input: { open: boolean }) { return opening(input); }
+export async function setOpenSignup(input: { open?: boolean; email?: boolean }) { return opening(input); }
