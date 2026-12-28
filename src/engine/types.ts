@@ -86,4 +86,6 @@ export type DocumentData = {
   signed?: Record<string, { image?: string; on: string; name?: string }>;
   /** Faint diagonal stamp on unissued PDFs, set by the server from the document's status. */
   watermark?: string;
+  /** Verification URL stamped as a QR code on issued PDFs. */
+  verifyUrl?: string;
 };

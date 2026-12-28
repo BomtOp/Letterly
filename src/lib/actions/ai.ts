@@ -2,20 +2,20 @@
 import { z } from "zod";
 import { cleanContent } from "@/engine/clean";
 import { mergeLayout } from "@/engine/layout";
-import { fieldKeys, parseMarkup, toMarkup } from "@/engine/markup";
-import type { DocContent, TemplateField, Values } from "@/engine/types";
+import { fieldKeys, toMarkup } from "@/engine/markup";
+import type { TemplateField, Values } from "@/engine/types";
 import { resolveField } from "@/engine/fields";
 import { received, action, check, Problem } from "@/lib/action";
 import { ask } from "@/lib/ai";
 import type { Json } from "@/lib/database.types";
 import { getDocument, toData } from "@/lib/documents";
+import { numbered, PAPERS, shown, withTables, woven, type Paper } from "@/lib/papers";
 import { picked, titled } from "@/lib/pick";
 import { learn, LESSON, lesson, open, writer } from "@/lib/remember";
 import { db } from "@/lib/supabase/server";
 import { today } from "@/lib/utils";
 import { CATEGORIES } from "@/lib/words";
 
-const describe = z.string().trim().min(8, "Say a little more about what you need.").max(4000, "Keep the description under 4,000 characters.");
 const answers = z.object({ values: z.array(z.object({ key: z.string(), value: z.string() })), missing: z.array(z.string()) });
 const lessons = answers.extend(lesson);
 const wrap = (s: string) => `<writer>\n${s.replace(/<\/?writer>/gi, "")}\n</writer>`;
@@ -53,53 +53,71 @@ async function draft(id: string, me: string) {
   return data;
 }
 
-const fill = action(z.object({ id: z.uuid(), description: describe }), async (p, me) => {
-  const d = await draft(p.id, me.id);
+/** What the browser sends: the request as JSON, with pictures beside it. */
+const papers = z.array(z.object({ name: z.string().max(200), text: z.string().max(PAPERS.words + 200) })).max(PAPERS.files).default([]);
+const said = z.string().trim().max(4000, "Keep it under 4,000 characters.");
+async function sent<S extends z.ZodType>(form: FormData, schema: S): Promise<{ p: z.output<S>; images: string[] }> {
+  const read = schema.safeParse(JSON.parse(String(form.get("ask") ?? "null")));
+  if (!read.success) throw new Problem(read.error.issues[0]?.message ?? "Check what you entered.");
+  const files = form.getAll("picture").filter((f): f is File => f instanceof File && f.size > 0);
+  if (files.length > PAPERS.pictures) throw new Problem(`Letterly can look at ${PAPERS.pictures} pictures or scanned pages at a time. Take some off and try again.`);
+  if (files.some((f) => !/^image\/(png|jpeg|webp)$/.test(f.type))) throw new Problem("Use PNG, JPEG or WebP pictures.");
+  if (files.reduce((n, f) => n + f.size, 0) > 4_500_000) throw new Problem("Those pictures are too large together. Take some off and try again.");
+  return { p: read.data, images: await Promise.all(files.map(async (f) => `data:${f.type};base64,${Buffer.from(await f.arrayBuffer()).toString("base64")}`)) };
+}
+/** The words of the files, cut to what one request can carry. */
+function reading(list: Paper[], most = PAPERS.words) {
+  let room = most;
+  return numbered(list.map((f) => { const text = f.text.replace(/<\/?(?:files|writer|about)>/gi, "").slice(0, Math.max(0, room)); room -= text.length; return { name: f.name, text }; }).filter((f) => f.text.trim()));
+}
+const enclosed = (text: string, images: string[], hide: (s: string) => string) => `${text ? `\n\n<files>\n${hide(text)}\n</files>` : ""}${images.length ? `\n\n${images.length === 1 ? "One picture is" : `${images.length} pictures are`} attached, from the writer's files. Read ${images.length === 1 ? "it" : "them"} carefully, tables and handwriting included.` : ""}`;
+
+const fillAsk = z.object({ id: z.uuid(), description: said, papers });
+const fill = action(z.instanceof(FormData), async (form, me) => {
+  const { p, images } = await sent(form, fillAsk), d = await draft(p.id, me.id), files = reading(p.papers);
+  if (p.description.length < 8 && !files.text && !images.length) throw new Problem("Say a little more about what you need, or add a file.");
   const fields = d.fields as unknown as TemplateField[];
-  if (!fields.length) throw new Problem("This template has no blanks to fill. Use Write it for me instead.");
-  const w = await writer(me, p.description, d.id);
-  const got = await ask("answers", lessons, `${FILL}\n${LESSON}`, `${calendar()} Document: ${w.hide(d.title)} (${CATEGORIES[d.category]}).\nBlanks:\n${questions(fields)}\n\n${w.about}\n\n${wrap(w.hide(p.description))}`);
+  if (!fields.length) throw new Problem("This template has no blanks to fill. Ask for the whole letter under AI help instead.");
+  const w = await writer(me, p.description, d.id, files.text);
+  const got = await ask("answers", lessons, `${FILL}\n${LESSON}`, `${calendar()} Document: ${w.hide(d.title)} (${CATEGORIES[d.category]}).\nBlanks:\n${questions(fields)}\n\n${w.about}\n\n${wrap(w.hide(p.description) || "Fill in what the files answer.")}${enclosed(files.text, images, w.hide)}`, { images });
   return { values: sound(got, fields, w.tell), missing: got.missing.map(w.tell).slice(0, 12), learned: await learn(me, got, p.description, w.tell) };
 });
-export async function fillBlanks(i: Parameters<typeof fill>[0]) { return fill(i); }
+export async function fillBlanks(f: FormData) { return fill(f); }
 
-const poster = action(z.instanceof(FormData), async (form, me) => {
-  const id = z.uuid().parse(form.get("id"));
-  const file = form.get("poster");
-  if (!(file instanceof File) || !file.size) throw new Problem("Choose an event poster image first.");
-  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Problem("Use a PNG, JPEG or WebP image for the poster.");
-  if (file.size > 4_500_000) throw new Problem("The poster image is too large.");
-  const notes = String(form.get("notes") ?? "").trim().slice(0, 4000);
-  const d = await draft(id, me.id);
-  const fields = d.fields as unknown as TemplateField[];
-  if (!fields.length) throw new Problem("This template has no blanks to fill.");
-  const dataUrl = `data:${file.type};base64,${Buffer.from(await file.arrayBuffer()).toString("base64")}`;
-  const w = await writer(me, notes);
-  const got = await ask(
-    "answers",
-    answers,
-    `${FILL}\nRead all event details carefully from the attached event poster image (title, date, time, venue, speaker, qualifications, organiser, theme) together with any extra notes from the writer.`,
-    `${calendar()} Document: ${w.hide(d.title)} (${CATEGORIES[d.category]}).\nBlanks:\n${questions(fields)}\n\n${w.about}${notes ? `\n\nExtra notes:\n${wrap(w.hide(notes))}` : ""}`,
-    dataUrl,
-  );
-  return { values: sound(got, fields, w.tell), missing: got.missing.map(w.tell).slice(0, 12) };
-});
-export async function fillFromPoster(f: FormData) { return poster(f); }
+const markupHelp = `Write pages in this plain markup, with an empty line between any two parts:
+"## Heading"; **bold**; _italic_; "- item" lists; "1. item" lists; one line break for a new line in an address; "^ " before a centred line and "> " before one on the right; "---" for a rule; "[space]" for an empty line; "[page]" for a new page; "[signatures:left]" for the signature space.
+Tables are "| a | b |" lines, the first being the headings, with nothing else in between. Use one whenever there are three or more things with the same details, such as a schedule, a budget or a list of students. Work out totals carefully.
+Tables read from files are numbered. To put one on the page whole, write only "[table:1]" on its own line, or "[table:1:2,4]" for its second and fourth columns. Always do that for one whose rows aren't all shown. Write a table out yourself only to change, sort or shorten it.
+"[photo:1]" is a photograph already on the page. Keep each one, on its own line, where it belongs.`;
+const WHOLE = `You may change anything on the page: the subject, the structure, the order, the length, every paragraph. Do all of what the writer asks for, on the whole page, and write in full: never "as above", never a placeholder.
+Keep what a formal letter needs unless they ask otherwise: the date, who it is addressed to, "Subject:", the greeting, the closing and the signature, with their {{blanks}}. Copy every part you don't need to change exactly as it is.
+Where a blank on the page holds what is needed, keep it and give its answer under "values". Take a blank off the page when the new words say it already or no longer need it, and write facts that fit no blank as plain words. Answers follow these rules: dates are YYYY-MM-DD, times HH:MM in 24 hours, numbers digits only, and a short text blank is a phrase inside a sentence.
+Take every fact from the writer, the files, the page or <about>. Say only what they say: no needs, numbers, aims or results that nobody mentioned.`;
+const page = z.object({ letter: z.string(), values: z.array(z.object({ key: z.string(), value: z.string() })), missing: z.array(z.string()), ...lesson });
 
-const markupHelp = `Write in this plain markup: a blank line between paragraphs; one line break for a new line in an address; **bold**; "## Heading"; "- item" lists; "1. item" lists; "| a | b |" tables; "[signatures:left]" for the signature space.`;
-const write = action(z.object({ id: z.uuid(), description: describe, content: z.unknown() }), async (p, me) => {
-  const d = await draft(p.id, me.id);
-  const fields = d.fields as unknown as TemplateField[];
-  const now = received(p.content);
-  const w = await writer(me, p.description, d.id);
-  const got = await ask("letter", z.object({ letter: z.string(), missing: z.array(z.string()), ...lesson }),
-    `Rewrite the whole document to do what the writer describes. ${markupHelp}\nKeep the opening block (date, recipient), the "Subject:" line, the closing and the signature exactly where they belong, with their {{blanks}}. Change only the words in between, and the subject.\n${LESSON}`,
-    `${calendar()} Document: ${CATEGORIES[d.category]}.\nBlanks you may use: ${[...new Set([...fieldKeys(now), ...fields.map((f) => f.key), "sender.name", "sender.department"])].map((k) => `{{${k}}}`).join(" ")}\n\nThe document now:\n${w.hide(toMarkup(now))}\n\n${w.about}\n\nWhat the writer wants:\n${wrap(w.hide(p.description))}`);
-  const content = keepPhotos(parseMarkup(w.page(got.letter), fields, true), now);
-  return { content, missing: got.missing.map(w.tell).slice(0, 12), learned: await learn(me, got, p.description, w.tell) };
+const turn = z.object({ mine: z.boolean(), text: z.string().max(4000) });
+const talkAsk = z.object({ id: z.uuid(), wish: said, content: z.unknown(), values: z.record(z.string(), z.string().max(20000)), before: z.array(turn).max(12).default([]), papers });
+/** One turn of a conversation about the open document. It answers, and changes the page or its blanks when asked to. */
+const talk = action(z.instanceof(FormData), async (form, me) => {
+  const { p, images } = await sent(form, talkAsk), d = await draft(p.id, me.id), files = reading(p.papers);
+  if (!p.wish && !files.text && !images.length) throw new Problem("Say what you'd like, or add a file.");
+  const fields = d.fields as unknown as TemplateField[], was = received(p.content), now = shown(was).slice(0, 40_000);
+  const wish = p.wish || "Read what I attached and use it to write this document in full.", held = known(fields, p.values), earlier = p.before.map((t) => `${t.mine ? "Writer" : "You"}: ${t.text}`).join("\n");
+  const w = await writer(me, [wish, ...p.before.filter((t) => t.mine).map((t) => t.text)].join("\n"), d.id, `${files.text}\n\n${now}\n\n${Object.values(p.values).join("\n\n")}\n\n${earlier}`);
+  const got = await ask("page", page.extend({ reply: z.string() }),
+    `Help the writer with the document they have open, the way a capable colleague would.
+"letter" is the whole new page, whenever the writer wants anything on it written, added, removed, changed or put in a table. When they only ask a question, or only give an answer that belongs in a blank, leave "letter" empty.
+"reply" is one to three plain sentences to the writer: what you did, or the answer to their question, and anything in the files that looked wrong or couldn't be read. Never say you did something that isn't in "letter" or "values". No markup.
+"missing" lists only facts the document can't do without, as short questions.
+${WHOLE}\n${markupHelp}\n${LESSON}`,
+    `${calendar()} Document: ${w.hide(d.title)} (${CATEGORIES[d.category]}).\nIts blanks:\n${questions(fields) || "None of its own"}\nBlanks letterly fills in: ${[...new Set([...fieldKeys(was).filter((k) => !fields.some((f) => f.key === k)), "sender.name", "sender.department"])].map((k) => `{{${k}}}`).join(" ")}\nWhat its blanks hold now:\n${w.hide(held) || "Nothing yet"}\n\nThe page now:\n<page>\n${w.hide(now)}\n</page>\n\n${w.about}${earlier ? `\n\nThe conversation so far:\n${wrap(w.hide(earlier))}` : ""}${enclosed(files.text, images, w.hide)}\n\nWhat the writer wants now:\n${wrap(w.hide(wish))}`, { images, long: true });
+  const next = got.letter.trim() ? woven(withTables(w.page(got.letter), files.tables), was, fields) : null;
+  return {
+    reply: w.tell(got.reply).replace(/\*\*/g, "").trim(), content: next && toMarkup(next) !== toMarkup(was) ? next : null, values: sound(got, fields, w.tell),
+    missing: got.missing.map(w.tell).slice(0, 12), learned: await learn(me, got, p.wish, w.tell),
+  };
 });
-const keepPhotos = (next: DocContent, old: DocContent): DocContent => ({ type: "doc", content: [...next.content, ...old.content.filter((n) => n.type === "photo")] });
-export async function writeLetter(i: Parameters<typeof write>[0]) { return write(i); }
+export async function talkOver(f: FormData) { return talk(f); }
 
 const known = (fields: TemplateField[], v: Values, skip?: string) => fields.filter((f) => f.key !== skip && open(f) && v[f.key]?.trim()).map((f) => `- ${f.label}: ${v[f.key].trim().slice(0, 1500)}`).join("\n");
 const given = z.record(z.string(), z.string().max(20000));
@@ -171,25 +189,33 @@ const subject = action(z.object({ id: z.uuid(), content: z.unknown() }), async (
 });
 export async function suggestSubjects(i: Parameters<typeof subject>[0]) { return subject(i); }
 
-const begin = action(z.object({ description: describe }), async (p, me) => {
+const beginAsk = z.object({ description: said, papers });
+const begin = action(z.instanceof(FormData), async (form, me) => {
+  const { p, images } = await sent(form, beginAsk), files = reading(p.papers), brought = !!files.text || images.length > 0;
+  if (p.description.length < 8 && !brought) throw new Problem("Say a little more about what you need, or add a file.");
+  const wish = p.description || "Write the document that these files call for.";
   const supabase = await db();
-  const [w, { data: templates }, { data: clubs }] = await Promise.all([writer(me, p.description), supabase.from("templates").select("*").eq("archived", false).contains("allowed_roles", [me.role]), supabase.from("clubs").select("id, name").order("created_at")]);
+  const [w, { data: templates }, { data: clubs }] = await Promise.all([writer(me, wish, undefined, files.text), supabase.from("templates").select("*").eq("archived", false).contains("allowed_roles", [me.role]), supabase.from("clubs").select("id, name").order("created_at")]);
   if (!templates?.length) throw new Problem("There are no templates your role can use yet.");
   const pick = await ask("choice", z.object({ template: z.string(), title: z.string(), club: z.string(), to: z.string() }), `Choose the template that fits what the writer needs, by its number. Asking to hold an event for people, such as a workshop, talk, contest or fest, needs the event permission letter when there is one; a general permission letter is for using a room, staying late and the like. Answer with the digits alone, such as "3". Give the document a short file name of at most 8 words, using only facts from the description. "club" is the club the writer says it is from, or their own club when they say "our club", copied from the list of clubs, or empty. "to" is the post it is addressed to, such as "The Principal", only if the writer says so, or empty; never a person's name.`,
-    `${templates.map((t, i) => `${i + 1}. ${t.name}: ${t.description}`).join("\n")}\n\nClubs:\n${clubs?.map((c) => `- ${c.name}`).join("\n") || "None"}\n\n${w.about}\n\n${wrap(w.hide(p.description))}`);
+    `${templates.map((t, i) => `${i + 1}. ${t.name}: ${t.description}`).join("\n")}\n\nClubs:\n${clubs?.map((c) => `- ${c.name}`).join("\n") || "None"}\n\n${w.about}\n\n${wrap(w.hide(wish))}${enclosed(files.text.slice(0, 8000), images, w.hide)}`, { images });
   const t = picked(templates, pick.template);
   if (!t) console.error("ai: no template matches", JSON.stringify(pick.template.slice(0, 80)));
   if (!t) throw new Problem("Nothing in the library matches that. Pick a template yourself, then ask for help inside it.");
   const fields = t.fields as unknown as TemplateField[];
-  const got = await ask("answers", lessons, `${FILL}\n${LESSON}`, `${calendar()} Document: ${t.name}.\nBlanks:\n${questions(fields) || "None"}\n\n${w.about}\n\n${wrap(w.hide(p.description))}`);
+  const was = cleanContent(t.content);
+  const got = await ask("page", page, `${FILL}
+"letter" is the whole page, and only needed when filling in the blanks isn't enough: when the writer asks for a table, a list, a section or wording that the template has no place for, or brought files with more in them than the blanks can hold. Otherwise leave it empty, and the template's own page is used.
+When you do write it: ${WHOLE}\n${markupHelp}\n${LESSON}`, `${calendar()} Document: ${t.name}.\nBlanks:\n${questions(fields) || "None"}\n\nThe template's page:\n<page>\n${shown(was)}\n</page>\n\n${w.about}\n\n${wrap(w.hide(wish))}${enclosed(files.text, images, w.hide)}`, { images, long: true });
+  const content = got.letter.trim() ? woven(withTables(w.page(got.letter), files.tables), was, fields) : t.content;
   // Before the letter is made, so it already carries what was just learned.
   const learned = await learn(me, got, p.description, w.tell);
   const { data: heads } = await supabase.from("letterheads").select("id, layout").or(t.letterhead_id ? `id.eq.${t.letterhead_id}` : "is_default.eq.true");
   const { data, error } = await supabase.from("documents").insert({
-    template_id: t.id, title: w.tell(pick.title).trim().slice(0, 200) || t.name, content: t.content, plain_text: "", field_values: sound(got, fields, w.tell), layout: mergeLayout(heads?.[0]?.layout, t.layout) as unknown as Json,
+    template_id: t.id, title: w.tell(pick.title).trim().slice(0, 200) || t.name, content, plain_text: "", field_values: sound(got, fields, w.tell), layout: mergeLayout(heads?.[0]?.layout, t.layout) as unknown as Json,
     letterhead_id: heads?.[0]?.id ?? null, doc_date: today(), department_id: t.department_id ?? me.department_id, club_id: t.club_id ?? (pick.club.trim() ? clubs?.find((c) => c.name.toLowerCase() === pick.club.trim().toLowerCase())?.id : null) ?? me.club_id, recipient_to: w.tell(pick.to).trim().slice(0, 160),
   } as never).select("id").single();
   check(error, "The document couldn't be started. Try again.");
   return { id: data!.id, learned };
 });
-export async function startFromDescription(i: Parameters<typeof begin>[0]) { return begin(i); }
+export async function startFromDescription(f: FormData) { return begin(f); }

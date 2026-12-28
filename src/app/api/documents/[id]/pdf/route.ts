@@ -26,6 +26,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   try {
     const data = toData(found.row, found.files, await getSigned(found.row, true));
     if (data.layout.watermark) data.watermark = WATERMARK[found.row.status];
+    if (found.row.status === "issued" && found.row.ref_no) {
+      const origin = process.env.NEXT_PUBLIC_SITE_URL || new URL(request.url).origin;
+      data.verifyUrl = `${origin.replace(/\/$/, "")}/verify/${encodeURIComponent(found.row.ref_no)}`;
+    }
     const pdf = await htmlToPdf(await standaloneHtml(data, dataUrls(await loadImages(data))), pageSize(data.layout));
     const how = new URL(request.url).searchParams.has("open") ? "inline" : "attachment";
     return download(pdf, data.title, "pdf", "application/pdf", how);

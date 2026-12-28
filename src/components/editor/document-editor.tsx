@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useWarmPdf } from "../doc/warm-pdf";
 import { WarmLink } from "../warm-link";
-import { ArrowLeft, ArrowRight, Check, ChevronDown, CloudOff, Download, Ellipsis, History, ImagePlus, LoaderCircle, PanelsTopLeft, Printer, Send, Share, Sparkles, SpellCheck, TextCursorInput, Trash2, TriangleAlert, FileText, FileType2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookmarkPlus, Check, ChevronDown, CloudOff, Download, Ellipsis, Eye, History, ImagePlus, LayoutGrid, Link2, LoaderCircle, PanelsTopLeft, Printer, Send, Share, Sparkles, SpellCheck, TextCursorInput, Trash2, TriangleAlert, FileText, FileType2 } from "lucide-react";
 import { toast } from "sonner";
 import { NodeSelection } from "@tiptap/pm/state";
 import { useCanvas } from "./canvas";
@@ -27,9 +27,13 @@ import { Menu, MenuItem, MenuLine } from "../ui/menu";
 import { Select } from "../ui/select";
 import { addMark, mergeLayout } from "@/engine/layout";
 import { copyFields, copyValues } from "@/engine/copies";
-import { missing, resolveField, spoken, unnamed } from "@/engine/fields";
+import { asked, missing, resolveField, spoken, unnamed } from "@/engine/fields";
 import { nextSpots, photoSize, spotOf, textWidth } from "@/engine/photos";
-import { fieldKeys } from "@/engine/markup";
+import { fieldKeys, parseMarkup } from "@/engine/markup";
+import { preflightCheck } from "@/engine/preflight";
+import { autoArrangePhotos } from "@/engine/collage";
+import { clearOfflineDraft, saveOfflineDraft } from "@/lib/offline";
+import { loadSnippets } from "./snippets";
 import type { Copies, DocContent, DocumentData, Layout, TemplateField, Values } from "@/engine/types";
 import { fetchFile, sharePdf, useCanShare } from "@/lib/share";
 import { shrink } from "@/lib/shrink";
@@ -64,6 +68,7 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
   const [check, setCheck] = useState(0);
   const [ask, setAsk] = useState<"send" | "delete" | null>(null);
   const [busy, setBusy] = useState("");
+  const [proofMode, setProofMode] = useState(false);
   const pictures = useRef<HTMLInputElement>(null);
   useWarmPdf(id);
 
@@ -85,7 +90,11 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
     patch.current = {};
     setState("saving");
     going.current = saveDocument({ id, ...sending }).then((r) => {
-      if (r.ok) { setState(Object.keys(patch.current).length ? "saving" : "saved"); return true; }
+      if (r.ok) {
+        if (!Object.keys(patch.current).length) void clearOfflineDraft(id);
+        setState(Object.keys(patch.current).length ? "saving" : "saved");
+        return true;
+      }
       patch.current = { ...sending, ...patch.current };
       setState("failed"); toast.error(r.error, { id: "save" });
       return false;
@@ -97,10 +106,11 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
   }, [id]);
   const change = useCallback((p: Patch) => {
     patch.current = { ...patch.current, ...p };
+    void saveOfflineDraft(id, patch.current as Record<string, unknown>);
     setState("saving");
     clearTimeout(timer.current);
     timer.current = setTimeout(() => void flush(), 800);
-  }, [flush]);
+  }, [flush, id]);
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => { if (Object.keys(patch.current).length || going.current) { void flush(); e.preventDefault(); } };
     const back = () => void flush();
@@ -152,9 +162,11 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
   };
 
   const left = missing(data, needsRecipient);
+  // A rewritten page may no longer have a place for every answer.
+  const questions = asked(initial.fields, content);
   const named = spoken(content), nameless = unnamed(data);
-  const need = initial.fields.filter((f) => f.required).length + (needsRecipient ? 1 : 0) + named.length;
-  const done = fieldsDone(initial.fields, values) + (needsRecipient && data.context.recipient ? 1 : 0) + named.length - nameless.length;
+  const need = questions.filter((f) => f.required).length + (needsRecipient ? 1 : 0) + named.length;
+  const done = fieldsDone(questions, values) + (needsRecipient && data.context.recipient ? 1 : 0) + named.length - nameless.length;
   const mine = [...new Set(fieldKeys(content))].filter((k) => k.startsWith("sender.") && !resolveField(k, data).text);
   const uses = (g: string) => fieldKeys(content).some((k) => k.startsWith(g));
   const photoCount = content.content.filter((n) => n.type === "photo").length;
@@ -162,7 +174,7 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
   const tabs = TABS;
   const goTo = onPick, addValues = (v: Values) => setValues((old) => { const next = { ...old, ...v }; change({ values: next }); return next; });
   const checkIt = () => { setAsk(null); setTab("write"); setCheck((n) => n + 1); };
-  const first = needsRecipient && !data.context.recipient ? { key: "recipient.name", label: "Who it’s addressed to" } : nameless.length ? { key: `${nameless[0]}.name`, label: nameless[0] === "club" ? "Which club" : "Which department" } : initial.fields.find((f) => f.required && !copies?.keys.includes(f.key) && !values[f.key]?.trim());
+  const first = needsRecipient && !data.context.recipient ? { key: "recipient.name", label: "Who it’s addressed to" } : nameless.length ? { key: `${nameless[0]}.name`, label: nameless[0] === "club" ? "Which club" : "Which department" } : questions.find((f) => f.required && !copies?.keys.includes(f.key) && !values[f.key]?.trim());
   const partners = college.clubs.filter((c) => c.id !== pick.club_id), partner = partners.find((c) => c.id === pick.club2_id);
   const needReviewer = !!unstaffed;
   const alone = needReviewer || isMember(me.role); // Nobody to send it to, so the PDF is the way out.
@@ -242,6 +254,31 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
         <span role="status" className="hidden items-center gap-1.5 text-sm text-mute sm:flex">{saved}</span>
         <div className="ml-auto flex items-center gap-2">
           <ThemeButton className="max-sm:hidden" /><Menu trigger={<Button variant="ghost" size="icon" aria-label="More" busy={busy === "docx" || busy === "print"}>{busy === "docx" || busy === "print" ? null : <Ellipsis />}</Button>}>
+            <MenuItem onSelect={() => setProofMode((v) => !v)}><Eye />{proofMode ? "Exit print proof" : "Print proof mode"}</MenuItem>
+            <MenuItem onSelect={async () => {
+              if (!(await flush())) return;
+              const r = await fetch(`/api/documents/${id}/proof`, { method: "POST" });
+              const j = await r.json().catch(() => null);
+              if (!r.ok || !j?.url) { toast.error(j?.error || "Couldn't create proof link."); return; }
+              await navigator.clipboard?.writeText(j.url).catch(() => {});
+              toast("Read-only proof link copied (valid 7 days)");
+            }}><Link2 />Copy read-only proof link</MenuItem>
+            {Object.keys(files).length > 1 && <MenuItem onSelect={() => {
+              if (!editor) return;
+              const arranged = autoArrangePhotos(content, files);
+              editor.commands.setContent(arranged, { emitUpdate: true });
+              toast("Arranged photos into a clean layout");
+            }}><LayoutGrid />Auto-arrange photos</MenuItem>}
+            <MenuLine />
+            {loadSnippets().slice(0, 4).map((s) => (
+              <MenuItem key={s.id} onSelect={() => {
+                if (!editor) return;
+                const nodes = parseMarkup(s.body, initial.fields, true).content;
+                editor.chain().focus().insertContent(nodes).run();
+                toast(`Inserted "${s.title}"`);
+              }}><BookmarkPlus />{s.title}</MenuItem>
+            ))}
+            <MenuLine />
             {canShare && <MenuItem onSelect={async () => { if (await flush()) await sharePdf(id); }}><Share />Share the PDF</MenuItem>}
             <MenuItem onSelect={() => tryDownload("print")}><Printer />Open to print</MenuItem>
             <MenuItem onSelect={() => tryDownload("docx")}><FileType2 />{copies ? "First copy for Word" : "Download for Word"}</MenuItem>
@@ -254,7 +291,7 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", tab !== "page" && "max-lg:hidden")}>
+        <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", tab !== "page" && "max-lg:hidden", proofMode && "[&_.chip]:!bg-transparent [&_.chip]:!shadow-none [&_.doc-break]:opacity-0")}>
           <Toolbar editor={editor} fields={initial.fields} onPhoto={addPhotos} onSign={onSign} onAlign={(a) => editor && alignPhoto(editor, data, a)} onCheck={ai ? checkIt : undefined} />
           {canvas}
         </div>
@@ -274,15 +311,15 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
                   ? <button onClick={() => goTo(first.key)} className="-mt-1.5 flex items-center gap-2 justify-self-start rounded-md text-left text-sm font-bold underline decoration-ready decoration-2 underline-offset-4">{done ? "Next" : "Start here"}: {first.label}<ArrowRight aria-hidden className="size-4 shrink-0" /></button>
                   : <div className="rounded-[16px] border-2 border-ink bg-field-ready p-4"><p className="flex items-center gap-2 text-sm font-bold"><Check aria-hidden className="size-4" />Everything needed is filled in</p><p className="mt-0.5 text-sm">{alone ? "Read it through, then download the PDF." : "Read it through, then send it for approval."}</p>
                     <div className="mt-3 flex flex-wrap gap-2">{ai && <Button size="sm" onClick={checkIt}><SpellCheck aria-hidden />Check it with AI</Button>}{alone ? <Button size="sm" variant="lead" busy={busy === "pdf"} onClick={() => tryDownload("pdf")}>Download the PDF</Button> : <Button size="sm" variant="lead" onClick={trySend}>Send for approval</Button>}</div></div>)}
-                {ai && initial.fields.length > 0 && <details open={!done} className="group rounded-[16px] border-2 border-ink bg-field-say p-4"><summary className="flex cursor-pointer list-none items-center gap-2 rounded-md text-sm font-bold [&::-webkit-details-marker]:hidden"><Sparkles aria-hidden className="size-4" />Fill this in with AI<ChevronDown aria-hidden className="ml-auto size-4 transition-transform group-open:rotate-180" /></summary>
-                  <div className="mt-3 grid gap-3"><Describe id={id} fields={initial.fields} onValues={addValues} rows={3} /></div></details>}
+                {ai && questions.length > 0 && <details open={!done} className="group rounded-[16px] border-2 border-ink bg-field-say p-4"><summary className="flex cursor-pointer list-none items-center gap-2 rounded-md text-sm font-bold [&::-webkit-details-marker]:hidden"><Sparkles aria-hidden className="size-4" />Fill this in with AI<ChevronDown aria-hidden className="ml-auto size-4 transition-transform group-open:rotate-180" /></summary>
+                  <div className="mt-3"><Describe id={id} onValues={addValues} rows={3} /></div></details>}
                 {(needsRecipient || uses("recipient.")) && <Field label="To" error={checked && needsRecipient && !data.context.recipient ? "Say who this is addressed to." : undefined}>{(p) => <div data-group="recipient">{people.length
                   ? <PersonPicker {...p} people={people} photos={photos} departments={college.departments} value={pick.recipient_id} none={needsRecipient ? undefined : "Nobody"} typed={pick.recipient_to} onTyped={(recipient_to) => setPicked({ recipient_id: null, recipient_to })} onChange={(recipient_id) => setPicked({ recipient_id, recipient_to: "" })} />
                   : <Input {...p} value={pick.recipient_to} maxLength={160} placeholder="The Principal" onChange={(e) => setPicked({ recipient_to: e.target.value })} />}
                   {!data.context.recipient && <div role="group" aria-label="Common choices" className="mt-2 flex flex-wrap gap-1.5">{["The Principal", "The Head of the Department", "The Director"].map((x) => <button key={x} type="button" onClick={() => setPicked({ recipient_id: null, recipient_to: x })} className="rounded-[10px] border-2 border-ink bg-surface px-2.5 py-1 text-[13px] font-semibold hover:bg-sand-soft">{x}</button>)}</div>}</div>}</Field>}
                 {named.includes("club") && clubField}
                 {copyFields(initial.fields).length > 0 && <CopiesCard copies={copies} onEdit={() => setListing(true)} onRemove={() => onCopies(null)} />}
-                {initial.fields.map((f: TemplateField) => copies?.keys.includes(f.key) ? <Field key={f.key} label={f.label}>{(p) => <Input {...p} disabled value={`${values[f.key] || "Empty"}${copies.rows.length > 1 ? `, and ${copies.rows.length - 1} more on the list` : ""}`} />}</Field> : <FieldInput key={f.key} f={f} value={values[f.key] ?? ""} onChange={(v) => setValue(f.key, v)} ai={ai} write={() => writeAnswer({ id, key: f.key, values })} bad={checked && f.required && !values[f.key]?.trim()} />)}
+                {questions.map((f: TemplateField) => copies?.keys.includes(f.key) ? <Field key={f.key} label={f.label}>{(p) => <Input {...p} disabled value={`${values[f.key] || "Empty"}${copies.rows.length > 1 ? `, and ${copies.rows.length - 1} more on the list` : ""}`} />}</Field> : <FieldInput key={f.key} f={f} value={values[f.key] ?? ""} onChange={(v) => setValue(f.key, v)} ai={ai} write={() => writeAnswer({ id, key: f.key, values })} bad={checked && f.required && !values[f.key]?.trim()} />)}
                 {uses("photos") && <div className="rounded-[16px] border-2 border-ink bg-sand-soft p-4">
                   <p className="text-sm font-bold">Photographs{photoCount > 0 && <span className="font-medium text-mute">, {photoCount} on the page</span>}</p>
                   <p className="mb-3 mt-0.5 text-sm text-mute">{photoCount ? "Drag one anywhere on any page, and drag its corners to any size. The bar above it lays them all out neatly again." : "They go on their own pages at the end."}</p>
@@ -296,8 +333,8 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
               </div>
             </div>
             {tab === "layout" && <LayoutPanel layout={layout} onChange={(l) => { makeSignSpace(editor, layout, l, data); onLayout(l); }} college={college} people={people} letterheadId={pick.letterhead_id} onLetterhead={onLetterhead} context={data.context} canDrag canSign={!!signature} />}
-            <div hidden={tab !== "write"}><WritePanel id={id} editor={editor} fields={initial.fields} ready={ai} values={values} check={check} left={left.map((l) => (l === "Recipient" ? "Who it’s addressed to" : l))} onShow={goTo} onValues={addValues} /></div>
-            {tab === "history" && <><Section title="Signed copy"><SignedCopies id={id} {...signs} /></Section><Section title="Versions"><HistoryPanel id={id} versions={versions} before={flush} canRestore /></Section></>}
+            <div hidden={tab !== "write"}><WritePanel id={id} editor={editor} fields={initial.fields} ready={ai} values={values} check={check} left={left.map((l) => (l === "Recipient" ? "Who it’s addressed to" : l))} onShow={goTo} onSee={() => setTab("page")} onValues={addValues} /></div>
+            {tab === "history" && <><Section title="Signed copy"><SignedCopies id={id} {...signs} /></Section><Section title="Versions"><HistoryPanel id={id} versions={versions} before={flush} canRestore current={data} /></Section></>}
           </div>
         </aside>
         <nav aria-label="Document tools" className="grid shrink-0 auto-cols-fr grid-flow-col border-t-[2.5px] border-ink bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
@@ -307,7 +344,21 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
 
       <CopiesDialog open={listing} onClose={() => setListing(false)} fields={initial.fields} onDone={onCopies} />
       <Dialog open={ask === "send"} onOpenChange={(o) => !o && setAsk(null)} title="Send this for approval?" description="You can't edit it while it's being reviewed. You can take it back until someone decides."
-        footer={<><Button onClick={() => setAsk(null)}>Keep editing</Button>{ai && <Button onClick={checkIt}><SpellCheck aria-hidden />Check it first</Button>}<Button variant="lead" busy={busy === "send"} onClick={send}><Send />Send</Button></>} />
+        footer={<><Button onClick={() => setAsk(null)}>Keep editing</Button>{ai && <Button onClick={checkIt}><SpellCheck aria-hidden />Check it first</Button>}<Button variant="lead" busy={busy === "send"} onClick={send}><Send />Send</Button></>}>
+        {(() => {
+          const issues = ask === "send" ? preflightCheck(data) : [];
+          return issues.length > 0 ? (
+            <ul className="grid gap-2 text-sm">
+              {issues.map((i) => (
+                <li key={i.id} className="flex gap-2.5 rounded-control border border-line bg-sand-soft p-3">
+                  <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+                  <span><b className="block">{i.title}</b><span className="text-mute">{i.detail}</span></span>
+                </li>
+              ))}
+            </ul>
+          ) : null;
+        })()}
+      </Dialog>
       <Dialog open={ask === "delete"} onOpenChange={(o) => !o && setAsk(null)} title="Delete this draft?" description="It goes for good, with its versions, photographs and signed copies."
         footer={<><Button onClick={() => setAsk(null)}>Keep it</Button><Button variant="danger" busy={busy === "delete"} onClick={async () => { setBusy("delete"); patch.current = {}; clearTimeout(timer.current); const r = await deleteDocument({ id }); if (r.ok) { router.replace("/documents"); toast("Draft deleted"); } else { toast.error(r.error); setBusy(""); } }}>Delete draft</Button></>} />
     </div>

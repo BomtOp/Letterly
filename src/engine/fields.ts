@@ -86,9 +86,15 @@ export function spoken(content: DocContent): Unit[] {
 /** Those of them nobody has picked yet. */
 export const unnamed = (d: Source): Unit[] => spoken(d.content).filter((g) => !d.context[g]?.name);
 
+/** The questions whose blanks are still on the page. A rewritten page may not need them all. */
+export function asked(fields: TemplateField[], content: DocContent): TemplateField[] {
+  const on = new Set<unknown>(), walk = (n: Node) => { if (n.type === "field") on.add(n.attrs?.key); n.content?.forEach(walk); };
+  content.content.forEach(walk);
+  return fields.filter((f) => on.has(f.key));
+}
 /** Everything still blank that would stop a document being submitted. */
 export function missing(d: Source, needsRecipient: boolean): string[] {
-  const out = d.fields.filter((f) => f.required && !(d.values[f.key] ?? "").trim()).map((f) => f.label);
+  const out = asked(d.fields, d.content).filter((f) => f.required && !(d.values[f.key] ?? "").trim()).map((f) => f.label);
   out.unshift(...unnamed(d).map((g) => BUILT_IN[`${g}.name`]));
   if (needsRecipient && !d.context.recipient) out.unshift("Recipient");
   return out;
