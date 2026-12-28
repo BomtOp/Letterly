@@ -32,7 +32,7 @@ import { isOffice, isStaff } from "@/lib/words";
 
 type Props = {
   id: string; initial: DocumentData; signature?: string; links: Record<string, string>; college: College; people: Person[]; photos: Record<string, string>; me: Profile; ai: boolean; needsRecipient: boolean; canDelete: boolean;
-  start: { recipient_id: string | null; club_id: string | null; club2_id: string | null; department_id: string | null; letterhead_id: string | null }; versions: Version[]; signs: { list: SignedCopy[]; canAdd: boolean }; changes?: { who: string; text: string }; unstaffed?: string | null;
+  start: { recipient_id: string | null; recipient_to: string; club_id: string | null; club2_id: string | null; department_id: string | null; letterhead_id: string | null }; versions: Version[]; signs: { list: SignedCopy[]; canAdd: boolean }; changes?: { who: string; text: string }; unstaffed?: string | null;
 };
 type Patch = Omit<Parameters<typeof saveDocument>[0], "id">;
 const TABS = [{ id: "fill", label: "Fill in", icon: TextCursorInput }, { id: "page", label: "Page", icon: FileText }, { id: "write", label: "Write", icon: Sparkles }, { id: "layout", label: "Layout", icon: PanelsTopLeft }, { id: "history", label: "History", icon: History }] as const;
@@ -126,7 +126,7 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
     if (key.startsWith("sender.") || key.startsWith("institution.")) { toast(key.startsWith("sender.") ? "That comes from your details." : "That comes from the college's settings.", key.startsWith("sender.") ? { action: { label: "Open", onClick: () => router.push("/account") } } : undefined); return; }
     setTab("fill");
     requestAnimationFrame(() => {
-      const el = document.querySelector<HTMLElement>(`[data-field="${CSS.escape(key)}"], [data-group="${CSS.escape(key.split(".")[0])}"] button`);
+      const el = document.querySelector<HTMLElement>(`[data-field="${CSS.escape(key)}"], [data-group="${CSS.escape(key.split(".")[0])}"] :is(button, input)`);
       el?.focus({ preventScroll: true }); el?.scrollIntoView({ block: "center", behavior: "smooth" });
     });
   }, [router]);
@@ -142,7 +142,7 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
 
   const left = missing(data, needsRecipient);
   const need = initial.fields.filter((f) => f.required).length + (needsRecipient ? 1 : 0);
-  const done = fieldsDone(initial.fields, values) + (needsRecipient && pick.recipient_id ? 1 : 0);
+  const done = fieldsDone(initial.fields, values) + (needsRecipient && data.context.recipient ? 1 : 0);
   const mine = [...new Set(fieldKeys(content))].filter((k) => k.startsWith("sender.") && !resolveField(k, data).text);
   const uses = (g: string) => fieldKeys(content).some((k) => k.startsWith(g));
   const clubs = isStaff(me.role) ? college.clubs : college.clubs.filter((c) => c.id === me.club_id);
@@ -228,7 +228,9 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
             <div hidden={tab !== "fill" && tab !== "page"}>
               <div className="grid gap-4.5 p-5">
                 {need > 0 && <p className="flex items-center gap-3 text-sm font-semibold"><span className="h-3.5 flex-1 overflow-hidden rounded-full border-2 border-ink bg-surface"><span className="block h-full bg-ready transition-[width] duration-300 ease-out-quick" style={{ width: `${(done / need) * 100}%` }} /></span><span className="tnum text-mute">{done} of {need}</span></p>}
-                {(needsRecipient || uses("recipient.")) && <Field label="To" error={checked && needsRecipient && !pick.recipient_id ? "Choose who this is addressed to." : undefined}>{(p) => <div data-group="recipient"><PersonPicker {...p} people={people} photos={photos} departments={college.departments} value={pick.recipient_id} none={needsRecipient ? undefined : "Nobody"} onChange={(recipient_id) => setPicked({ recipient_id })} /></div>}</Field>}
+                {(needsRecipient || uses("recipient.")) && <Field label="To" error={checked && needsRecipient && !data.context.recipient ? "Say who this is addressed to." : undefined}>{(p) => <div data-group="recipient">{people.length
+                  ? <PersonPicker {...p} people={people} photos={photos} departments={college.departments} value={pick.recipient_id} none={needsRecipient ? undefined : "Nobody"} typed={pick.recipient_to} onTyped={(recipient_to) => setPicked({ recipient_id: null, recipient_to })} onChange={(recipient_id) => setPicked({ recipient_id, recipient_to: "" })} />
+                  : <Input {...p} value={pick.recipient_to} maxLength={160} placeholder="The Principal" onChange={(e) => setPicked({ recipient_to: e.target.value })} />}</div>}</Field>}
                 {copyFields(initial.fields).length > 0 && <CopiesCard copies={copies} onEdit={() => setListing(true)} onRemove={() => onCopies(null)} />}
                 {initial.fields.map((f: TemplateField) => copies?.keys.includes(f.key) ? <Field key={f.key} label={f.label}>{(p) => <Input {...p} disabled value={`${values[f.key] || "Empty"}${copies.rows.length > 1 ? `, and ${copies.rows.length - 1} more on the list` : ""}`} />}</Field> : <FieldInput key={f.key} f={f} value={values[f.key] ?? ""} onChange={(v) => setValue(f.key, v)} ai={ai} bad={checked && f.required && !values[f.key]?.trim()} />)}
                 <Field label="Date on the letter">{(p) => <Input {...p} data-field="date" type="date" value={date} onChange={(e) => { if (!e.target.value) return; setDate(e.target.value); change({ date: e.target.value }); }} />}</Field>

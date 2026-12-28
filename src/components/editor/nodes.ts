@@ -40,7 +40,8 @@ export function extensions(live: Live) {
     renderText: ({ node }) => resolveField(node.attrs.key, live.data).text,
     addNodeView: () => drawn("span", live, (dom, node, { getPos, editor }) => {
       const d = live.data, key = String(node.attrs.key), r = resolveField(key, d), f = d.fields.find((x) => x.key === key);
-      dom.className = "chip";
+      dom.classList.add("chip"); // Not className: that would drop the doc-gone the page gives a line with nothing in it.
+      dom.classList.remove("chip-block");
       dom.dataset.key = key;
       dom.title = r.label;
       for (const k of ["empty", "gone"]) delete dom.dataset[k];

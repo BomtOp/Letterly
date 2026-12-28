@@ -38,13 +38,11 @@ export default async function Home() {
 
   let setup: { done: boolean; label: string; href: string }[] = [];
   if (me.role === "super_admin") {
-    const [{ count: people }, { count: reviewers }] = await Promise.all([
-      s.from("people").select("id", { count: "exact", head: true }).eq("active", true), s.from("profiles").select("id", { count: "exact", head: true }).in("role", ["hod", "management"]).eq("active", true)]);
+    const { count: reviewers } = await s.from("profiles").select("id", { count: "exact", head: true }).in("role", ["hod", "management"]).eq("active", true);
     setup = [
       { done: !!c.institution.name, label: "Add your college's name and address", href: "/settings" },
       { done: !!c.institution.letterhead_asset_id, label: "Upload the official letterhead", href: "/brand" },
       { done: !!c.departments.length, label: "Add departments and clubs", href: "/settings?tab=departments" },
-      { done: !!people, label: "Add the people letters are addressed to", href: "/directory" },
       { done: !!reviewers, label: "Give your HODs and management their roles", href: "/settings?tab=people" },
     ];
   }

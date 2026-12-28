@@ -41,7 +41,7 @@ export default async function Page({ params }: Props) {
     const [college, people, signature] = await Promise.all([getCollege(), getPeople(), ownSignature(me.signature_asset_id)]);
     const back = row.status === "rejected" ? steps?.find((a) => a.status === "rejected") : undefined;
     return <DocumentEditor key={id} id={id} initial={data} signature={signature} links={links} college={college} people={people} photos={await photoLinks(people.map((p) => p.photo_asset_id))} me={me} ai={aiReady()} needsRecipient={row.needs_recipient}
-      canDelete={row.status === "draft" && row.round === 0} start={{ recipient_id: row.recipient_id, club_id: row.club_id, club2_id: row.club2_id, department_id: row.department_id, letterhead_id: row.letterhead_id }} versions={versions} signs={signs}
+      canDelete={row.status === "draft" && row.round === 0} start={{ recipient_id: row.recipient_id, recipient_to: row.recipient_to, club_id: row.club_id, club2_id: row.club2_id, department_id: row.department_id, letterhead_id: row.letterhead_id }} versions={versions} signs={signs}
       changes={back ? { who: back.acted_by_name ?? "The reviewer", text: back.comment } : undefined} unstaffed={can.unstaffed} />;
   }
   const [owner, signed] = await Promise.all([profileNames([row.owner_id]), getSigned(row, false)]);
