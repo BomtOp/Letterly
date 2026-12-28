@@ -3,17 +3,19 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { cleanContent } from "@/engine/clean";
+import { copyFields, MOST_COPIES } from "@/engine/copies";
 import { resolveField } from "@/engine/fields";
 import { mergeLayout } from "@/engine/layout";
 import { plainText } from "@/engine/markup";
-import type { Context } from "@/engine/types";
+import type { Context, TemplateField } from "@/engine/types";
 import { received, action, check, Problem, type Result } from "@/lib/action";
 import type { Database, Json } from "@/lib/database.types";
 import { fileLinks, toData } from "@/lib/documents";
 import { readImage } from "@/lib/images";
-import { getMe } from "@/lib/session";
+import { getMe, type Profile } from "@/lib/session";
 import { adminDb, db } from "@/lib/supabase/server";
 import { today } from "@/lib/utils";
+import { isOffice } from "@/lib/words";
 
 type Patch = Database["public"]["Tables"]["documents"]["Update"];
 const id = z.uuid("That document can't be found.");
@@ -39,6 +41,7 @@ export async function createDocument(i: Parameters<typeof create>[0]) { return c
 const save = action(z.object({
   id, title: z.string().trim().min(1, "Give the document a name.").max(200).optional(), content: z.unknown().optional(),
   values: z.record(z.string().max(60), z.string().max(12000, "That answer is too long.")).optional(), layout: z.unknown().optional(),
+  copies: z.object({ keys: z.array(z.string().max(60)).min(1).max(30), rows: z.array(z.array(z.string().max(500))).min(1).max(MOST_COPIES, `One document can make ${MOST_COPIES} copies.`) }).nullable().optional(),
   recipient_id: z.uuid().nullable().optional(), club_id: z.uuid().nullable().optional(), club2_id: z.uuid().nullable().optional(), department_id: z.uuid().nullable().optional(), letterhead_id: z.uuid().nullable().optional(),
   date: z.iso.date("Choose a date.").optional(),
 }), async (p) => {
@@ -47,6 +50,14 @@ const save = action(z.object({
   if (p.title !== undefined) patch.title = p.title;
   if (p.content !== undefined) patch.content = json(received(p.content));
   if (p.values !== undefined) patch.field_values = p.values;
+  if (p.copies !== undefined) {
+    if (p.copies) {
+      const { keys, rows } = p.copies, { data: d } = await supabase.from("documents").select("fields").eq("id", p.id).maybeSingle();
+      const allowed = copyFields((d?.fields ?? []) as unknown as TemplateField[]).map((f) => f.key);
+      if (!keys.every((k) => allowed.includes(k)) || rows.some((r) => r.length !== keys.length)) throw new Problem("That list doesn't fit this document. Paste it again.");
+    }
+    patch.copies = p.copies;
+  }
   if (p.layout !== undefined) patch.layout = json(mergeLayout(p.layout));
   if (p.recipient_id !== undefined) patch.recipient_id = p.recipient_id;
   if (p.club_id !== undefined) patch.club_id = p.club_id;
@@ -57,9 +68,10 @@ const save = action(z.object({
   const { data: row, error } = await supabase.from("documents").update(patch).eq("id", p.id).select("*").maybeSingle();
   check(error);
   if (!row) throw new Problem("This document can't be edited any more. Reload the page to see where it is.");
-  if (p.content !== undefined || p.values !== undefined) {
+  if (p.content !== undefined || p.values !== undefined || p.copies !== undefined) {
     const d = toData(row);
-    await supabase.from("documents").update({ plain_text: plainText(d.content, (k) => resolveField(k, d).text) }).eq("id", p.id);
+    const names = d.copies?.rows.slice(1).map((r) => r.join(" ")).join(" ") ?? ""; // So a search finds everyone who got a copy.
+    await supabase.from("documents").update({ plain_text: `${plainText(d.content, (k) => resolveField(k, d).text)} ${names}`.trim().slice(0, 40000) }).eq("id", p.id);
   }
   return { context: row.context as Context, saved_at: row.updated_at };
 });
@@ -125,10 +137,12 @@ export async function duplicateDocument(i: { id: string }) { return duplicate(i)
 const remove = action(z.object({ id }), async (p) => {
   const admin = adminDb();
   const { data: files } = await (await db()).from("document_files").select("path").eq("document_id", p.id);
+  const { data: signed } = await (await db()).from("signed_copies").select("path").eq("document_id", p.id);
   const { data, error } = await (await db()).from("documents").delete().eq("id", p.id).select("id");
   check(error);
   if (!data?.length) throw new Problem("Only drafts that were never submitted can be deleted.");
-  if (files?.length) await admin.storage.from("documents").remove(files.map((f) => f.path));
+  const paths = [...(files ?? []), ...(signed ?? [])].map((f) => f.path);
+  if (paths.length) await admin.storage.from("documents").remove(paths);
   fresh();
 });
 export async function deleteDocument(i: { id: string }) { return remove(i); }
@@ -159,3 +173,47 @@ export async function addPhoto(form: FormData): Promise<Result<{ id: string; pat
     return { ok: false, error: "The photograph didn't upload. Try again." };
   }
 }
+
+/** Whoever wrote a letter, or works in the office, keeps its signed paper copy. Anyone else who can open the letter can only look. */
+const keeper = (me: Profile, owner: string) => owner === me.id || isOffice(me.role);
+
+export async function addSignedCopy(form: FormData): Promise<Result> {
+  try {
+    const me = await getMe();
+    const docId = id.parse(form.get("id"));
+    const file = form.get("file");
+    const { data: d } = await (await db()).from("documents").select("id, owner_id").eq("id", docId).maybeSingle();
+    if (!me?.active || !d || !keeper(me, d.owner_id)) throw new Problem("Only the writer or the office can add a signed copy.");
+    if (!(file instanceof File) || !file.size) throw new Problem("Choose a scan or a photo first.");
+    const admin = adminDb();
+    const { count } = await admin.from("signed_copies").select("id", { count: "exact", head: true }).eq("document_id", docId);
+    if ((count ?? 0) >= 10) throw new Problem("A letter can keep 10 signed copies.");
+    const raw = file.size <= 8 * 1024 * 1024 ? Buffer.from(await file.arrayBuffer()) : null;
+    const pdf = raw?.subarray(0, 5).toString("latin1") === "%PDF-";
+    if (!pdf && file.type === "application/pdf") throw new Problem("That file isn't a PDF we can keep. Scan it again, or add a photo.");
+    const path = `${docId}/signed/${randomUUID()}.${pdf ? "pdf" : "jpg"}`;
+    const up = await admin.storage.from("documents").upload(path, pdf ? raw! : (await readImage(file, "enclosure")).data, { contentType: pdf ? "application/pdf" : "image/jpeg" });
+    if (up.error) throw new Problem("The signed copy didn't upload. Try again.");
+    const name = file.name.replace(/\.\w+$/, "").trim().slice(0, 200) || "Signed copy";
+    const { error } = await admin.from("signed_copies").insert({ document_id: docId, path, name, added_by: me.id, added_by_name: me.full_name });
+    if (error) await admin.storage.from("documents").remove([path]);
+    check(error);
+    await admin.from("document_events").insert({ document_id: docId, actor_id: me.id, actor_name: me.full_name, action: "signed_added", detail: name });
+    fresh();
+    return { ok: true, data: undefined };
+  } catch (e) {
+    if (e instanceof Problem) return { ok: false, error: e.message };
+    console.error(e);
+    return { ok: false, error: "The signed copy didn't upload. Try again." };
+  }
+}
+const unsign = action(z.object({ id }), async (p, me) => {
+  const { data: c } = await (await db()).from("signed_copies").select("document_id, path, name, document:documents(owner_id)").eq("id", p.id).maybeSingle();
+  if (!c?.document || !keeper(me, c.document.owner_id)) throw new Problem("Only the writer or the office can remove a signed copy.");
+  const admin = adminDb();
+  check((await admin.from("signed_copies").delete().eq("id", p.id)).error);
+  await admin.storage.from("documents").remove([c.path]);
+  await admin.from("document_events").insert({ document_id: c.document_id, actor_id: me.id, actor_name: me.full_name, action: "signed_removed", detail: c.name });
+  fresh();
+});
+export async function removeSignedCopy(i: { id: string }) { return unsign(i); }

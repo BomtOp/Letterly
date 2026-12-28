@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import type { Database } from "./database.types";
 import { cleanContent } from "@/engine/clean";
+import { readCopies } from "@/engine/copies";
 import { mergeLayout } from "@/engine/layout";
 import type { Context, DocumentData, TemplateField, Values } from "@/engine/types";
 import { adminDb, db } from "./supabase/server";
@@ -12,7 +13,7 @@ export type Abilities = Partial<Record<"edit" | "withdraw" | "review" | "overrid
 
 export function toData(row: DocumentRow, files: DocumentData["files"] = {}, signed?: DocumentData["signed"]): DocumentData {
   return {
-    title: row.title, content: cleanContent(row.content), fields: row.fields as unknown as TemplateField[], values: row.field_values as Values,
+    title: row.title, content: cleanContent(row.content), fields: row.fields as unknown as TemplateField[], values: row.field_values as Values, copies: readCopies(row.copies),
     layout: mergeLayout(row.layout), context: row.context as Context, date: row.doc_date, ref: row.ref_no, files, signed,
   };
 }
@@ -35,6 +36,14 @@ export async function fileLinks(files: DocumentData["files"]): Promise<Record<st
   if (!paths.length) return {};
   const { data } = await adminDb().storage.from("documents").createSignedUrls(paths, 60 * 60 * 6);
   return Object.fromEntries((data ?? []).flatMap((d) => (d.path && d.signedUrl ? [[d.path, d.signedUrl]] : [])));
+}
+
+/** The signed paper copies kept with a letter, newest first, with short-lived links. */
+export async function getSignedCopies(id: string): Promise<{ id: string; name: string; by: string; at: string; url: string }[]> {
+  const { data } = await (await db()).from("signed_copies").select("*").eq("document_id", id).order("created_at", { ascending: false });
+  if (!data?.length) return [];
+  const { data: links } = await adminDb().storage.from("documents").createSignedUrls(data.map((c) => c.path), 60 * 60 * 6);
+  return data.map((c) => ({ id: c.id, name: c.name, by: c.added_by_name, at: c.created_at, url: links?.find((l) => l.path === c.path)?.signedUrl ?? "" }));
 }
 
 /** A profile's own signature, as a picture to put on a page. Ask only for the person signed in, or for the writer of a finished PDF. */

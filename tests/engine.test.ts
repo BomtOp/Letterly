@@ -6,6 +6,7 @@ import JSZip from "jszip";
 import sharp from "sharp";
 import { afterAll, describe, expect, it } from "vitest";
 import { cleanContent, plain, whole } from "@/engine/clean";
+import { copiesGap, makeCopies, matchColumns, pastedTable, readCopies, readTable } from "@/engine/copies";
 import { toDocx } from "@/engine/docx";
 import { longDate, missing, resolveField } from "@/engine/fields";
 import { addMark, markSize, mergeLayout, pageSize, pinMarks, placeMarks, unpinMarks } from "@/engine/layout";
@@ -156,6 +157,44 @@ describe("the library", () => {
     const known = new Set(t.fields.map((f) => f.key));
     expect([...used].filter((k) => !known.has(k) && !resolveField(k, doc("")).builtIn)).toEqual([]);
   });
+});
+
+describe("one for each person", () => {
+  const fields = [{ key: "name", label: "Name on the certificate", type: "text" as const, required: true }, { key: "event", label: "Event", type: "text" as const, required: true }, { key: "on", label: "Date", type: "date" as const, required: true }, { key: "about", label: "About", type: "textarea" as const }];
+  it("reads what Excel, Sheets and CSV files give", () => {
+    expect(readTable('Name\tRoll\r\n"Asha\nVerma"\t21\r\n\t\r\n')).toEqual([["Name", "Roll"], ["Asha Verma", "21"]]);
+    expect(readTable('Name,Role\n"Rao, Dev","said ""hi"""\nMira')).toEqual([["Name", "Role"], ["Rao, Dev", 'said "hi"'], ["Mira", ""]]);
+    expect(readTable(" \n")).toEqual([]);
+    expect(pastedTable("We met on Monday, and again on Friday.")).toBeNull();
+  });
+  it("matches columns to blanks by their headings, and dates the Indian way", () => {
+    const rows = readTable("Event Date\tStudent Name\tEvent\n5/8/2026\tAsha\tHackathon\n06-08-2026\t\tQuiz");
+    const m = matchColumns(rows, fields);
+    expect(m).toEqual({ headings: true, columns: { name: 1, event: 2, on: 0 } });
+    const c = makeCopies(rows.slice(1), m.columns, fields);
+    expect(c).toEqual({ keys: ["name", "event", "on"], rows: [["Asha", "Hackathon", "2026-08-05"], ["", "Quiz", "2026-08-06"]] });
+    expect(copiesGap(c, fields, 2)).toBe('Row 3 has nothing for "Name on the certificate".');
+    expect(matchColumns(readTable("Asha Verma\nDev Rao"), fields)).toEqual({ headings: false, columns: { name: 0 } });
+  });
+  it("trusts nothing about a stored list", () => {
+    expect(readCopies({ keys: ["name", 4], rows: [["A", "B"], "x", [7]] })).toEqual({ keys: ["name"], rows: [["A"], [""]] });
+    expect([readCopies(null), readCopies({}), readCopies({ keys: [], rows: [["a"]] })]).toEqual([null, null, null]);
+  });
+  it("prints a whole copy for each row, in order, with each picture stored once", async () => {
+    const people = Array.from({ length: 100 }, (_, i) => `Person ${i + 1} End`);
+    const picture = `data:image/png;base64,${(await sharp({ create: { width: 700, height: 200, channels: 3, background: "#fff", noise: { type: "gaussian", mean: 128, sigma: 40 } } }).png().toBuffer()).toString("base64")}`;
+    const d = doc('# ^ {{name}}\n\nsrc="picture:0" for {{event}}', { fields, values: { name: "Wrong", event: "Quiz" }, copies: { keys: ["name"], rows: people.map((n) => [n]) } });
+    d.context.letterhead = { id: "l", name: "L", path: "l.png", w: 700, h: 200 };
+    const file = path.join(mkdtempSync(path.join(tmpdir(), "letterly-")), "copies.pdf"), pdf = await htmlToPdf(await standaloneHtml(d, new Map([["l.png", picture]])), pageSize(d.layout));
+    writeFileSync(file, pdf);
+    const pages = execFileSync("pdftotext", ["-layout", file, "-"]).toString().split("\f").slice(0, -1);
+    expect(pages).toHaveLength(100);
+    people.forEach((n, i) => expect(pages[i]).toContain(n));
+    expect(pages.join()).not.toContain("Wrong");
+    expect(pages[99]).toContain('src="picture:0" for Quiz');
+    expect(pdf.length).toBeLessThan(2_500_000);
+    expect(execFileSync("pdfimages", ["-list", file]).toString()).toContain("700");
+  }, 60_000);
 });
 
 describe("files", () => {

@@ -43,6 +43,10 @@ Yours faithfully,
 **{{sender.name}}**
 {{sender.designation}}
 On behalf of {{club.name}}`;
+const OWN_CLOSE = `Yours sincerely,
+
+**{{sender.name}}**
+{{sender.designation}}`;
 const OFFICE_HEAD = `**Ref:** {{ref}}
 **Date:** {{date}}`;
 
@@ -474,18 +478,24 @@ Yours sincerely,
     slug: "college-letterhead", name: "College letterhead", description: "The official letterhead with an empty page. Write anything.", category: "administrative", collection: "letterhead", chain: "principal", recipient: false, roles: STAFF, layout: { marks: [] }, fields: [],
     body: `**Date:** {{date}}
 
-Start writing here.`,
+Start writing here.
+
+${OWN_CLOSE}`,
   },
   {
     slug: "department-letterhead", name: "Department letterhead", description: "College letterhead with your department's logo, and an empty page.", category: "administrative", collection: "letterhead", chain: "hod", recipient: false, layout: { marks: [{ slot: "department" }] }, fields: [],
     body: `**Date:** {{date}}
 
-Start writing here.`,
+Start writing here.
+
+${OWN_CLOSE}`,
   },
   {
     slug: "club-letterhead", name: "Club letterhead", description: "College letterhead with your club's and department's logos, and an empty page.", category: "club", collection: "letterhead", chain: "club", recipient: false, roles: STAFF_AND_CLUBS, fields: [],
     body: `**Date:** {{date}}
 
-Start writing here.`,
+Start writing here.
+
+${OWN_CLOSE}`,
   },
 ];

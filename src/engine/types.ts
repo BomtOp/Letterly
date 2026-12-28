@@ -21,6 +21,8 @@ export type TemplateField = {
   options?: string[];
 };
 export type Values = Record<string, string>;
+/** One copy of the document for each row: the answers that differ from person to person. */
+export type Copies = { keys: string[]; rows: string[][] };
 
 export type Sides = { top: number; right: number; bottom: number; left: number };
 export type MarkSlot = "club" | "club2" | "department" | "college" | "asset";
@@ -71,6 +73,7 @@ export type DocumentData = {
   content: DocContent;
   fields: TemplateField[];
   values: Values;
+  copies?: Copies | null;
   layout: Layout;
   context: Context;
   date: string;
