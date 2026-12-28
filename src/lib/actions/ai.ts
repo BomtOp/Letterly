@@ -9,7 +9,7 @@ import { received, action, check, Problem } from "@/lib/action";
 import { ask } from "@/lib/ai";
 import type { Json } from "@/lib/database.types";
 import { getDocument, toData } from "@/lib/documents";
-import { picked } from "@/lib/pick";
+import { picked, titled } from "@/lib/pick";
 import { learn, LESSON, lesson, open, writer } from "@/lib/remember";
 import { db } from "@/lib/supabase/server";
 import { today } from "@/lib/utils";
@@ -43,7 +43,7 @@ function sound(got: z.output<typeof answers>, fields: TemplateField[], tell: (s:
     if (f.type === "time" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) continue;
     if (f.type === "number" && !/^\d+(\.\d+)?$/.test(v)) continue;
     if (f.type === "select" && !f.options?.includes(v)) continue;
-    out[key] = v.slice(0, 12000);
+    out[key] = (/^(event|event_name)$/.test(key) ? titled(v) : v).slice(0, 12000);
   }
   return out;
 }
