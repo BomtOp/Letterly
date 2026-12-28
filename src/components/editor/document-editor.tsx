@@ -289,7 +289,7 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
               </div>
             </div>
             {tab === "layout" && <LayoutPanel layout={layout} onChange={(l) => { makeSignSpace(editor, layout, l, data); onLayout(l); }} college={college} people={people} letterheadId={pick.letterhead_id} onLetterhead={onLetterhead} context={data.context} canDrag canSign={!!signature} />}
-            <div hidden={tab !== "write"}><WritePanel id={id} editor={editor} fields={initial.fields} ready={ai} values={values} check={check} onShow={goTo} onValues={addValues} /></div>
+            <div hidden={tab !== "write"}><WritePanel id={id} editor={editor} fields={initial.fields} ready={ai} values={values} check={check} left={left.map((l) => (l === "Recipient" ? "Who it’s addressed to" : l))} onShow={goTo} onValues={addValues} /></div>
             {tab === "history" && <><Section title="Signed copy"><SignedCopies id={id} {...signs} /></Section><Section title="Versions"><HistoryPanel id={id} versions={versions} before={flush} canRestore /></Section></>}
           </div>
         </aside>

@@ -24,8 +24,8 @@ function find(editor: Editor, words: string) {
   return at as { from: number; to: number } | null;
 }
 
-export function WritePanel({ id, editor, fields, values, onValues, onShow, ready, check }: {
-  id: string; editor: Editor | null; fields: TemplateField[]; values: Values; onValues: (v: Values) => void; /** Take the writer to an answer. */ onShow: (key: string) => void; ready: boolean; /** Goes up each time somebody asks for a check from elsewhere. */ check: number;
+export function WritePanel({ id, editor, fields, values, onValues, onShow, ready, check, left }: {
+  id: string; editor: Editor | null; fields: TemplateField[]; values: Values; onValues: (v: Values) => void; /** Take the writer to an answer. */ onShow: (key: string) => void; ready: boolean; /** Goes up each time somebody asks for a check from elsewhere. */ check: number; /** What still has to be filled in. */ left: string[];
 }) {
   const [wish, setWish] = useState("");
   const [subjects, setSubjects] = useState<string[]>([]);
@@ -80,7 +80,8 @@ export function WritePanel({ id, editor, fields, values, onValues, onShow, ready
         <Button size="sm" className="justify-self-start" busy={busy === "check"} disabled={!!busy} onClick={look}>{busy !== "check" && <SpellCheck aria-hidden />}{found ? "Check again" : "Check my letter"}</Button>
         <Working on={busy === "check"}>Reading your letter. This takes a few seconds.</Working>
         <div aria-live="polite">{found && <>
-          <p className="flex gap-2 text-sm font-semibold">{!found.notes.length && <CircleCheck aria-hidden className="size-5 shrink-0" />}{found.verdict}</p>
+          <p className="flex gap-2 text-sm font-semibold">{!found.notes.length && !left.length && <CircleCheck aria-hidden className="size-5 shrink-0" />}{!left.length ? found.verdict : found.notes.length ? "Fix these, then fill in what's left." : "The wording is fine, but it isn't finished."}</p>
+          {left.length > 0 && <p className="mt-1 text-sm">Still to fill in: {left.join(", ")}.</p>}
           {found.notes.length > 0 && <ol className="mt-3 grid gap-2.5">{found.notes.map((n, i) => (
             <li key={i} className="rounded-control border-2 border-ink p-3 text-sm">
               <p className="font-semibold">{n.problem}</p>

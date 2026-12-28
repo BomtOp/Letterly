@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Files, House, Landmark, LayoutTemplate, LogOut, Menu as MenuIcon, PenLine, Search, Settings, Shapes, Stamp, UserRound } from "lucide-react";
 import { Jump } from "./jump";
 import { Backers } from "./backers";
@@ -35,6 +35,8 @@ const GROUPS = [
 type Who = { name: string; role: Role };
 const Count = ({ n }: { n: number }) => n ? <span className="tnum ml-auto grid h-5 min-w-5 place-items-center rounded-full border-2 border-ink bg-trouble px-1 text-xs font-extrabold text-ink" aria-label={`${n} waiting for you`}>{n > 99 ? "99+" : n}</span> : null;
 
+/** The search shortcut, as this person's own keyboard writes it. */
+const Keys = () => useSyncExternalStore(() => () => {}, () => (/Mac|iP(hone|ad)/.test(navigator.platform) ? "⌘ K" : "Ctrl K"), () => "Ctrl K");
 export function Shell({ me, waiting, college: short, maker, ai, children }: { ai: boolean; me: Who; waiting: number; college: string; maker: Maker | null; children: React.ReactNode }) {
   const path = usePathname(), router = useRouter();
   // A page fetched early can be older than a letter that was just being written.
@@ -54,7 +56,7 @@ export function Shell({ me, waiting, college: short, maker, ai, children }: { ai
       <aside className="panel fixed inset-y-4 left-4 hidden w-60 flex-col overflow-y-auto px-3 pb-3 pt-6 lg:flex">
         <div className="flex items-center justify-between pl-2.5"><Link href="/home" className="w-fit rounded-md"><Wordmark /></Link><ThemeButton className="-my-2" /></div>
         <Button asChild variant="lead" className="mx-1 mb-3.5 mt-6"><WarmLink href="/documents/new"><PenLine />New document</WarmLink></Button>
-        <button type="button" onClick={() => setSeek(true)} aria-keyshortcuts="Control+K Meta+K" className="mx-1 mb-1 flex h-10.5 items-center gap-3 rounded-control border-2 border-ink bg-surface px-3 text-left font-semibold text-mute hover:bg-sand-soft"><Search aria-hidden className="size-[19px]" strokeWidth={2.1} />Search<kbd aria-hidden className="ml-auto rounded-md border-2 border-line px-1.5 font-sans text-xs font-bold">Ctrl K</kbd></button>
+        <button type="button" onClick={() => setSeek(true)} aria-keyshortcuts="Control+K Meta+K" className="mx-1 mb-1 flex h-10.5 items-center gap-3 rounded-control border-2 border-ink bg-surface px-3 text-left font-semibold text-mute hover:bg-sand-soft"><Search aria-hidden className="size-[19px]" strokeWidth={2.1} />Search<kbd aria-hidden className="ml-auto rounded-md border-2 border-line px-1.5 font-sans text-xs font-bold"><Keys /></kbd></button>
         <nav aria-label="Main" className="grid gap-1">
           {groups.map((g) => <div key={g.name} role="group" aria-label={g.name} className="grid gap-0.5"><p aria-hidden className="px-3 pb-0.5 pt-3 text-[13px] font-bold text-mute">{g.name}</p>{g.links.map(({ href, label, icon: Icon }) => (
             <WarmLink key={href} href={href} aria-current={on(href) ? "page" : undefined}
