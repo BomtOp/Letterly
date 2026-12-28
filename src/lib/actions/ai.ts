@@ -120,7 +120,7 @@ const begin = action(z.object({ description: describe }), async (p, me) => {
   const { data: heads } = await supabase.from("letterheads").select("id, layout").or(t.letterhead_id ? `id.eq.${t.letterhead_id}` : "is_default.eq.true");
   const { data, error } = await supabase.from("documents").insert({
     template_id: t.id, title: pick.title.trim().slice(0, 200) || t.name, content: t.content, plain_text: "", field_values: sound(got, fields), layout: mergeLayout(heads?.[0]?.layout, t.layout) as unknown as Json,
-    letterhead_id: heads?.[0]?.id ?? null, doc_date: today(), department_id: t.department_id ?? me.department_id, club_id: t.club_id ?? (["club_head", "student"].includes(me.role) ? me.club_id : null),
+    letterhead_id: heads?.[0]?.id ?? null, doc_date: today(), department_id: t.department_id ?? me.department_id, club_id: t.club_id ?? me.club_id,
   } as never).select("id").single();
   check(error, "The document couldn't be started. Try again.");
   return data!.id;

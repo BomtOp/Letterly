@@ -1,7 +1,9 @@
 "use server";
+import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { action, check, type Result } from "@/lib/action";
+import { action, check, Problem, type Result } from "@/lib/action";
 import { adminDb, db } from "@/lib/supabase/server";
 import { localPath } from "@/lib/utils";
 
@@ -21,6 +23,16 @@ export async function signIn(input: { email: string; password: string; next?: st
   const { error } = await (await db()).auth.signInWithPassword(p.data);
   if (error) return { ok: false, error: said(error.code) };
   redirect(localPath(input.next));
+}
+/** Sends someone to Google. They come back to /auth/callback, signed in. */
+export async function continueWithGoogle(input: { next?: string }): Promise<Result> {
+  const h = await headers(), host = h.get("x-forwarded-host") ?? h.get("host");
+  const back = new URL("/auth/callback", `${h.get("x-forwarded-proto") ?? "http"}://${host}`);
+  back.searchParams.set("next", localPath(typeof input?.next === "string" ? input.next : undefined));
+  // Supabase only sends people back to addresses on its own list, so a made-up host goes nowhere.
+  const { data, error } = await (await db()).auth.signInWithOAuth({ provider: "google", options: { redirectTo: back.href, skipBrowserRedirect: true, queryParams: { prompt: "select_account" } } });
+  if (error || !data.url) return { ok: false, error: "Google sign-in isn't answering. Try again in a minute." };
+  redirect(data.url);
 }
 /** Works once, while nobody has an account. After that people are added under Settings. */
 export async function setUp(input: { name: string; email: string; password: string }): Promise<Result> {
@@ -56,3 +68,11 @@ const profile = action(z.object({ full_name: short.min(2, "Enter your full name.
   check(error);
 });
 export async function saveProfile(input: Parameters<typeof profile>[0]) { return profile(input); }
+
+/** Opens or closes the door to people from outside the college. */
+const opening = action(z.object({ open: z.boolean() }), async (p, me) => {
+  if (me.role !== "super_admin") throw new Problem("Only a Super Admin can change who can join.");
+  check((await (await db()).from("institution").update({ open_signup: p.open }).eq("id", true).select("id").single()).error);
+  revalidatePath("/", "layout");
+});
+export async function setOpenSignup(input: { open: boolean }) { return opening(input); }

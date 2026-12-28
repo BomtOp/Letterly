@@ -1,4 +1,6 @@
 /** Who may do what, checked against a real local database: `npx supabase start`, then `npm test`. */
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/database.types";
@@ -47,14 +49,14 @@ describe.skipIf(!local)("who may do what", () => {
     expect(r.error).not.toBeNull(); // Supabase hides the database's reason, so check that no account came of it.
     expect((await admin.from("profiles").select("id").ilike("email", `x-${tag}@test.example`)).data).toEqual([]);
   });
-  it("lets two clubs share a letter, but never writes for a club on its own that isn't yours", async () => {
+  it("lets anyone write with any club's logo, and two clubs share a letter", async () => {
     const clubs = ok(await admin.from("clubs").insert([{ name: `A ${tag}`, code: `A${tag}` }, { name: `B ${tag}`, code: `B${tag}` }]).select("id"))!.map((c) => c.id);
     ok(await admin.from("profiles").update({ club_id: clubs[0] }).eq("id", ids.student).select("id"));
     const set = async (p: { club_id?: string | null; club2_id?: string | null }) => ok(await as.student.from("documents").update(p).eq("id", doc).select("club2_id, context").single())!;
     expect((await set({ club2_id: clubs[1] })).club2_id).toBeNull();
     const both = await set({ club_id: clubs[0], club2_id: clubs[1] });
     expect(both.context).toMatchObject({ club: { name: `A ${tag}` }, club2: { name: `B ${tag}` } });
-    expect((await as.student.from("documents").update({ club_id: clubs[1] }).eq("id", doc)).error).not.toBeNull();
+    expect((await set({ club_id: clubs[1] })).context).toMatchObject({ club: { name: `B ${tag}` } });
     expect((await set({ club_id: null })).club2_id).toBeNull();
     ok(await admin.from("clubs").delete().in("id", clubs).select("id"));
   });
@@ -70,6 +72,63 @@ describe.skipIf(!local)("who may do what", () => {
     await to("The Dean");
     expect((await as.student.rpc("restore_version", { p_document: own, p_version: kept })).error).toBeNull();
     expect((await admin.from("documents").select("recipient_to").eq("id", own).single()).data).toEqual({ recipient_to: "The Principal" });
+  });
+  describe("someone who signs up with Google", () => {
+    const email = `guest-${tag.toLowerCase()}@test.example`;
+    // Writes the row as the sign-in service does when someone comes back from Google. Its admin calls can't stand in: they always say "email" first.
+    const join = (address: string, provider: string) => {
+      const box = execFileSync("docker", ["ps", "--filter", "name=supabase_db_", "--format", "{{.Names}}"]).toString().split("\n")[0], id = randomUUID();
+      const q = `insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, recovery_token, email_change, email_change_token_new)
+        values ('00000000-0000-0000-0000-000000000000', '${id}', 'authenticated', 'authenticated', '${address}', extensions.crypt('test-password-1', extensions.gen_salt('bf')), now(), '{"provider":"${provider}"}', '{"full_name":"Guest","role":"super_admin","provider":"google"}', now(), now(), '', '', '', '')`;
+      try { execFileSync("docker", ["exec", "-i", box, "psql", "-U", "postgres", "-qv", "ON_ERROR_STOP=1"], { input: q, stdio: "pipe" }); return id; } catch (e) { return String((e as { stderr?: Buffer }).stderr ?? e); }
+    };
+    let was = false, guest: Db, shared = "", letter = "";
+    beforeAll(async () => {
+      was = ok(await admin.from("institution").select("open_signup").single())!.open_signup;
+      shared = ok(await admin.from("templates").insert({ name: `G ${tag}`, category: "leave", collection: "student", content: { type: "doc", content: [] }, allowed_roles: ["member"] } as never).select("id").single())!.id;
+      ok(await admin.from("people").insert({ name: `P ${tag}`, designation: "Dean", category: "dean" } as never).select("id"));
+    });
+    afterAll(async () => {
+      await admin.from("institution").update({ open_signup: was }).eq("id", true);
+      await admin.from("documents").delete().eq("template_id", shared); await admin.from("templates").delete().eq("id", shared); await admin.from("people").delete().eq("name", `P ${tag}`);
+    });
+    it("is turned away until a Super Admin opens the door", async () => {
+      ok(await admin.from("institution").update({ open_signup: false }).eq("id", true).select("id"));
+      expect(join(email, "google")).toContain("Ask an administrator");
+      expect((await as.hod.from("institution").update({ open_signup: true }).eq("id", true).select("id")).data ?? []).toEqual([]);
+      expect(ok(await as.root.from("institution").update({ open_signup: true }).eq("id", true).select("open_signup"))).toEqual([{ open_signup: true }]);
+      expect(join(`mail-${email}`, "email")).toContain("Ask an administrator");
+      ids.guest = join(email, "google");
+      expect(ok(await admin.from("profiles").select("role, full_name").eq("id", ids.guest).single())).toEqual({ role: "member", full_name: "Guest" });
+      guest = as.guest = createClient(url, pub, { auth: { persistSession: false } });
+      expect((await guest.auth.signInWithPassword({ email, password: "test-password-1" })).error).toBeNull();
+    });
+    it("can use the college's header, every club and any department", async () => {
+      const club = ok(await admin.from("clubs").insert({ name: `C ${tag}`, code: `C${tag}` }).select("id").single())!.id;
+      letter = ok(await guest.from("documents").insert({ template_id: shared, title: "Mine", content: { type: "doc", content: [] } } as never).select("id").single())!.id;
+      const { context } = ok(await guest.from("documents").update({ club_id: club, department_id: dept }).eq("id", letter).select("context").single())!;
+      expect(context).toMatchObject({ club: { name: `C ${tag}` }, department: { name: `T ${tag}` } });
+      expect(ok(await guest.from("institution").select("id"))).toHaveLength(1);
+      ok(await admin.from("documents").update({ club_id: null }).eq("id", letter).select("id")); ok(await admin.from("clubs").delete().eq("id", club).select("id"));
+    });
+    it("sees nobody's letters, nobody's details and no approval routes", async () => {
+      expect(ok(await guest.from("profiles").select("id"))).toEqual([{ id: ids.guest }]);
+      expect(ok(await guest.from("documents").select("id"))).toEqual([{ id: letter }]);
+      for (const x of ["people", "approval_chains", "approvals", "document_versions", "signed_copies", "document_files"] as const) expect((await guest.from(x).select("*")).data ?? []).toEqual([]);
+      expect(ok(await guest.from("assets").select("id").in("kind", ["photo", "signature"]))).toEqual([]);
+      expect((await as.student.from("documents").select("id").eq("id", letter)).data).toEqual([]);
+    });
+    it("can't send for approval, promote themselves, use AI or fill the database", async () => {
+      expect((await guest.rpc("submit_document", { p_document: letter })).error).not.toBeNull();
+      expect((await admin.from("documents").select("status").eq("id", letter).single()).data).toEqual({ status: "draft" });
+      await guest.from("profiles").update({ role: "super_admin" } as never).eq("id", ids.guest);
+      expect((await guest.rpc("set_profile_access", { p_id: ids.guest, p_role: "super_admin", p_department_id: null as never, p_club_id: null as never, p_active: true })).error).not.toBeNull();
+      expect((await admin.from("profiles").select("role").eq("id", ids.guest).single()).data).toEqual({ role: "member" });
+      expect((await guest.rpc("take_ai_turn", { p_daily_limit: 50 })).data).toBe(false);
+      const one = { template_id: shared, title: "More", content: { type: "doc", content: [] } };
+      expect((await guest.from("documents").insert(Array.from({ length: 49 }, () => one) as never)).error).toBeNull();
+      expect((await guest.from("documents").insert(one as never)).error?.message).toContain("50 letters");
+    });
   });
   it("shows nothing to someone who isn't signed in", async () => {
     const anon = createClient<Database>(url, pub);

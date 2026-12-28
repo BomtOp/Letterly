@@ -2,7 +2,17 @@
 
 Every document. Effortlessly.
 
-A private writing desk for one college: letters, permissions, circulars, certificates and event reports, on the official letterhead, as PDF or Word. It is built for a small group. Nobody can sign up; the administrator adds each person.
+A private writing desk for one college: letters, permissions, circulars, certificates and event reports, on the official letterhead, as PDF or Word. The administrator adds the people at the college. If a Super Admin turns it on, anyone else can join with Google as a member: they can use the college header, every club's logo and the shared templates, and they see only their own letters.
+
+## Let people join with Google
+
+1. In [Google Cloud](https://console.cloud.google.com/auth/overview), set up the Google Auth Platform with an External audience, and publish the app.
+2. Create a client of the type Web application. Its origin is your site's address, and its redirect address is `https://<your project>.supabase.co/auth/v1/callback`.
+3. In Supabase, open Authentication, Sign In / Providers, Google, and paste the client ID and secret.
+4. Under Authentication, URL Configuration, set the Site URL to your site's address and add `https://<your site>/**` to the redirect list.
+5. In letterly, open Settings, People, and turn on "Anyone can join with Google".
+
+The Google button appears on the sign-in page within a minute of step 3.
 
 ## Run it on your computer
 

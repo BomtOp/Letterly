@@ -15,7 +15,7 @@ import { readImage } from "@/lib/images";
 import { getMe, type Profile } from "@/lib/session";
 import { adminDb, db } from "@/lib/supabase/server";
 import { today } from "@/lib/utils";
-import { isOffice } from "@/lib/words";
+import { isMember, isOffice } from "@/lib/words";
 
 type Patch = Database["public"]["Tables"]["documents"]["Update"];
 const id = z.uuid("That document can't be found.");
@@ -31,7 +31,7 @@ const create = action(z.object({ template_id: id, title: z.string().trim().max(2
   const { data, error } = await supabase.from("documents").insert({
     template_id: t.id, title: p.title || t.name, content: t.content, plain_text: "",
     layout: json(mergeLayout(head?.layout, t.layout)), letterhead_id: head?.id ?? null, doc_date: today(),
-    department_id: t.department_id ?? me.department_id, club_id: t.club_id ?? (["club_head", "student"].includes(me.role) ? me.club_id : null),
+    department_id: t.department_id ?? me.department_id, club_id: t.club_id ?? me.club_id,
   } as never).select("id").single();
   check(error, "The document couldn't be started. Try again.");
   return data!.id;
@@ -127,7 +127,7 @@ const duplicate = action(z.object({ id }), async (p, me) => {
   const { data, error } = await supabase.from("documents").insert({
     template_id: d.template_id, title: `${d.title} (copy)`.slice(0, 200), content: json(content), plain_text: d.plain_text,
     field_values: d.field_values, layout: d.layout, recipient_id: d.recipient_id, recipient_to: d.recipient_to, letterhead_id: d.letterhead_id, doc_date: today(),
-    department_id: mine ? d.department_id : me.department_id, club_id: mine || (me.role !== "student" && me.role !== "club_head") || d.club_id === me.club_id ? d.club_id : null, club2_id: d.club2_id,
+    department_id: mine || isMember(me.role) ? d.department_id : me.department_id, club_id: d.club_id, club2_id: d.club2_id,
   } as never).select("id").single();
   check(error);
   fresh();
@@ -148,6 +148,14 @@ const remove = action(z.object({ id }), async (p) => {
 });
 export async function deleteDocument(i: { id: string }) { return remove(i); }
 
+/** Storage is shared by everyone, so someone from outside the college gets a fair share of it and no more. */
+async function room(me: Profile) {
+  if (!isMember(me.role)) return;
+  const admin = adminDb(), mine = { count: "exact", head: true } as const;
+  const [a, b] = await Promise.all([admin.from("document_files").select("id, documents!inner(owner_id)", mine).eq("documents.owner_id", me.id), admin.from("signed_copies").select("id, documents!inner(owner_id)", mine).eq("documents.owner_id", me.id)]);
+  if (a.error || b.error || (a.count ?? 0) + (b.count ?? 0) >= 60) throw new Problem("Your letters hold 60 pictures and scans, which is the most one member can keep. Delete a letter you no longer need.");
+}
+
 /** Add a photograph to a draft. The picture goes in the document's own private folder. */
 export async function addPhoto(form: FormData): Promise<Result<{ id: string; path: string; w: number; h: number; url: string }>> {
   try {
@@ -159,6 +167,7 @@ export async function addPhoto(form: FormData): Promise<Result<{ id: string; pat
     if (!(file instanceof File)) throw new Problem("Choose a picture first.");
     const admin = adminDb();
     const { count } = await admin.from("document_files").select("id", { count: "exact", head: true }).eq("document_id", docId);
+    await room(me);
     if ((count ?? 0) >= 40) throw new Problem("A document can hold 40 photographs.");
     const img = await readImage(file, "enclosure");
     const path = `${docId}/${randomUUID()}.jpg`;
@@ -188,6 +197,7 @@ export async function addSignedCopy(form: FormData): Promise<Result> {
     if (!(file instanceof File) || !file.size) throw new Problem("Choose a scan or a photo first.");
     const admin = adminDb();
     const { count } = await admin.from("signed_copies").select("id", { count: "exact", head: true }).eq("document_id", docId);
+    await room(me);
     if ((count ?? 0) >= 10) throw new Problem("A letter can keep 10 signed copies.");
     const raw = file.size <= 8 * 1024 * 1024 ? Buffer.from(await file.arrayBuffer()) : null;
     const pdf = raw?.subarray(0, 5).toString("latin1") === "%PDF-";

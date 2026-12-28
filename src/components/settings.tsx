@@ -9,13 +9,14 @@ import { Dialog } from "./ui/dialog";
 import { Field, Input } from "./ui/field";
 import { Select } from "./ui/select";
 import { addPersonAccount, deleteChain, deleteUnit, renewPassword, saveChain, saveClub, saveCollege, saveDepartment, setAccess } from "@/lib/actions/library";
+import { setOpenSignup } from "@/lib/actions/account";
 import type { College, Profile } from "@/lib/context";
 import { ROLES, type Role } from "@/lib/words";
 
 type Step = { name: string; role: Role | null; scope: "department" | "club" | "college"; profile_id: string | null };
 export type Chain = { id: string; name: string; is_default: boolean; steps: Step[] };
 type Tab = "college" | "departments" | "routes" | "people";
-const roleOptions = Object.entries(ROLES).map(([value, label]) => ({ value, label }));
+const roleOptions = Object.entries(ROLES).filter(([r]) => r !== "member").map(([value, label]) => ({ value, label }));
 
 export function SettingsView({ tab, college, chains, accounts, me }: { tab: Tab; college: College; chains: Chain[]; accounts: Profile[]; me: Profile }) {
   const router = useRouter();
@@ -143,8 +144,10 @@ function People({ accounts, college, me }: { accounts: Profile[]; college: Colle
   const line = (a: Profile) => [ROLES[a.role], college.clubs.find((c) => c.id === a.club_id)?.name ?? college.departments.find((c) => c.id === a.department_id)?.code].filter(Boolean).join(", ");
   return (
     <>
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-4"><p className="max-w-[56ch] text-mute">Only people listed here can open letterly. Add someone, then pass them their starting password.</p>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-4"><p className="max-w-[56ch] text-mute">{college.institution.open_signup ? "People who join with Google appear here as members. Give someone at the college their role under Manage." : "Only people listed here can open letterly. Add someone, then pass them their starting password."}</p>
         <Button variant="solid" onClick={() => setEdit({ email: "", full_name: "", role: "student", department_id: me.department_id ?? college.departments[0]?.id ?? null, club_id: null, active: true })}><Plus />Add someone</Button></div>
+      <div className="panel mb-5 px-5 py-4"><Toggle label="Anyone can join with Google" checked={college.institution.open_signup} onChange={async (open) => { const r = await setOpenSignup({ open }); if (r.ok) toast(open ? "Anyone can join now" : "Nobody new can join now"); else toast.error(r.error); }} />
+        <p className="mt-1 max-w-[64ch] text-sm text-mute">Members can use the college header, every club logo and the shared templates. They see only their own letters, never the directory, and they can&rsquo;t send letters for approval.</p></div>
       <ul className="panel divide-y divide-line overflow-hidden">{accounts.map((a) => (
         <li key={a.id} className="flex items-center gap-3.5 px-5 py-3"><Avatar name={a.full_name || a.email} className={a.active ? "" : "opacity-45"} /><div className="min-w-0 flex-1"><b className="block truncate">{a.full_name || a.email}{a.id === me.id && <span className="font-normal text-mute"> (you)</span>}</b><span className="block truncate text-sm text-mute">{a.active ? line(a) : "Closed"}<span className="max-sm:hidden">, {a.email}</span></span></div>
           <Button size="sm" onClick={() => setEdit({ id: a.id, email: a.email, full_name: a.full_name, role: a.role, department_id: a.department_id, club_id: a.club_id, active: a.active })}>Manage</Button></li>
@@ -152,7 +155,7 @@ function People({ accounts, college, me }: { accounts: Profile[]; college: Colle
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)} title={edit?.id ? edit.full_name || edit.email : "Add someone"} description={edit?.id ? edit.email : undefined}>
         {edit && <form onSubmit={save} className="grid gap-4 pb-2">
           {!edit.id && <><Field label="Full name">{(p) => <Input {...p} required maxLength={120} value={edit.full_name} onChange={(e) => setEdit({ ...edit, full_name: e.target.value })} />}</Field><Field label="Email" hint="They sign in with this. Nothing is sent to it.">{(p) => <Input {...p} type="email" required value={edit.email} onChange={(e) => setEdit({ ...edit, email: e.target.value })} />}</Field></>}
-          <Field label="Role">{(p) => <Select {...p} value={edit.role} onChange={(role) => setEdit({ ...edit, role: role as Role })} options={[{ value: "student", label: "Student", note: "Writes letters" }, { value: "club_head", label: "Club Head", note: "Writes for a club, and reviews its letters" }, { value: "faculty", label: "Faculty", note: "Writes letters, notices and reports" }, { value: "hod", label: "HOD", note: "Reviews and issues for a department" }, { value: "management", label: "Management", note: "Reviews and issues for the college" }, { value: "super_admin", label: "Super Admin", note: "Everything, including people and settings" }]} />}</Field>
+          <Field label="Role">{(p) => <Select {...p} value={edit.role} onChange={(role) => setEdit({ ...edit, role: role as Role })} options={[{ value: "member", label: "Member", note: "From outside: only their own letters" }, { value: "student", label: "Student", note: "Writes letters" }, { value: "club_head", label: "Club Head", note: "Writes for a club, and reviews its letters" }, { value: "faculty", label: "Faculty", note: "Writes letters, notices and reports" }, { value: "hod", label: "HOD", note: "Reviews and issues for a department" }, { value: "management", label: "Management", note: "Reviews and issues for the college" }, { value: "super_admin", label: "Super Admin", note: "Everything, including people and settings" }]} />}</Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Department" optional>{(p) => <Select {...p} none="None" value={edit.department_id ?? ""} onChange={(v) => setEdit({ ...edit, department_id: v || null })} options={college.departments.map((d) => ({ value: d.id, label: d.name }))} />}</Field>
             <Field label="Club" optional>{(p) => <Select {...p} none="None" value={edit.club_id ?? ""} onChange={(v) => setEdit({ ...edit, club_id: v || null })} options={college.clubs.map((d) => ({ value: d.id, label: d.name }))} />}</Field>
