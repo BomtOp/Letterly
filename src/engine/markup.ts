@@ -1,4 +1,4 @@
-import { BUILT_IN, isBuiltIn } from "./fields";
+import { isBuiltIn } from "./fields";
 import type { DocContent, Mark, Node, TemplateField } from "./types";
 
 /**
@@ -114,4 +114,3 @@ export const fieldKeys = (doc: DocContent): string[] => {
   doc.content.forEach(walk);
   return [...keys];
 };
-export const BUILT_IN_KEYS = Object.keys(BUILT_IN);

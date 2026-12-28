@@ -53,21 +53,21 @@ export function Shell({ me, waiting, college: short, maker, ai, children }: { ai
   return (
     <div className="min-h-dvh lg:pl-68">
       <a href="#main" className="sr-only z-80 rounded-lg bg-ink px-4 py-2 text-surface focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
-      <aside className="panel fixed inset-y-4 left-4 hidden w-60 flex-col overflow-y-auto px-3 pb-3 pt-6 lg:flex">
+      <aside className="panel fixed inset-y-4 left-4 hidden w-60 flex-col px-3 pb-3 pt-6 lg:flex">
         <div className="flex items-center justify-between pl-2.5"><Link href="/home" className="w-fit rounded-md"><Wordmark /></Link><ThemeButton className="-my-2" /></div>
-        <Button asChild variant="lead" className="mx-1 mb-3.5 mt-6"><WarmLink href="/documents/new"><PenLine />New document</WarmLink></Button>
-        <button type="button" onClick={() => setSeek(true)} aria-keyshortcuts="Control+K Meta+K" className="mx-1 mb-1 flex h-10.5 items-center gap-3 rounded-control border-2 border-ink bg-surface px-3 text-left font-semibold text-mute hover:bg-sand-soft"><Search aria-hidden className="size-[19px]" strokeWidth={2.1} />Search<kbd aria-hidden className="ml-auto rounded-md border-2 border-line px-1.5 font-sans text-xs font-bold"><Keys /></kbd></button>
-        <nav aria-label="Main" className="grid gap-1">
-          {groups.map((g) => <div key={g.name} role="group" aria-label={g.name} className="grid gap-0.5"><p aria-hidden className="px-3 pb-0.5 pt-3 text-[13px] font-bold text-mute">{g.name}</p>{g.links.map(({ href, label, icon: Icon }) => (
+        <Button asChild variant="lead" className="mx-1 mb-3.5 mt-6 shrink-0 [@media(max-height:800px)]:mb-3 [@media(max-height:800px)]:mt-4"><WarmLink href="/documents/new"><PenLine />New document</WarmLink></Button>
+        <button type="button" onClick={() => setSeek(true)} aria-keyshortcuts="Control+K Meta+K" className="mx-1 mb-1 flex h-10.5 shrink-0 items-center gap-3 rounded-control border-2 border-ink bg-surface px-3 text-left font-semibold text-mute hover:bg-sand-soft"><Search aria-hidden className="size-[19px]" strokeWidth={2.1} />Search<kbd aria-hidden className="ml-auto rounded-md border-2 border-line px-1.5 font-sans text-xs font-bold"><Keys /></kbd></button>
+        <nav aria-label="Main" className="-mx-1 grid min-h-0 flex-1 content-start gap-1 overflow-y-auto overscroll-contain px-1 pb-1">
+          {groups.map((g) => <div key={g.name} role="group" aria-label={g.name} className="grid gap-0.5"><p aria-hidden className="px-3 pb-0.5 pt-3 text-[13px] [@media(max-height:800px)]:pt-1.5 font-bold text-mute">{g.name}</p>{g.links.map(({ href, label, icon: Icon }) => (
             <WarmLink key={href} href={href} aria-current={on(href) ? "page" : undefined}
-              className={cn("flex h-10 items-center gap-3 rounded-control border-2 border-transparent px-3 font-bold text-ink transition-colors duration-100 hover:bg-sand-soft hover:text-ink", on(href) && "border-ink bg-sand text-ink hover:bg-sand")}>
+              className={cn("flex h-10 items-center gap-3 rounded-control border-2 border-transparent px-3 [@media(max-height:800px)]:h-9 font-bold text-ink transition-colors duration-100 hover:bg-sand-soft hover:text-ink", on(href) && "border-ink bg-sand text-ink hover:bg-sand")}>
               <Icon className="size-[19px]" strokeWidth={2.1} />{label}{href === "/approvals" && <Count n={waiting} />}
             </WarmLink>
           ))}</div>)}
         </nav>
-        <div className="mx-1 mb-3 mt-auto flex items-center gap-2 pt-4"><Backers of={maker} plain className="h-10 gap-1.5" /></div>
+        <div className="mx-1 mb-3 flex shrink-0 items-center gap-2 pt-2 [@media(max-height:720px)]:hidden"><Backers of={maker} plain className="h-10 gap-1.5" /></div>
         <Menu align="start" trigger={
-          <button className="flex items-center gap-3 rounded-control p-2 text-left transition-colors hover:bg-sand-soft">
+          <button className="flex shrink-0 items-center gap-3 rounded-control p-2 text-left transition-colors hover:bg-sand-soft">
             <Avatar name={me.name} className="size-9" /><span className="min-w-0 leading-tight"><b className="block truncate text-sm">{me.name}</b><span className="block truncate text-[13px] text-mute">{ROLES[me.role]}{short && !isMember(me.role) && `, ${short}`}</span></span>
           </button>}>{out}</Menu>
       </aside>

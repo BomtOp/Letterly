@@ -32,7 +32,7 @@ export function LetterheadEditor({ id, start, college, people, me, date }: { id?
     if (!id) router.replace(`/letterheads/${r.data}`); else router.refresh();
   };
   return (
-    <div className="flex h-dvh flex-col bg-surface">
+    <div className="relative flex h-dvh flex-col overflow-clip bg-surface">
       <header className="flex h-16 shrink-0 items-center gap-2 border-b-[2.5px] border-ink bg-surface pl-2 pr-3 sm:gap-3 sm:pl-3">
         <Button asChild variant="ghost" size="icon"><Link href="/brand" aria-label="Back to brand"><ArrowLeft /></Link></Button>
         <input aria-label="Letterhead name" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} className="h-9 min-w-0 flex-1 truncate rounded-lg border border-transparent px-2 text-[17px] font-bold outline-none hover:border-line focus:border-ink lg:max-w-md" />

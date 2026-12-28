@@ -4,7 +4,7 @@ import { useEditorState, type Editor } from "@tiptap/react";
 import { toast } from "sonner";
 import { CircleCheck, Sparkles, SpellCheck } from "lucide-react";
 import { Section } from "./layout-panel";
-import { Describe, HOWS, useAsk, usePassage, Working } from "../ai";
+import { Describe, HOWS, tellLearned, useAsk, usePassage, Working } from "../ai";
 import { Button } from "../ui/button";
 import { Field, Input } from "../ui/field";
 import { plain } from "@/engine/clean";
@@ -72,7 +72,7 @@ export function WritePanel({ id, editor, fields, values, onValues, onShow, ready
     <>
       <Section title="Describe it">
         <Describe id={id} fields={fields} onValues={onValues}>
-          {(about, going, go, needs) => <Button size="sm" busy={going === "write"} disabled={!!going || about.trim().length < 8} onClick={() => go("write", () => writeLetter({ id, description: about, content: json() }), (d) => { editor!.commands.setContent(d.content, { emitUpdate: true }); needs(d.missing); toast("Written. Check every fact before you send it.", { action: undo }); })}>Rewrite the whole letter</Button>}
+          {(about, going, go, needs) => <Button size="sm" busy={going === "write"} disabled={!!going || about.trim().length < 8} onClick={() => go("write", () => writeLetter({ id, description: about, content: json() }), (d) => { editor!.commands.setContent(d.content, { emitUpdate: true }); needs(d.missing); toast("Written. Check every fact before you send it.", { action: undo }); tellLearned(d.learned); })}>Rewrite the whole letter</Button>}
         </Describe>
       </Section>
       <Section title="Check it">

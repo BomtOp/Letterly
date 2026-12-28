@@ -73,7 +73,7 @@ export function TemplateEditor({ start, initial, college, people, chains, me }: 
   };
   const roles = keysOf(ROLES);
   return (
-    <div className="flex h-dvh flex-col bg-surface">
+    <div className="relative flex h-dvh flex-col overflow-clip bg-surface">
       <header className="flex h-16 shrink-0 items-center gap-2 border-b-[2.5px] border-ink bg-surface pl-2 pr-3 sm:gap-3 sm:pl-3">
         <Button asChild variant="ghost" size="icon"><Link href="/templates" aria-label="Back to templates"><ArrowLeft /></Link></Button>
         <input aria-label="Template name" value={s.name} maxLength={120} onChange={(e) => put({ name: e.target.value })} className="h-9 min-w-0 flex-1 truncate rounded-lg border border-transparent px-2 text-[17px] font-bold tracking-[-0.012em] outline-none hover:border-line focus:border-ink lg:max-w-md" />
@@ -86,7 +86,7 @@ export function TemplateEditor({ start, initial, college, people, chains, me }: 
           <div role="tablist" aria-label="Template tools" className="hidden h-12 shrink-0 items-center gap-1 border-b border-line px-3 lg:flex">
             {(["questions", "layout", "settings"] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cn("h-8.5 flex-1 rounded-[9px] text-sm font-bold capitalize text-mute hover:text-ink", (tab === t || (tab === "page" && t === "questions")) && "bg-sand text-ink shadow-[inset_0_0_0_2px_var(--ink)] hover:bg-sand")}>{t}</button>)}
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="relative min-h-0 flex-1 overflow-y-auto">
             {(tab === "questions" || tab === "page") && (
               <div className="p-5">
                 <p className="mb-4 text-sm text-mute">Whoever uses this template answers these. Each answer goes wherever you place its blank on the page.</p>

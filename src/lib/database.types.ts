@@ -391,6 +391,11 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"memories": {
+                  Row: { created_at: string; fact: string; id: string; names: string[]; profile_id: string }
+                  Insert: { created_at?: string; fact: string; id?: string; names?: string[]; profile_id?: string }
+                  Update: { created_at?: string; fact?: string; id?: string; names?: string[]; profile_id?: string }
+                  Relationships: [{ foreignKeyName: "memories_profile_id_fkey"; columns: ["profile_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] }]
                 },"signed_copies": {
                   Row: {
                     "added_by": string | null,"added_by_name": string,"created_at": string,"document_id": string,"id": string,"name": string,"path": string

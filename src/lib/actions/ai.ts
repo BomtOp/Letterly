@@ -10,32 +10,34 @@ import { ask } from "@/lib/ai";
 import type { Json } from "@/lib/database.types";
 import { getDocument, toData } from "@/lib/documents";
 import { picked } from "@/lib/pick";
+import { learn, LESSON, lesson, open, writer } from "@/lib/remember";
 import { db } from "@/lib/supabase/server";
 import { today } from "@/lib/utils";
 import { CATEGORIES } from "@/lib/words";
 
 const describe = z.string().trim().min(8, "Say a little more about what you need.").max(4000, "Keep the description under 4,000 characters.");
 const answers = z.object({ values: z.array(z.object({ key: z.string(), value: z.string() })), missing: z.array(z.string()) });
+const lessons = answers.extend(lesson);
 const wrap = (s: string) => `<writer>\n${s.replace(/<\/?writer>/gi, "")}\n</writer>`;
 
-/** Models are poor at working out weekdays, so the next two weeks are spelled out. */
+/** Models are poor at working out weekdays, so the last week and the next two are spelled out. */
 const calendar = () => {
   const t = Date.parse(today()), on = (n: number) => { const d = new Date(t + n * 864e5); return `${d.toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" })} ${d.toISOString().slice(0, 10)}`; };
-  return `Today is ${on(0)}. The days after it: ${Array.from({ length: 14 }, (_, i) => on(i + 1)).join(", ")}.`;
+  return `Today is ${on(0)}. The week before it: ${Array.from({ length: 7 }, (_, i) => on(i - 7)).join(", ")}. The days after it: ${Array.from({ length: 14 }, (_, i) => on(i + 1)).join(", ")}.`;
 };
 const questions = (fields: TemplateField[]) => fields.map((f) => `- ${f.key} (${f.type}${f.options?.length ? `; one of: ${f.options.join(" | ")}` : ""}${f.required ? "; required" : ""}): ${f.label}${f.hint ? `. Example: ${f.hint}` : ""}`).join("\n");
 const FILL = `Fill in the blanks of a template from the writer's description. Return a value only for blanks the description really answers.
-Dates are YYYY-MM-DD, times are HH:MM in 24 hours, numbers are digits only. Text blanks sit in the middle of a sentence, so give a phrase without a full stop.
+Dates are YYYY-MM-DD, times are HH:MM in 24 hours, numbers are digits only. Text blanks sit in the middle of a sentence, so give a phrase without a full stop. Write the name of an event as a title, such as "Web Workshop".
 Textarea blanks are full paragraphs in formal English: expand the writer's notes into clear sentences without adding facts. You may use "- item" lists and blank lines between paragraphs in them.
-Work out days such as "tomorrow" or "next Friday" from the list of days: take the first one that comes after today. When something happens on one day and the blanks ask for a first and a last day, use that day for both.
+Work out days such as "yesterday", "last Friday", "tomorrow" or "next Friday" from the lists of days: the nearest one before today for the past, the nearest one after today for the future. When something happens on one day and the blanks ask for a first and a last day, use that day for both.
 Say only what the writer told you. Never add that equipment, rooms, funds, food, staff or any other help is needed, or what people will learn or gain, unless the writer said so. One short sentence is better than padding.
 List every required blank you could not fill under "missing", using its label.`;
 
 /** Keep only answers that fit the question they are for. */
-function sound(got: z.output<typeof answers>, fields: TemplateField[]): Values {
+function sound(got: z.output<typeof answers>, fields: TemplateField[], tell: (s: string) => string): Values {
   const out: Values = {};
   for (const { key, value } of got.values) {
-    const f = fields.find((x) => x.key === key), v = value.replace(/\{\{[^}]*\}\}/g, "").trim();
+    const f = fields.find((x) => x.key === key), v = tell(value).replace(/\{\{[^}]*\}\}/g, "").trim();
     if (!f || !v) continue;
     if (f.type === "date" && Number.isNaN(Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ""))) continue;
     if (f.type === "time" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) continue;
@@ -55,8 +57,9 @@ const fill = action(z.object({ id: z.uuid(), description: describe }), async (p,
   const d = await draft(p.id, me.id);
   const fields = d.fields as unknown as TemplateField[];
   if (!fields.length) throw new Problem("This template has no blanks to fill. Use Write it for me instead.");
-  const got = await ask("answers", answers, FILL, `${calendar()} Document: ${d.title} (${CATEGORIES[d.category]}).\nBlanks:\n${questions(fields)}\n\n${wrap(p.description)}`);
-  return { values: sound(got, fields), missing: got.missing.slice(0, 12) };
+  const w = await writer(me, p.description, d.id);
+  const got = await ask("answers", lessons, `${FILL}\n${LESSON}`, `${calendar()} Document: ${w.hide(d.title)} (${CATEGORIES[d.category]}).\nBlanks:\n${questions(fields)}\n\n${w.about}\n\n${wrap(w.hide(p.description))}`);
+  return { values: sound(got, fields, w.tell), missing: got.missing.map(w.tell).slice(0, 12), learned: await learn(me, got, p.description, w.tell) };
 });
 export async function fillBlanks(i: Parameters<typeof fill>[0]) { return fill(i); }
 
@@ -71,14 +74,15 @@ const poster = action(z.instanceof(FormData), async (form, me) => {
   const fields = d.fields as unknown as TemplateField[];
   if (!fields.length) throw new Problem("This template has no blanks to fill.");
   const dataUrl = `data:${file.type};base64,${Buffer.from(await file.arrayBuffer()).toString("base64")}`;
+  const w = await writer(me, notes);
   const got = await ask(
     "answers",
     answers,
     `${FILL}\nRead all event details carefully from the attached event poster image (title, date, time, venue, speaker, qualifications, organiser, theme) together with any extra notes from the writer.`,
-    `${calendar()} Document: ${d.title} (${CATEGORIES[d.category]}).\nBlanks:\n${questions(fields)}${notes ? `\n\nExtra notes:\n${wrap(notes)}` : ""}`,
+    `${calendar()} Document: ${w.hide(d.title)} (${CATEGORIES[d.category]}).\nBlanks:\n${questions(fields)}\n\n${w.about}${notes ? `\n\nExtra notes:\n${wrap(w.hide(notes))}` : ""}`,
     dataUrl,
   );
-  return { values: sound(got, fields), missing: got.missing.slice(0, 12) };
+  return { values: sound(got, fields, w.tell), missing: got.missing.map(w.tell).slice(0, 12) };
 });
 export async function fillFromPoster(f: FormData) { return poster(f); }
 
@@ -87,18 +91,16 @@ const write = action(z.object({ id: z.uuid(), description: describe, content: z.
   const d = await draft(p.id, me.id);
   const fields = d.fields as unknown as TemplateField[];
   const now = received(p.content);
-  const got = await ask("letter", z.object({ letter: z.string(), missing: z.array(z.string()) }),
-    `Rewrite the whole document to do what the writer describes. ${markupHelp}\nKeep the opening block (date, recipient), the "Subject:" line, the closing and the signature exactly where they belong, with their {{blanks}}. Change only the words in between, and the subject.`,
-    `${calendar()} Document: ${CATEGORIES[d.category]}.\nBlanks you may use: ${[...new Set([...fieldKeys(now), ...fields.map((f) => f.key)])].map((k) => `{{${k}}}`).join(" ")}\n\nThe document now:\n${toMarkup(now)}\n\nWhat the writer wants:\n${wrap(p.description)}`);
-  const content = keepPhotos(parseMarkup(got.letter, fields, true), now);
-  return { content, missing: got.missing.slice(0, 12) };
+  const w = await writer(me, p.description, d.id);
+  const got = await ask("letter", z.object({ letter: z.string(), missing: z.array(z.string()), ...lesson }),
+    `Rewrite the whole document to do what the writer describes. ${markupHelp}\nKeep the opening block (date, recipient), the "Subject:" line, the closing and the signature exactly where they belong, with their {{blanks}}. Change only the words in between, and the subject.\n${LESSON}`,
+    `${calendar()} Document: ${CATEGORIES[d.category]}.\nBlanks you may use: ${[...new Set([...fieldKeys(now), ...fields.map((f) => f.key), "sender.name", "sender.department"])].map((k) => `{{${k}}}`).join(" ")}\n\nThe document now:\n${w.hide(toMarkup(now))}\n\n${w.about}\n\nWhat the writer wants:\n${wrap(w.hide(p.description))}`);
+  const content = keepPhotos(parseMarkup(w.page(got.letter), fields, true), now);
+  return { content, missing: got.missing.map(w.tell).slice(0, 12), learned: await learn(me, got, p.description, w.tell) };
 });
 const keepPhotos = (next: DocContent, old: DocContent): DocContent => ({ type: "doc", content: [...next.content, ...old.content.filter((n) => n.type === "photo")] });
 export async function writeLetter(i: Parameters<typeof write>[0]) { return write(i); }
 
-/** Answers that say who somebody is, or how to reach them, never leave letterly. */
-const PRIVATE = /name|roll|phone|mobile|contact|e-?mail|address|coordinator|student|member|organi[sz]er|speaker|guest|prepared|register|\bid\b/i;
-const open = (f: TemplateField) => /^(event|event_name)$/.test(f.key) || !PRIVATE.test(`${f.key} ${f.label}`);
 const known = (fields: TemplateField[], v: Values, skip?: string) => fields.filter((f) => f.key !== skip && open(f) && v[f.key]?.trim()).map((f) => `- ${f.label}: ${v[f.key].trim().slice(0, 1500)}`).join("\n");
 const given = z.record(z.string(), z.string().max(20000));
 
@@ -107,9 +109,10 @@ const answer = action(z.object({ id: z.uuid(), key: z.string().max(80), values: 
   if (f?.type !== "textarea") throw new Problem("That can't be written for you.");
   const notes = p.values[p.key]?.trim(), facts = known(fields, p.values, p.key);
   if (!notes && !facts) throw new Problem("Answer a few of the short questions first, or write a line or two of notes here, so there's something to go on.");
+  const w = await writer(me, `${d.title} ${notes ?? ""}`, d.id);
   const got = await ask("answer", z.object({ text: z.string() }), `Write the answer to one question in a college document. ${notes ? "Turn the writer's notes into clear, complete sentences, and keep every fact in them." : "Base it only on the other answers, and keep it short where they say little."} Never add needs, numbers, aims or results that nobody mentioned. At most 140 words, unless the question asks for a list, in which case use "- item" lines. No heading and no {{blanks}}.`,
-    `Document: ${d.title} (${CATEGORIES[d.category]}).\nQuestion: ${f.label}${f.hint ? `. Example: ${f.hint}` : ""}\nOther answers:\n${facts || "None yet"}${notes ? `\n\nNotes:\n${wrap(notes)}` : ""}`);
-  return got.text.replace(/\{\{[^}]*\}\}/g, "").trim();
+    `${w.about}\n\nDocument: ${w.hide(d.title)} (${CATEGORIES[d.category]}).\nQuestion: ${f.label}${f.hint ? `. Example: ${f.hint}` : ""}\nOther answers:\n${w.hide(facts) || "None yet"}${notes ? `\n\nNotes:\n${wrap(w.hide(notes))}` : ""}`);
+  return w.tell(got.text).replace(/\{\{[^}]*\}\}/g, "").trim();
 });
 export async function writeAnswer(i: Parameters<typeof answer>[0]) { return answer(i); }
 
@@ -117,13 +120,14 @@ export type Note = { where: string; quote: string; problem: string; fix: string 
 const look = action(z.object({ id: z.uuid(), content: z.unknown(), values: given }), async (p, me) => {
   const d = await draft(p.id, me.id), fields = d.fields as unknown as TemplateField[], page = toMarkup(cleanContent(p.content)).slice(0, 14000);
   const own = fields.filter((f) => (f.type === "text" || f.type === "textarea") && open(f) && p.values[f.key]?.trim());
+  const w = await writer(me);
   const got = await ask("check", z.object({ verdict: z.string(), notes: z.array(z.object({ where: z.string(), quote: z.string(), problem: z.string(), fix: z.string() })) }),
     `Proofread a document before it is sent. List only real problems, the most serious first, at most 8: wrong grammar or spelling, a tone unfit for the reader, dates or facts that disagree with each other, something the reader would need and can't find. If it is good, return no notes.
 For each: "where" is "page" for the document itself or the key of the answer it is in; "quote" is the shortest exact copy of the words at fault, or empty if something is missing; "problem" is one plain sentence; "fix" is the exact words to put in place of the quote, or empty if only the writer can know them. Never put a {{blank}} in a quote. An unfilled {{blank}} on the page is not a problem.
 "verdict" is one short sentence on whether it is ready.`,
-    `${calendar()} Document: ${CATEGORIES[d.category]}.\n\nPage:\n${wrap(page)}\n\nAnswers that go in its blanks:\n${own.map((f) => `[${f.key}] ${f.label}:\n${wrap(p.values[f.key].slice(0, 6000))}`).join("\n") || "None"}`);
+    `${calendar()} Document: ${CATEGORIES[d.category]}.\n\nPage:\n${wrap(w.hide(page))}\n\nAnswers that go in its blanks:\n${own.map((f) => `[${f.key}] ${f.label}:\n${wrap(w.hide(p.values[f.key].slice(0, 6000)))}`).join("\n") || "None"}`);
   const bare = page.replace(/\*\*/g, "");
-  const notes: Note[] = got.notes.slice(0, 8).flatMap((n) => {
+  const notes: Note[] = got.notes.slice(0, 8).map((n) => ({ where: n.where, quote: w.tell(n.quote), problem: w.tell(n.problem), fix: w.tell(n.fix) })).flatMap((n) => {
     const at = own.find((f) => f.key === n.where), quote = n.quote.replace(/\*\*/g, "").trim(), there = quote && (at ? p.values[at.key].includes(quote) : bare.includes(quote));
     if (!n.problem.trim() || quote === n.fix.trim() && quote) return [];
     return [{ where: at?.key ?? "page", quote: there ? quote : "", problem: n.problem.trim(), fix: there && !/\{\{/.test(n.fix) ? n.fix.replace(/\*\*/g, "").trim() : "" }];
@@ -150,38 +154,42 @@ const HOW = {
   shorter: "Say the same in about half the words. Keep every fact.",
   clearer: "Rewrite it so that it is clearer and flows better. Keep every fact.",
 } as const;
-const edit = action(z.object({ text: z.string().trim().min(2, "Select some text first.").max(8000, "Select a shorter passage."), how: z.enum(["grammar", "formal", "shorter", "clearer", "ask"]), wish: z.string().trim().max(500).optional() }), async (p) => {
+const edit = action(z.object({ text: z.string().trim().min(2, "Select some text first.").max(8000, "Select a shorter passage."), how: z.enum(["grammar", "formal", "shorter", "clearer", "ask"]), wish: z.string().trim().max(500).optional() }), async (p, me) => {
   if (p.how === "ask" && !p.wish) throw new Problem("Say what you'd like changed.");
+  const w = await writer(me);
   const got = await ask("passage", z.object({ text: z.string() }), `Edit a passage from a letter. ${p.how === "ask" ? "Do what the writer's request says, within the rules above." : HOW[p.how]} Keep **bold**, lists and {{blanks}} as they are. Return only the edited passage.`,
-    `${p.how === "ask" ? `Request:\n${wrap(p.wish!)}\n\n` : ""}Passage:\n${wrap(p.text)}`);
-  return got.text.trim();
+    `${w.about}\n\n${p.how === "ask" ? `Request:\n${wrap(w.hide(p.wish!))}\n\n` : ""}Passage:\n${wrap(w.hide(p.text))}`);
+  return w.page(got.text).trim();
 });
 export async function editText(i: Parameters<typeof edit>[0]) { return edit(i); }
 
 const subject = action(z.object({ id: z.uuid(), content: z.unknown() }), async (p, me) => {
   await draft(p.id, me.id);
-  const got = await ask("subjects", z.object({ subjects: z.array(z.string()) }), `Suggest three subject lines for this letter, each under 14 words, without the word "Subject". Use {{blanks}} where a fact belongs.`, wrap(toMarkup(cleanContent(p.content)).slice(0, 8000)));
-  return got.subjects.map((s) => s.replace(/^subject:\s*/i, "").trim()).filter(Boolean).slice(0, 3);
+  const w = await writer(me);
+  const got = await ask("subjects", z.object({ subjects: z.array(z.string()) }), `Suggest three subject lines for this letter, each under 14 words, without the word "Subject". Use {{blanks}} where a fact belongs.`, wrap(w.hide(toMarkup(cleanContent(p.content)).slice(0, 8000))));
+  return got.subjects.map((s) => w.page(s).replace(/^subject:\s*/i, "").trim()).filter(Boolean).slice(0, 3);
 });
 export async function suggestSubjects(i: Parameters<typeof subject>[0]) { return subject(i); }
 
 const begin = action(z.object({ description: describe }), async (p, me) => {
   const supabase = await db();
-  const { data: templates } = await supabase.from("templates").select("*").eq("archived", false).contains("allowed_roles", [me.role]);
+  const [w, { data: templates }, { data: clubs }] = await Promise.all([writer(me, p.description), supabase.from("templates").select("*").eq("archived", false).contains("allowed_roles", [me.role]), supabase.from("clubs").select("id, name").order("created_at")]);
   if (!templates?.length) throw new Problem("There are no templates your role can use yet.");
-  const pick = await ask("choice", z.object({ template: z.string(), title: z.string() }), `Choose the template that fits what the writer needs, by its number. Asking to hold an event for people, such as a workshop, talk, contest or fest, needs the event permission letter when there is one; a general permission letter is for using a room, staying late and the like. Answer with the digits alone, such as "3". Give the document a short file name of at most 8 words, using only facts from the description.`,
-    `${templates.map((t, i) => `${i + 1}. ${t.name}: ${t.description}`).join("\n")}\n\n${wrap(p.description)}`);
+  const pick = await ask("choice", z.object({ template: z.string(), title: z.string(), club: z.string(), to: z.string() }), `Choose the template that fits what the writer needs, by its number. Asking to hold an event for people, such as a workshop, talk, contest or fest, needs the event permission letter when there is one; a general permission letter is for using a room, staying late and the like. Answer with the digits alone, such as "3". Give the document a short file name of at most 8 words, using only facts from the description. "club" is the club the writer says it is from, or their own club when they say "our club", copied from the list of clubs, or empty. "to" is the post it is addressed to, such as "The Principal", only if the writer says so, or empty; never a person's name.`,
+    `${templates.map((t, i) => `${i + 1}. ${t.name}: ${t.description}`).join("\n")}\n\nClubs:\n${clubs?.map((c) => `- ${c.name}`).join("\n") || "None"}\n\n${w.about}\n\n${wrap(w.hide(p.description))}`);
   const t = picked(templates, pick.template);
   if (!t) console.error("ai: no template matches", JSON.stringify(pick.template.slice(0, 80)));
   if (!t) throw new Problem("Nothing in the library matches that. Pick a template yourself, then ask for help inside it.");
   const fields = t.fields as unknown as TemplateField[];
-  const got = fields.length ? await ask("answers", answers, FILL, `${calendar()} Document: ${t.name}.\nBlanks:\n${questions(fields)}\n\n${wrap(p.description)}`) : { values: [], missing: [] };
+  const got = await ask("answers", lessons, `${FILL}\n${LESSON}`, `${calendar()} Document: ${t.name}.\nBlanks:\n${questions(fields) || "None"}\n\n${w.about}\n\n${wrap(w.hide(p.description))}`);
+  // Before the letter is made, so it already carries what was just learned.
+  const learned = await learn(me, got, p.description, w.tell);
   const { data: heads } = await supabase.from("letterheads").select("id, layout").or(t.letterhead_id ? `id.eq.${t.letterhead_id}` : "is_default.eq.true");
   const { data, error } = await supabase.from("documents").insert({
-    template_id: t.id, title: pick.title.trim().slice(0, 200) || t.name, content: t.content, plain_text: "", field_values: sound(got, fields), layout: mergeLayout(heads?.[0]?.layout, t.layout) as unknown as Json,
-    letterhead_id: heads?.[0]?.id ?? null, doc_date: today(), department_id: t.department_id ?? me.department_id, club_id: t.club_id ?? me.club_id,
+    template_id: t.id, title: w.tell(pick.title).trim().slice(0, 200) || t.name, content: t.content, plain_text: "", field_values: sound(got, fields, w.tell), layout: mergeLayout(heads?.[0]?.layout, t.layout) as unknown as Json,
+    letterhead_id: heads?.[0]?.id ?? null, doc_date: today(), department_id: t.department_id ?? me.department_id, club_id: t.club_id ?? (pick.club.trim() ? clubs?.find((c) => c.name.toLowerCase() === pick.club.trim().toLowerCase())?.id : null) ?? me.club_id, recipient_to: w.tell(pick.to).trim().slice(0, 160),
   } as never).select("id").single();
   check(error, "The document couldn't be started. Try again.");
-  return data!.id;
+  return { id: data!.id, learned };
 });
 export async function startFromDescription(i: Parameters<typeof begin>[0]) { return begin(i); }

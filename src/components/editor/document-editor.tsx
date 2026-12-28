@@ -27,7 +27,7 @@ import { Menu, MenuItem, MenuLine } from "../ui/menu";
 import { Select } from "../ui/select";
 import { addMark, mergeLayout } from "@/engine/layout";
 import { copyFields, copyValues } from "@/engine/copies";
-import { missing, resolveField } from "@/engine/fields";
+import { missing, resolveField, spoken, unnamed } from "@/engine/fields";
 import { nextSpots, photoSize, spotOf, textWidth } from "@/engine/photos";
 import { fieldKeys } from "@/engine/markup";
 import type { Copies, DocContent, DocumentData, Layout, TemplateField, Values } from "@/engine/types";
@@ -152,8 +152,9 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
   };
 
   const left = missing(data, needsRecipient);
-  const need = initial.fields.filter((f) => f.required).length + (needsRecipient ? 1 : 0);
-  const done = fieldsDone(initial.fields, values) + (needsRecipient && data.context.recipient ? 1 : 0);
+  const named = spoken(content), nameless = unnamed(data);
+  const need = initial.fields.filter((f) => f.required).length + (needsRecipient ? 1 : 0) + named.length;
+  const done = fieldsDone(initial.fields, values) + (needsRecipient && data.context.recipient ? 1 : 0) + named.length - nameless.length;
   const mine = [...new Set(fieldKeys(content))].filter((k) => k.startsWith("sender.") && !resolveField(k, data).text);
   const uses = (g: string) => fieldKeys(content).some((k) => k.startsWith(g));
   const photoCount = content.content.filter((n) => n.type === "photo").length;
@@ -161,10 +162,15 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
   const tabs = TABS;
   const goTo = onPick, addValues = (v: Values) => setValues((old) => { const next = { ...old, ...v }; change({ values: next }); return next; });
   const checkIt = () => { setAsk(null); setTab("write"); setCheck((n) => n + 1); };
-  const first = needsRecipient && !data.context.recipient ? { key: "recipient.name", label: "Who it’s addressed to" } : initial.fields.find((f) => f.required && !copies?.keys.includes(f.key) && !values[f.key]?.trim());
+  const first = needsRecipient && !data.context.recipient ? { key: "recipient.name", label: "Who it’s addressed to" } : nameless.length ? { key: `${nameless[0]}.name`, label: nameless[0] === "club" ? "Which club" : "Which department" } : initial.fields.find((f) => f.required && !copies?.keys.includes(f.key) && !values[f.key]?.trim());
   const partners = college.clubs.filter((c) => c.id !== pick.club_id), partner = partners.find((c) => c.id === pick.club2_id);
   const needReviewer = !!unstaffed;
   const alone = needReviewer || isMember(me.role); // Nobody to send it to, so the PDF is the way out.
+
+  const clubField = <>
+                {clubs.length > 0 && <Field label="Club" optional={!named.includes("club")} error={checked && nameless.includes("club") ? "This letter names the club, so pick one." : undefined} hint={layout.marks.some((m) => m.slot === "club") ? "Its logo goes at the top of the letter." : undefined}>{(p) => <div data-group="club"><Select {...p} value={pick.club_id ?? ""} none="No club" onChange={(v) => onClubs({ club_id: v || null })} options={clubs.map((c) => ({ value: c.id, label: c.name }))} /></div>}</Field>}
+                {pick.club_id && partners.length > 0 && <Field label="Together with" optional hint={partner && !partner.logo_asset_id ? `${partner.name} has no logo yet. Add it under Logos.` : "For a letter from two clubs. Both names and logos go on it."}>{(p) => <Select {...p} value={pick.club2_id ?? ""} none="No other club" onChange={(v) => onClubs({ club2_id: v || null })} options={partners.map((c) => ({ value: c.id, label: c.name }))} />}</Field>}
+  </>;
 
   const tryDownload = async (kind: "pdf" | "docx" | "print") => {
     // The window has to open now, or the browser treats it as a pop-up.
@@ -228,7 +234,7 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
 
   const saved = state === "saved" ? <><Check className="size-4" />Saved</> : state === "saving" ? <><LoaderCircle className="size-4 animate-spin" />Saving</> : <button onClick={() => void flush()} className="flex items-center gap-1.5 font-semibold text-danger"><CloudOff className="size-4" />Not saved. Try again</button>;
   return (
-    <div className="flex h-dvh flex-col bg-surface">
+    <div className="relative flex h-dvh flex-col overflow-clip bg-surface">
       <header className="flex h-16 shrink-0 items-center gap-2 border-b-[2.5px] border-ink bg-surface pl-2 pr-3 sm:gap-3 sm:pl-3">
         <Button asChild variant="ghost" className="shrink-0 px-2.5"><WarmLink href="/documents"><ArrowLeft aria-hidden /><span className="max-md:sr-only"><span className="sr-only">Back to </span>Documents</span></WarmLink></Button><span aria-hidden className="h-6 w-0.5 shrink-0 rounded-full bg-line max-md:hidden" />
         <input aria-label="Document name" value={title} maxLength={200} onChange={(e) => { setTitle(e.target.value); if (e.target.value.trim()) change({ title: e.target.value }); }} onBlur={() => { if (!title.trim()) setTitle(initial.title); }}
@@ -259,7 +265,7 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
               return <button key={t.id} role="tab" aria-selected={on} onClick={() => setTab(t.id)} className={cn("h-8.5 flex-1 rounded-[9px] px-2 text-sm font-semibold text-mute hover:text-ink", on && "bg-sand text-ink shadow-[inset_0_0_0_2px_var(--ink)] hover:bg-sand")}>{t.label}</button>;
             })}
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="relative min-h-0 flex-1 overflow-y-auto">
             {changes && <div className="m-4 mb-0 flex gap-3 rounded-[16px] border-2 border-ink bg-sand-soft p-4"><TriangleAlert className="mt-0.5 size-5 shrink-0" /><p className="text-sm"><b className="block">{changes.who} asked for changes</b>{changes.text}</p></div>}
             <div hidden={tab !== "fill" && tab !== "page"}>
               <div className="grid gap-4.5 p-5">
@@ -272,7 +278,9 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
                   <div className="mt-3 grid gap-3"><Describe id={id} fields={initial.fields} onValues={addValues} rows={3} /></div></details>}
                 {(needsRecipient || uses("recipient.")) && <Field label="To" error={checked && needsRecipient && !data.context.recipient ? "Say who this is addressed to." : undefined}>{(p) => <div data-group="recipient">{people.length
                   ? <PersonPicker {...p} people={people} photos={photos} departments={college.departments} value={pick.recipient_id} none={needsRecipient ? undefined : "Nobody"} typed={pick.recipient_to} onTyped={(recipient_to) => setPicked({ recipient_id: null, recipient_to })} onChange={(recipient_id) => setPicked({ recipient_id, recipient_to: "" })} />
-                  : <Input {...p} value={pick.recipient_to} maxLength={160} placeholder="The Principal" onChange={(e) => setPicked({ recipient_to: e.target.value })} />}</div>}</Field>}
+                  : <Input {...p} value={pick.recipient_to} maxLength={160} placeholder="The Principal" onChange={(e) => setPicked({ recipient_to: e.target.value })} />}
+                  {!data.context.recipient && <div role="group" aria-label="Common choices" className="mt-2 flex flex-wrap gap-1.5">{["The Principal", "The Head of the Department", "The Director"].map((x) => <button key={x} type="button" onClick={() => setPicked({ recipient_id: null, recipient_to: x })} className="rounded-[10px] border-2 border-ink bg-surface px-2.5 py-1 text-[13px] font-semibold hover:bg-sand-soft">{x}</button>)}</div>}</div>}</Field>}
+                {named.includes("club") && clubField}
                 {copyFields(initial.fields).length > 0 && <CopiesCard copies={copies} onEdit={() => setListing(true)} onRemove={() => onCopies(null)} />}
                 {initial.fields.map((f: TemplateField) => copies?.keys.includes(f.key) ? <Field key={f.key} label={f.label}>{(p) => <Input {...p} disabled value={`${values[f.key] || "Empty"}${copies.rows.length > 1 ? `, and ${copies.rows.length - 1} more on the list` : ""}`} />}</Field> : <FieldInput key={f.key} f={f} value={values[f.key] ?? ""} onChange={(v) => setValue(f.key, v)} ai={ai} write={() => writeAnswer({ id, key: f.key, values })} bad={checked && f.required && !values[f.key]?.trim()} />)}
                 {uses("photos") && <div className="rounded-[16px] border-2 border-ink bg-sand-soft p-4">
@@ -282,9 +290,8 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
                   <input ref={pictures} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={(e) => { void addPhotos([...(e.target.files ?? [])], true); e.target.value = ""; }} />
                 </div>}
                 <Field label="Date on the letter">{(p) => <Input {...p} data-field="date" type="date" value={date} onChange={(e) => { if (!e.target.value) return; setDate(e.target.value); change({ date: e.target.value }); }} />}</Field>
-                {clubs.length > 0 && <Field label="Club" optional hint={layout.marks.some((m) => m.slot === "club") ? "Its logo goes at the top of the letter." : undefined}>{(p) => <div data-group="club"><Select {...p} value={pick.club_id ?? ""} none="No club" onChange={(v) => onClubs({ club_id: v || null })} options={clubs.map((c) => ({ value: c.id, label: c.name }))} /></div>}</Field>}
-                {pick.club_id && partners.length > 0 && <Field label="Together with" optional hint={partner && !partner.logo_asset_id ? `${partner.name} has no logo yet. Add it under Logos.` : "For a letter from two clubs. Both names and logos go on it."}>{(p) => <Select {...p} value={pick.club2_id ?? ""} none="No other club" onChange={(v) => onClubs({ club2_id: v || null })} options={partners.map((c) => ({ value: c.id, label: c.name }))} />}</Field>}
-                {(isOffice(me.role) || isMember(me.role)) && college.departments.length > 0 && <Field label="Department" optional>{(p) => <div data-group="department"><Select {...p} value={pick.department_id ?? ""} none="No department" onChange={(v) => setPicked({ department_id: v || null })} options={college.departments.map((c) => ({ value: c.id, label: c.name }))} /></div>}</Field>}
+                {!named.includes("club") && clubField}
+                {(isOffice(me.role) || isMember(me.role)) && college.departments.length > 0 && <Field label="Department" optional={!named.includes("department")}>{(p) => <div data-group="department"><Select {...p} value={pick.department_id ?? ""} none="No department" onChange={(v) => setPicked({ department_id: v || null })} options={college.departments.map((c) => ({ value: c.id, label: c.name }))} /></div>}</Field>}
                 {mine.length > 0 && <p className="rounded-control bg-sand-soft p-3.5 text-sm">This letter also uses {mine.map((k) => resolveField(k, data).label.toLowerCase()).join(", ")}. <Link href="/account" className="font-semibold underline underline-offset-4">Add it to your details</Link></p>}
               </div>
             </div>

@@ -27,10 +27,14 @@ export function Polish({ text, onDone, label, write }: { text: string; onDone: (
     onDone(r.data);
     toast(how === "write" ? "Written. Check it says what happened." : "Rewritten", { action: { label: "Undo", onClick: () => onDone(text) } });
   };
+  const has = text.trim().length > 1;
+  const face = (go?: () => void) => <button type="button" onClick={go} disabled={busy || (!write && !has)} aria-busy={busy || undefined} className="flex min-h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[9px] border-2 border-ink bg-field-say px-2 text-[13px] font-bold hover:bg-sand-soft disabled:opacity-40">{busy ? <LoaderCircle aria-hidden className="size-3.5 animate-spin" /> : <Sparkles aria-hidden className="size-3.5" />}{busy ? "Writing" : has ? "Improve" : "Write for me"}<span className="sr-only">: {label}</span></button>;
+  // With nothing written yet there is only one thing to do, so one press does it.
+  if (!has) return face(write && (() => void run("write")));
   return (
-    <Menu trigger={<button type="button" disabled={busy || (!write && text.trim().length < 2)} aria-busy={busy || undefined} className="flex min-h-7 items-center gap-1.5 rounded-[9px] border-2 border-ink bg-field-say px-2 text-[13px] font-bold hover:bg-sand-soft disabled:opacity-40">{busy ? <LoaderCircle aria-hidden className="size-3.5 animate-spin" /> : <Sparkles aria-hidden className="size-3.5" />}{busy ? "Writing" : text.trim() ? "Improve" : "Write for me"}<span className="sr-only">: {label}</span></button>}>
-      {write && <MenuItem onSelect={() => run("write")}>{text.trim() ? "Turn my notes into full sentences" : "Write it from my other answers"}</MenuItem>}
-      {text.trim().length > 1 && <><MenuItem onSelect={() => run("grammar")}>Fix grammar</MenuItem><MenuItem onSelect={() => run("formal")}>More formal</MenuItem><MenuItem onSelect={() => run("clearer")}>Clearer</MenuItem><MenuItem onSelect={() => run("shorter")}>Shorter</MenuItem></>}
+    <Menu trigger={face()}>
+      {write && <MenuItem onSelect={() => run("write")}>Turn my notes into full sentences</MenuItem>}
+      <MenuItem onSelect={() => run("grammar")}>Fix grammar</MenuItem><MenuItem onSelect={() => run("formal")}>More formal</MenuItem><MenuItem onSelect={() => run("clearer")}>Clearer</MenuItem><MenuItem onSelect={() => run("shorter")}>Shorter</MenuItem>
     </Menu>
   );
 }

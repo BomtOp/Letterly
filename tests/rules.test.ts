@@ -208,6 +208,14 @@ describe.skipIf(!local)("who may do what", () => {
     const id = ok(await as.student.from("documents").insert({ template_id: template, title: "Three", content: { type: "doc", content: [] } } as never).select("id").single())!.id;
     expect((await as.student.rpc("document_abilities", { p_document: id })).data).toMatchObject({ edit: true, unstaffed: "Principal" });
   });
+  it("keeps what is remembered to the writer alone", async () => {
+    const mine = ok(await as.student.from("memories").insert({ fact: "Likes short letters." }).select("id").single())!.id;
+    expect((await as.student.from("memories").insert({ fact: "likes short letters." })).error?.code).toBe("23505");
+    expect((await as.student.from("memories").insert({ fact: "Planted on someone else.", profile_id: ids.mate })).error).not.toBeNull();
+    for (const who of ["mate", "hod", "root"]) { expect((await as[who].from("memories").select("id")).data).toEqual([]); await as[who].from("memories").delete().eq("id", mine); }
+    expect((await as.student.from("memories").select("fact")).data).toEqual([{ fact: "Likes short letters." }]);
+    ok(await as.student.from("memories").delete().eq("id", mine).select("id"));
+  });
   it("shuts out a closed account straight away", async () => {
     expect((await as.boss.from("documents").select("id")).data).toEqual([]);
   });

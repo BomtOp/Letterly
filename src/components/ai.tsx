@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
@@ -9,6 +10,8 @@ import { Textarea } from "./ui/field";
 import { parseMarkup, toMarkup } from "@/engine/markup";
 import type { Node, TemplateField, Values } from "@/engine/types";
 import { editText, fillBlanks, fillFromPoster, startFromDescription } from "@/lib/actions/ai";
+import { forget } from "@/lib/actions/memory";
+import type { Learned } from "@/lib/remember";
 import { shrink } from "@/lib/shrink";
 
 export type Went<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -25,21 +28,30 @@ export function useAsk() {
 }
 export const Working = ({ on, children = "Writing. This takes a few seconds." }: { on: boolean; children?: string }) => <p role="status" className={on ? "text-sm font-semibold" : "sr-only"}>{on ? children : ""}</p>;
 /** What leaves letterly, said where somebody is about to send it. */
-export const Kept = ({ className }: { className?: string }) => <p className={className ?? "text-[13px] leading-snug text-mute"}>What you type here goes to Google&rsquo;s AI, so leave out phone and roll numbers. Read what it writes before you send it.</p>;
+export const Kept = ({ className }: { className?: string }) => <p className={className ?? "text-[13px] leading-snug text-mute"}>What you type goes to Google&rsquo;s AI, with what letterly remembers about you and your letters. The name, roll number, phone and email in your details stay here and are put in afterwards. Leave out other people&rsquo;s. Read it before you send it.</p>;
+
+const NAMED = { designation: "designation", year_section: "year and section", roll_no: "roll number", phone: "phone number" } as const;
+/** Says what was just remembered, with a way to take it back. */
+export function tellLearned(l: Learned) {
+  const keys = Object.keys(l.details) as (keyof typeof NAMED)[];
+  if (!keys.length && !l.facts.length) return;
+  toast([...(keys.length ? [`Saved your ${keys.map((k) => NAMED[k]).join(", ")}.`] : []), ...(l.facts.length ? [`I'll remember: ${l.facts.map((f) => f.fact).join(" ")}`] : [])].join(" "), { duration: 10000, action: { label: "Undo", onClick: () => void forget({ ids: l.facts.map((f) => f.id), details: keys }).then((r) => (r.ok ? toast("Forgotten") : toast.error(r.error))) } });
+}
 
 const IDEAS = ["Permission for a one-day coding workshop in Seminar Hall 2 next Friday, 60 students", "On duty for six of us at a two-day hackathon next month", "A report on yesterday's guest lecture about cloud computing"];
 /** Say it in your own words, and the right template opens with its blanks filled. */
-export function AskBox({ start = "", autoFocus }: { start?: string; autoFocus?: boolean }) {
+export function AskBox({ start = "", autoFocus, as, lacks = [] }: { start?: string; autoFocus?: boolean; /** Who it writes as. */ as?: string; /** Details that would save typing. */ lacks?: string[] }) {
   const router = useRouter(), id = useId(), box = useRef<HTMLTextAreaElement>(null);
   const [about, setAbout] = useState(start);
   const [leaving, setLeaving] = useState(false);
   const { busy, run } = useAsk();
   const on = !!busy || leaving, short = about.trim().length < 8;
-  const go = () => { if (!short && !on) void run("start", () => startFromDescription({ description: about }), (d) => { setLeaving(true); toast("Your draft is ready. Check the dates, then fill in what's left."); router.push(`/documents/${d}`); }); };
+  const go = () => { if (!short && !on) void run("start", () => startFromDescription({ description: about }), (d) => { setLeaving(true); toast("Your draft is ready. Check the dates, then fill in what's left."); tellLearned(d.learned); router.push(`/documents/${d.id}`); }); };
   return (
     <form className="panel !bg-field-say p-5 sm:p-6" onSubmit={(e) => { e.preventDefault(); go(); }}>
       <label htmlFor={id} className="flex items-center gap-2 font-loud text-[26px] tracking-[0.025em]"><Sparkles aria-hidden className="size-5" />Say what you need</label>
-      <p id={`${id}-how`} className="mt-1 font-medium">Letterly picks the template and fills in what you&rsquo;ve told it.</p>
+      <p id={`${id}-how`} className="mt-1 font-medium">Letterly picks the template and fills in what it knows about you.</p>
+      {as && <p className="mt-1 text-sm font-medium">Writing as <b>{as}</b>. <Link href="/account" className="font-bold underline underline-offset-4">{lacks.length ? `Add your ${lacks.join(", ")} once` : "What it remembers"}</Link></p>}
       <Textarea ref={box} id={id} aria-describedby={`${id}-how`} autoFocus={autoFocus} value={about} readOnly={on} onChange={(e) => setAbout(e.target.value)} rows={3} maxLength={4000} className="mt-3 text-base"
         placeholder="What it's for, when, where and how many people" onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); go(); } }} />
       {!about && <ul aria-label="Examples" className="mt-3 flex flex-wrap gap-2">{IDEAS.map((x) => <li key={x}><button type="button" onClick={() => { setAbout(x); box.current?.focus(); }} className="rounded-[14px] border-2 border-ink bg-surface px-3 py-1.5 text-left text-sm font-semibold hover:bg-sand-soft">{x}</button></li>)}</ul>}
@@ -66,7 +78,7 @@ export function Describe({ id, fields, onValues, children, rows = 4 }: { id: str
     <>
       <Textarea aria-label="Describe what you need" value={about} onChange={(e) => setAbout(e.target.value)} rows={rows} maxLength={4000} placeholder="A two-day web workshop on 21 and 22 August in Seminar Hall 2, about 60 students, 10 to 4" />
       <div className="flex flex-wrap gap-2">
-        {fields.length > 0 && <Button variant="solid" size="sm" busy={busy === "fill"} disabled={!!busy || about.trim().length < 8} onClick={() => run("fill", () => fillBlanks({ id, description: about }), (d) => filled(d, "Nothing in that matched a blank."))}>Fill in the blanks</Button>}
+        {fields.length > 0 && <Button variant="solid" size="sm" busy={busy === "fill"} disabled={!!busy || about.trim().length < 8} onClick={() => run("fill", () => fillBlanks({ id, description: about }), (d) => { filled(d, "Nothing in that matched a blank."); tellLearned(d.learned); })}>Fill in the blanks</Button>}
         {fields.length > 0 && <Button size="sm" busy={busy === "poster"} disabled={!!busy} onClick={() => poster.current?.click()}>{busy !== "poster" && <ImagePlus aria-hidden />}Read from a poster</Button>}
         {children?.(about, busy, run, setAsks)}
       </div>

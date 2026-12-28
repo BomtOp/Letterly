@@ -20,26 +20,18 @@ export async function loadFont(key: DocumentData["layout"]["font"]) {
   if (key === "figtree") await Promise.all([import("@fontsource/figtree/400.css"), import("@fontsource/figtree/700.css"), import("@fontsource/figtree/400-italic.css")]);
 }
 
-/** The first page, small. No measuring, so a grid of these is cheap. */
+/** The first page, small. The stylesheet fits it to its box, so it is there before any script runs. */
 export function Thumb({ data, links, className }: { data: DocumentData; links?: Links; className?: string }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(0);
   const { w, h } = pageSize(data.layout);
   const spec = pageSpec(data.layout);
   const url = urlOf(links, 640);
-  useLayoutEffect(() => {
-    const el = box.current!;
-    const fit = () => setScale(el.clientWidth / (w * MM));
-    const ro = new ResizeObserver(fit); fit(); ro.observe(el);
-    return () => ro.disconnect();
-  }, [w]);
   useEffect(() => void loadFont(data.layout.font), [data.layout.font]);
   const html = useMemo(() => `<div style="display:contents;${docVars(data.layout).replace(/"/g, "'")}">${chromeHtml(data.layout, data, url, 0, 1)}</div><div class="doc-body doc-flow" style="top:${spec.first.top}mm;left:${spec.left}mm;right:${spec.right}mm;height:${spec.first.height}mm;clip-path:inset(-30mm -30mm 0);${docVars(data.layout).replace(/"/g, "'")}">${flowHtml(data, url)}</div>`,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [data]);
   return (
-    <div ref={box} className={cn("doc relative w-full overflow-hidden bg-white", className)} style={{ aspectRatio: `${w}/${h}` }} aria-hidden inert>
-      <div className="doc-page absolute left-0 top-0 origin-top-left" style={{ width: `${w}mm`, height: `${h}mm`, transform: `scale(${scale})`, visibility: scale ? "visible" : "hidden" }} dangerouslySetInnerHTML={{ __html: html }} />
+    <div className={cn("doc thumb relative w-full overflow-hidden bg-white", className)} style={{ aspectRatio: `${w}/${h}` }} aria-hidden inert>
+      <div className="doc-page absolute left-0 top-0 origin-top-left" style={{ width: `${w}mm`, height: `${h}mm`, "--page": `${w}mm` } as React.CSSProperties} dangerouslySetInnerHTML={{ __html: html }} />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import type { DocumentData, TemplateField } from "./types";
+import type { DocContent, DocumentData, Node, TemplateField } from "./types";
 
 /** Blanks Letterly fills in by itself, from the directory, the writer's profile and the college's details. */
 export const BUILT_IN = {
@@ -64,9 +64,32 @@ export function resolveField(key: string, d: Source): Resolved {
   return { text: formatValue(f, (d.values[key] ?? "").trim()), label: f?.label ?? key, builtIn: false };
 }
 
+type Unit = "club" | "department";
+/** Whether the letter's own sentences name a club or department. A line holding nothing but the blank doesn't count, because it leaves the page when it is empty. */
+export function spoken(content: DocContent): Unit[] {
+  const out = new Set<Unit>();
+  const walk = (n: Node) => {
+    const line = new Set<Unit>();
+    let words = false;
+    const end = () => { if (words) line.forEach((u) => out.add(u)); line.clear(); words = false; };
+    for (const c of n.content ?? []) {
+      if (c.type === "hardBreak") end();
+      else if (c.type === "text") words ||= !!c.text?.trim();
+      else if (c.type === "field") { const k = c.attrs?.key; if (k === "club.name" || k === "department.name") line.add(k === "club.name" ? "club" : "department"); }
+      else walk(c);
+    }
+    end();
+  };
+  content.content.forEach(walk);
+  return [...out];
+}
+/** Those of them nobody has picked yet. */
+export const unnamed = (d: Source): Unit[] => spoken(d.content).filter((g) => !d.context[g]?.name);
+
 /** Everything still blank that would stop a document being submitted. */
 export function missing(d: Source, needsRecipient: boolean): string[] {
   const out = d.fields.filter((f) => f.required && !(d.values[f.key] ?? "").trim()).map((f) => f.label);
+  out.unshift(...unnamed(d).map((g) => BUILT_IN[`${g}.name`]));
   if (needsRecipient && !d.context.recipient) out.unshift("Recipient");
   return out;
 }
