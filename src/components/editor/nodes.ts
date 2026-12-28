@@ -7,7 +7,9 @@ import TextAlign from "@tiptap/extension-text-align";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import { resolveField } from "@/engine/fields";
 import { blocksHtml, dropEmptyLines, esc, expand, leftOut, marksSpace, mineHtml, photoInside, signaturesHtml, signSpot } from "@/engine/render";
+import { pageSize } from "@/engine/layout";
 import { cleanPhoto, photoStyle, placePhotos } from "@/engine/photos";
+import { MM, SHEET_GAP } from "../doc/page-view";
 import type { DocumentData, Layout, Node } from "@/engine/types";
 
 /** What the page shows but the text doesn't hold: answers, logos and signatures. Views redraw when it changes. */
@@ -71,9 +73,9 @@ export function extensions(live: Live) {
     parseHTML: () => [{ tag: "div.doc-break" }], renderHTML: () => ["div", { class: "doc-break" }],
   });
   const Photo = TNode.create({
-    name: "photo", group: "block", atom: true, selectable: true, draggable: true,
+    name: "photo", group: "block", atom: true, selectable: true, draggable: false, // Dragging one moves it freely: see photo-tools.
     addAttributes: () => ({
-      id: { default: "" },
+      at: { default: null }, id: { default: "" },
       alt: { default: "" },
       size: { default: "full" }, width: { default: null }, ratio: { default: null }, focus: { default: null }, align: { default: null },
       caption: { default: "" },
@@ -110,15 +112,20 @@ export function makeSignSpace(editor: Editor | null, before: Layout, after: Layo
   if (!has) editor.commands.insertContentAt(end, { type: "signatures", attrs: { align: "left" } });
 }
 
-type Trying = { pos: number; attrs: Record<string, unknown> } | null;
-export const pages = new PluginKey<{ breaks: Decoration[]; trying: Trying }>("pages");
-/** Set while a photograph is being resized, so the page shows it without the document changing yet. */
-export const tryPhoto = (view: EditorView, trying: Trying) => view.dispatch(view.state.tr.setMeta("tryPhoto", trying).setMeta("addToHistory", false));
+type Trying = { pos: number; attrs: Record<string, unknown> }[] | null;
+export const pages = new PluginKey<{ breaks: Decoration[]; trying: Trying; sheets: Map<number, number> }>("pages");
+/** Set while photographs are being moved or resized, so the page shows it without the document changing yet. */
+export function tryPhoto(view: EditorView, trying: Trying, chosen?: number) {
+  const tr = view.state.tr.setMeta("tryPhoto", trying).setMeta("addToHistory", false);
+  // Laying the pages out again can make the browser lose what was chosen.
+  if (chosen !== undefined && view.state.selection.from !== chosen) tr.setSelection(NodeSelection.create(tr.doc, chosen));
+  view.dispatch(tr);
+}
 /** Every photograph on the page, where it is in the text and how big it stands. */
 export function photosIn(state: EditorState, d: DocumentData) {
-  const trying = pages.getState(state)?.trying, nodes: Node[] = [], at: number[] = [];
-  state.doc.forEach((n, pos) => { nodes.push({ type: n.type.name, attrs: trying?.pos === pos ? { ...n.attrs, ...trying.attrs } : n.attrs }); at.push(pos); });
-  return [...placePhotos(nodes, d)].map(([i, place]) => ({ pos: at[i], attrs: nodes[i].attrs!, file: d.files[String(nodes[i].attrs!.id)], place }));
+  const held = pages.getState(state), trying = held?.trying, nodes: Node[] = [], at: number[] = [];
+  state.doc.forEach((n, pos) => { const tried = trying?.find((t) => t.pos === pos); nodes.push({ type: n.type.name, attrs: tried ? { ...n.attrs, ...tried.attrs } : n.attrs }); at.push(pos); });
+  return [...placePhotos(nodes, d)].map(([i, place]) => ({ pos: at[i], attrs: nodes[i].attrs!, file: d.files[String(nodes[i].attrs!.id)], place, /** The page its place in the text is on, counted from the first. */ sheet: held?.sheets.get(at[i]) ?? 0 }));
 }
 /** Changes what photographs say about themselves, in one step, and leaves the one that is chosen chosen. */
 export function setPhotos(view: EditorView, list: { pos: number; attrs: Record<string, unknown> }[]) {
@@ -138,17 +145,19 @@ function mine(doc: PMNode, d: DocumentData): number | null {
 }
 /** Draws the logos beside the first lines, opens the gaps between pages, and hides address lines with nothing in them. */
 function pageMarks(live: Live) {
+  let touched = 0;
+  const touch = (_: unknown, e: Event) => { touched = e.timeStamp; return false; };
   return Extension.create({
     name: "pages",
-    addProseMirrorPlugins: () => [new Plugin<{ breaks: Decoration[]; trying: Trying }>({
+    addProseMirrorPlugins: () => [new Plugin<{ breaks: Decoration[]; trying: Trying; sheets: Map<number, number> }>({
       key: pages,
       state: {
-        init: () => ({ breaks: [], trying: null }),
+        init: () => ({ breaks: [], trying: null, sheets: new Map() }),
         apply: (tr, old) => {
-          const next = tr.getMeta(pages) as Decoration[] | undefined;
+          const next = tr.getMeta(pages) as { breaks: Decoration[]; sheets: Map<number, number> } | undefined;
           const asked = tr.getMeta("tryPhoto") as Trying | undefined, trying = asked !== undefined ? asked : tr.docChanged ? null : old.trying;
-          if (next) return { breaks: next, trying };
-          return tr.docChanged ? { breaks: DecorationSet.create(tr.before, old.breaks).map(tr.mapping, tr.doc).find(), trying } : { ...old, trying };
+          if (next) return { ...next, trying };
+          return tr.docChanged ? { breaks: DecorationSet.create(tr.before, old.breaks).map(tr.mapping, tr.doc).find(), trying, sheets: new Map([...old.sheets].map(([p, s]) => [tr.mapping.map(p), s])) } : { ...old, trying };
         },
       },
       props: {
@@ -162,7 +171,11 @@ function pageMarks(live: Live) {
             const sign = mineHtml(live.data.signed!.sender);
             list.push(Decoration.widget(at, () => { const t = document.createElement("template"); t.innerHTML = sign; return t.content.firstElementChild as HTMLElement; }, { side: -1, key: `mine${sign.length}`, ignoreSelection: true }));
           }
-          for (const p of photosIn(state, live.data)) list.push(Decoration.node(p.pos, p.pos + 1, { style: photoStyle(p.place) }));
+          const m = live.data.layout.margins, sheet = pageSize(live.data.layout).h * MM + SHEET_GAP;
+          for (const p of photosIn(state, live.data)) {
+            const f = p.place.free; // Measured from the corner of the text here, and from the corner of its page in print.
+            list.push(Decoration.node(p.pos, p.pos + 1, f ? { class: "doc-free", style: `${photoStyle(p.place)};left:${(f.x - m.left).toFixed(2)}mm;top:${(Math.max(0, p.sheet + f.page) * sheet + (f.y - m.top) * MM).toFixed(1)}px` } : { style: photoStyle(p.place) }));
+          }
           const all = (state.doc.toJSON().content ?? []) as Node[], gone = leftOut(all, live.data);
           state.doc.forEach((p, at, i) => {
             if (gone.has(all[i])) return void list.push(Decoration.node(at, at + p.nodeSize, { class: "doc-gone" }));
@@ -185,6 +198,9 @@ function pageMarks(live: Live) {
           });
           return DecorationSet.create(state.doc, list);
         },
+        handleDOMEvents: { mousedown: touch, touchstart: touch, touchend: touch, keydown: touch },
+        // Laying the pages out again moves the browser's own selection. Only a click or a key may let go of a chosen photograph.
+        createSelectionBetween: ({ state: { selection: s } }) => (s instanceof NodeSelection && s.node.type.name === "photo" && performance.now() - touched > 400 ? s : null),
         handleClickOn(view, _pos, node, nodePos, _e, direct) {
           if (!direct || node.type.name !== "field") return false;
           view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, nodePos)));

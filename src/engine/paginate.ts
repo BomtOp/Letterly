@@ -1,6 +1,7 @@
 import type { PageSpec } from "./render";
 
-export type Break = { unit: HTMLElement; node?: Text; offset?: number; y: number };
+/** `tail` marks a page that holds nothing but photographs placed by hand: it is only there if one of them still stands on it. */
+export type Break = { unit: HTMLElement; node?: Text; offset?: number; y: number; tail?: boolean };
 
 /**
  * Decide where pages end. The editor and the PDF both call this, so they always agree.
@@ -9,7 +10,7 @@ export type Break = { unit: HTMLElement; node?: Text; offset?: number; y: number
 export function findBreaks(flow: HTMLElement, spec: PageSpec): Break[] {
   const scale = flow.getBoundingClientRect().width / (spec.w - spec.left - spec.right);
   const origin = flow.getBoundingClientRect().top;
-  const SKIP = "doc-marks", SPACER = "doc-spacer";
+  const SKIP = "doc-marks", SPACER = "doc-spacer", FREE = "doc-free";
 
   // The smallest things that may move to the next page whole.
   const units: HTMLElement[] = [];
@@ -25,16 +26,22 @@ export function findBreaks(flow: HTMLElement, spec: PageSpec): Break[] {
     }
   };
   collect(flow);
+  const isForced = (el: HTMLElement) => el.classList.contains("doc-break") || el.querySelector(":scope > .doc-break") !== null;
+  // A photograph placed by hand takes no room. One straight after a page break still begins that page.
+  for (let i = 0; i < units.length; i++) if (units[i].classList.contains(FREE) && !(i && isForced(units[i - 1]))) units.splice(i--, 1);
 
   const breaks: Break[] = [];
   let start = 0;
   const limit = () => start + (breaks.length ? spec.rest.height : spec.first.height) * scale + 0.5;
-  const box = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return { top: r.top - origin, bottom: r.bottom - origin }; };
-  const isForced = (el: HTMLElement) => el.classList.contains("doc-break") || el.querySelector(":scope > .doc-break") !== null;
+  const box = (el: HTMLElement): { top: number; bottom: number } => {
+    if (el.classList.contains(FREE)) { const y = box(units[units.indexOf(el) - 1]).bottom; return { top: y, bottom: y }; }
+    const r = el.getBoundingClientRect(); return { top: r.top - origin, bottom: r.bottom - origin };
+  };
 
   for (let i = 0; i < units.length; i++) {
     const u = units[i];
     if (i && isForced(units[i - 1])) { const y = box(u).top; breaks.push({ unit: u, y }); start = y; }
+    if (u.classList.contains(FREE)) continue;
     let guard = 0;
     while (box(u).bottom > limit() && guard++ < 200) {
       const top = box(u).top;
@@ -81,8 +88,11 @@ export function findBreaks(flow: HTMLElement, spec: PageSpec): Break[] {
       start = y;
     }
   }
+  for (const b of breaks) if (b.unit.classList.contains(FREE)) b.tail = units.slice(units.indexOf(b.unit)).every((u) => u.classList.contains(FREE) || isForced(u));
   return breaks;
 }
+/** The page a block ends on, which for a photograph is the page its own place in the text is on. */
+export const pageOf = (el: Element, breaks: Break[]) => breaks.filter((b) => el.contains(b.unit) || b.unit.compareDocumentPosition(el) & 4).length;
 
 /** Turn one long run of text into finished pages, for reading and printing. */
 export function buildPages(root: HTMLElement, flowMarkup: string, chrome: string[], spec: PageSpec, find: typeof findBreaks): number {
@@ -98,6 +108,7 @@ export function buildPages(root: HTMLElement, flowMarkup: string, chrome: string
   root.append(stage);
 
   const breaks = find(flow, spec);
+  const loose = Array.from(flow.querySelectorAll<HTMLElement>(":scope > .doc-free")).map((el) => ({ el, page: Math.max(0, Number(el.dataset.page) + breaks.filter((b) => b.unit === el || b.unit.compareDocumentPosition(el) & 4).length) }));
   const parts: DocumentFragment[] = [];
   for (const b of breaks) {
     const r = document.createRange();
@@ -128,16 +139,19 @@ export function buildPages(root: HTMLElement, flowMarkup: string, chrome: string
   const rest = document.createDocumentFragment();
   while (flow.firstChild) rest.append(flow.firstChild);
   parts.push(rest);
+  loose.forEach(({ el }) => el.remove());
+  // Pages the text needs, and as many more as the photographs placed by hand stand on.
+  const total = Math.max(parts.length - breaks.filter((b) => b.tail).length, ...loose.map((x) => x.page + 1));
 
   root.innerHTML = "";
-  parts.forEach((part, i) => {
+  for (let i = 0; i < total; i++) {
     const page = make("doc-page", `width:${spec.w}mm;height:${spec.h}mm;${spec.vars}`);
     const at = i ? spec.rest : spec.first;
-    page.innerHTML = (i ? chrome[1] : chrome[0]).replaceAll("%PAGE%", String(i + 1)).replaceAll("%PAGES%", String(parts.length));
+    page.innerHTML = (i ? chrome[1] : chrome[0]).replaceAll("%PAGE%", String(i + 1)).replaceAll("%PAGES%", String(total));
     const body = make("doc-body doc-flow", `${spec.vars};top:${at.top}mm;left:${spec.left}mm;right:${spec.right}mm;height:${at.height}mm`);
-    body.append(part);
-    page.append(body);
+    if (parts[i]) body.append(parts[i]);
+    page.append(body, ...loose.filter((x) => x.page === i).map((x) => x.el));
     root.append(page);
-  });
-  return parts.length;
+  }
+  return total;
 }

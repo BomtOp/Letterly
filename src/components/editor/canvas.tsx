@@ -4,17 +4,16 @@ import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { Decoration, type EditorView } from "@tiptap/pm/view";
 import { Minimize2, Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { extensions, Live, pages } from "./nodes";
-import { loadFont, MM, urlOf, type Links } from "../doc/page-view";
+import { extensions, Live, pages, photosIn } from "./nodes";
+import { loadFont, MM, SHEET_GAP as GAP, urlOf, type Links } from "../doc/page-view";
 import { chromeHtml, docVars, pageSpec, type PageSpec } from "@/engine/render";
 import { LogoHandles } from "./logo-handles";
 import { PhotoBar, PhotoHandles } from "./photo-tools";
-import { findBreaks } from "@/engine/paginate";
+import { findBreaks, pageOf } from "@/engine/paginate";
 import { plain } from "@/engine/clean";
 import { hasHeadings, pastedTable } from "@/engine/copies";
 import type { DocContent, DocumentData, Layout } from "@/engine/types";
 
-const GAP = 30;
 const pictures = (list: FileList | undefined) => [...(list ?? [])].filter((f) => /^image\/(png|jpeg|webp)$/.test(f.type));
 const spacer = (kind: "block" | "line" | "row", h: number, across = 1) => {
   const el = document.createElement(kind === "row" ? "tr" : kind === "line" ? "span" : "div");
@@ -31,12 +30,15 @@ function paginate(view: EditorView, wrap: HTMLElement, live: Live, spec: PageSpe
   wrap.classList.add("measuring");
   live.redraw();
   const breaks = findBreaks(dom, spec);
+  const sheets = new Map<number, number>();
+  view.state.doc.forEach((n, pos) => { const el = view.nodeDOM(pos); if (el instanceof HTMLElement) sheets.set(pos, pageOf(el, breaks)); });
   const scale = dom.getBoundingClientRect().width / dom.offsetWidth;
   const top = (i: number) => i * (spec.h * MM + GAP) + (i ? spec.rest.top : spec.first.top) * MM;
   let start = 0;
   const inText: Decoration[] = [];
   const inAnswers: (() => void)[] = [];
   breaks.forEach((b, i) => {
+    if (b.tail) return;
     const y = b.y / scale, h = Math.max(0, top(i + 1) - (top(i) + y - start));
     start = y;
     const kind = b.node ? "line" : b.unit.tagName === "TR" ? "row" : "block";
@@ -54,8 +56,9 @@ function paginate(view: EditorView, wrap: HTMLElement, live: Live, spec: PageSpe
   });
   inAnswers.reverse().forEach((put) => put());
   wrap.classList.remove("measuring");
-  view.dispatch(view.state.tr.setMeta(pages, inText).setMeta("addToHistory", false));
-  return breaks.length + 1;
+  view.dispatch(view.state.tr.setMeta(pages, { breaks: inText, sheets }).setMeta("addToHistory", false));
+  const { data } = live;
+  return Math.max(breaks.filter((b) => !b.tail).length + 1, ...photosIn(view.state, data).map((p) => (p.place.free ? p.sheet + p.place.free.page + 1 : 0)));
 }
 
 export type Canvas = { editor: Editor | null; node: React.ReactNode };
@@ -98,16 +101,19 @@ export function useCanvas({ data, links, content, onChange, onPick, onLayout, on
   const editorRef = useRef<Editor | null>(null);
   useEffect(() => { editorRef.current = editor; }, [editor]);
 
+  /** Lay the pages out again, now. */
+  const settle = useCallback(() => {
+    cancelAnimationFrame(frame.current);
+    const e = editorRef.current;
+    if (!e || e.isDestroyed || !wrap.current?.offsetWidth || e.view.composing) return;
+    counted.current = paginate(e.view, wrap.current, live, specRef.current);
+    setCount(counted.current);
+    setWords(e.view.dom.innerText.match(/[\p{L}\p{N}][^\s]*/gu)?.length ?? 0);
+  }, [live]);
   const again = useCallback(() => {
     cancelAnimationFrame(frame.current);
-    frame.current = requestAnimationFrame(() => {
-      const e = editorRef.current;
-      if (!e || e.isDestroyed || !wrap.current?.offsetWidth || e.view.composing) return;
-      counted.current = paginate(e.view, wrap.current, live, specRef.current);
-      setCount(counted.current);
-      setWords(e.view.dom.innerText.match(/[\p{L}\p{N}][^\s]*/gu)?.length ?? 0);
-    });
-  }, [live]);
+    frame.current = requestAnimationFrame(() => settle());
+  }, [settle]);
 
   useLayoutEffect(() => {
     live.show(data, urlOf(links), (k) => cb.current.onPick(k)); specRef.current = spec;
@@ -146,7 +152,7 @@ export function useCanvas({ data, links, content, onChange, onPick, onLayout, on
     <div className="relative min-h-0 flex-1"
       onDragOver={(e) => { if (onPhoto && e.dataTransfer.types.includes("Files")) { e.preventDefault(); setOver(true); } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) setOver(false); }}
       onDrop={(e) => { setOver(false); if (!onPhoto || !e.dataTransfer.types.includes("Files")) return; e.preventDefault(); const imgs = pictures(e.dataTransfer.files); if (imgs.length) onPhoto(imgs); else toast.error("Only PNG, JPEG and WebP pictures can go on the page."); }}>
-      {onPhoto && <PhotoBar editor={editor} data={data} />}
+      {onPhoto && <PhotoBar editor={editor} data={data} settle={settle} />}
       {over && <div className="pointer-events-none absolute inset-4 z-30 grid place-items-center rounded-panel border-[3px] border-dashed border-ink bg-sand-soft/90 font-loud text-3xl">Drop your photographs</div>}
       <div ref={box} className="dots absolute inset-0 overflow-auto bg-sunk" onMouseDown={(e) => { if (e.target === e.currentTarget) editor?.commands.focus("end"); }}>
         <div className="mx-auto my-8 pb-16 max-sm:my-4" style={{ width: spec.w * MM * scale + 9, height: tall * scale + 64 }}>
@@ -156,7 +162,7 @@ export function useCanvas({ data, links, content, onChange, onPick, onLayout, on
             ))}
             <EditorContent editor={editor} className="absolute [&>.ProseMirror]:block" style={{ ...cssVars(data), top: `${spec.first.top}mm`, left: `${spec.left}mm`, width: `${spec.w - spec.left - spec.right}mm` }} />
             <LogoHandles layout={data.layout} context={data.context} scale={scale} onLayout={onLayout} />
-            {onPhoto && <PhotoHandles editor={editor} data={data} scale={scale} />}
+            {onPhoto && <PhotoHandles editor={editor} data={data} scale={scale} sheets={count} settle={settle} />}
           </div>
         </div>
       </div>

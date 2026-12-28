@@ -26,7 +26,7 @@ import { Select } from "../ui/select";
 import { addMark, mergeLayout } from "@/engine/layout";
 import { copyFields, copyValues } from "@/engine/copies";
 import { missing, resolveField } from "@/engine/fields";
-import { photoSize, textWidth } from "@/engine/photos";
+import { nextSpots, photoSize, spotOf, textWidth } from "@/engine/photos";
 import { fieldKeys } from "@/engine/markup";
 import type { Copies, DocContent, DocumentData, Layout, TemplateField, Values } from "@/engine/types";
 import { fetchFile, sharePdf, useCanShare } from "@/lib/share";
@@ -192,7 +192,10 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
     const { selection: sel, doc } = editor.state, end = doc.content.size;
     let at = last || (!editor.isFocused && sel.to <= 1) ? end : sel instanceof NodeSelection ? sel.to : sel.$to.depth ? sel.$to.after(1) : sel.to;
     // New ones take after the ones already there.
-    const like = content.content.find((n) => n.type === "photo" && n.attrs?.width)?.attrs;
+    const like = content.content.find((n) => n.type === "photo" && n.attrs?.width && !n.attrs.at)?.attrs;
+    // Beside photographs placed by hand they get pages of their own, so they don't land on top of one.
+    const beside = doc.resolve(Math.min(at, end)).nodeBefore, byHand = beside?.type.name === "photo" && !!spotOf(beside.attrs);
+    const used = Math.max(0, ...content.content.map((n) => spotOf(n.attrs)?.page ?? 0)), added: { w: number; h: number }[] = [];
     const t = toast.loading(list.length > 1 ? `Adding ${list.length} photographs` : "Adding the photograph");
     let first = -1, done = 0;
     for (const file of list) {
@@ -203,7 +206,8 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
       if (!r.ok) { toast.error(r.error); continue; }
       const p = r.data;
       setLinks((l) => ({ ...l, [p.path]: p.url })); setFiles((f) => ({ ...f, [p.id]: { path: p.path, w: p.w, h: p.h } }));
-      const size = like ? { width: like.width, ratio: like.ratio ?? null } : { width: Math.min(100, Math.round((photoSize(undefined, p, layout).w / textWidth(layout)) * 1000) / 10) };
+      added.push(p);
+      const size = byHand ? nextSpots(added, used, layout).at(-1)! : like ? { width: like.width, ratio: like.ratio ?? null } : { width: Math.min(100, Math.round((photoSize(undefined, p, layout).w / textWidth(layout)) * 1000) / 10) };
       at = Math.min(at, editor.state.doc.content.size);
       // An empty line waiting for something to go in it gives up its place.
       const spare = editor.state.doc.resolve(at).nodeBefore, over = first < 0 && spare?.type.name === "paragraph" && !spare.childCount && editor.state.doc.childCount > 1 ? spare.nodeSize : 0;
@@ -261,7 +265,7 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
                 {initial.fields.map((f: TemplateField) => copies?.keys.includes(f.key) ? <Field key={f.key} label={f.label}>{(p) => <Input {...p} disabled value={`${values[f.key] || "Empty"}${copies.rows.length > 1 ? `, and ${copies.rows.length - 1} more on the list` : ""}`} />}</Field> : <FieldInput key={f.key} f={f} value={values[f.key] ?? ""} onChange={(v) => setValue(f.key, v)} ai={ai} bad={checked && f.required && !values[f.key]?.trim()} />)}
                 {uses("photos") && <div className="rounded-[16px] border-2 border-ink bg-sand-soft p-4">
                   <p className="text-sm font-bold">Photographs{photoCount > 0 && <span className="font-medium text-mute">, {photoCount} on the page</span>}</p>
-                  <p className="mb-3 mt-0.5 text-sm text-mute">{photoCount ? "Click one on the page to resize it, trim it, or lay them all out two, four or six to a page." : "They go on their own pages at the end."}</p>
+                  <p className="mb-3 mt-0.5 text-sm text-mute">{photoCount ? "Drag one anywhere on any page, and drag its corners to any size. The bar above it lays them all out neatly again." : "They go on their own pages at the end."}</p>
                   <Button size="sm" onClick={() => pictures.current?.click()}><ImagePlus />{photoCount ? "Add more" : "Add photographs"}</Button>
                   <input ref={pictures} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={(e) => { void addPhotos([...(e.target.files ?? [])], true); e.target.value = ""; }} />
                 </div>}

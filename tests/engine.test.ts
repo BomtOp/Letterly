@@ -235,6 +235,24 @@ describe("photographs, columns and the draft stamp", () => {
     expect(put({}, {})[1].row).toBe(1); // Ones from before keep a line each.
     expect(cleanContent({ type: "doc", content: [{ type: "photo", attrs: { id: "a", width: "9;color:red", ratio: 900, align: "x" } }] }).content[0].attrs).toEqual({ id: "a", alt: "", ratio: 6 });
   });
+  it("leaves a photograph exactly where it was put, at any size, without moving the others", () => {
+    const files = Object.fromEntries(["a", "b", "c"].map((k) => [k, { path: `${k}.jpg`, w: 1500, h: 1000 }])), layout = mergeLayout(), page = pageSize(layout);
+    const put = (mid?: Record<string, unknown>) => placePhotos(cleanContent({ type: "doc", content: ["a", "b", "c"].map((id) => ({ type: "photo", attrs: { id, width: halfWidth(layout), ...(id === "b" ? mid : {}) } })) }).content, { files, layout });
+    const moved = put({ at: { page: -1, x: 3, y: 7.25, z: 4 }, width: 6, ratio: 0.1 });
+    expect(moved.get(1)!.free).toEqual({ page: -1, x: 3, y: 7.3, z: 4 }); expect(moved.get(1)!.w / moved.get(1)!.h).toBeCloseTo(0.1);
+    expect([moved.get(0)!.row, moved.get(2)!.row]).toEqual([0, 0]); expect(moved.get(2)!.beside).toBe(true); // The ones left share the row.
+    const far = put({ at: { page: 0, x: 900, y: 900, z: 0 }, width: 60 }).get(1)!;
+    expect(far.free!.x + far.w).toBeCloseTo(page.w); expect(far.free!.y + far.h).toBeCloseTo(page.h);
+    for (const at of ["left:0;color:red", 4, { x: "1px;}", page: "z" }]) expect(JSON.stringify(cleanContent({ type: "doc", content: [{ type: "photo", attrs: { id: "a", at } }] }))).not.toMatch(/px|red/);
+  });
+  it("floats a photograph placed by hand at the same spot in Word, on a page of its own if it stands on one", async () => {
+    const jpg = await sharp({ create: { width: 80, height: 60, channels: 3, background: "#123" } }).jpeg().toBuffer();
+    const d = doc("", { files: { a: { path: "a.jpg", w: 80, h: 60 }, b: { path: "b.jpg", w: 80, h: 60 } } });
+    d.content = cleanContent({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Hello" }] }, { type: "photo", attrs: { id: "a", at: { page: 0, x: 10, y: 20, z: 0 }, width: 30, caption: "Winners" } }, { type: "photo", attrs: { id: "b", at: { page: 1, x: 30, y: 40, z: 0 }, width: 30 } }] });
+    const xml = await (await JSZip.loadAsync(await toDocx(d, async () => jpg))).file("word/document.xml")!.async("string");
+    expect(xml.match(/<wp:anchor /g)).toHaveLength(2); expect(xml).toContain("<wp:posOffset>360000</wp:posOffset>"); expect(xml).toContain("<wp:posOffset>1440000</wp:posOffset>");
+    expect(xml.match(/<w:pageBreakBefore/g)).toHaveLength(1); expect(xml).toContain("Winners"); expect(xml).toContain("<w:framePr");
+  });
   it("fills a page with two, four or six photographs, captions included", () => {
     const files = Object.fromEntries("abcdef".split("").map((k) => [k, { path: `${k}.jpg`, w: 1500, h: 1000 }])), layout = mergeLayout();
     for (const [across, down] of [[1, 2], [2, 2], [2, 3]] as const) {
