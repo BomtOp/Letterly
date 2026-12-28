@@ -61,6 +61,11 @@ describe("content", () => {
     const d = doc("{{x}}", { fields: [{ key: "x", label: "Event", type: "text", required: true }] });
     expect(missing(d, true)).toEqual(["Recipient", "Event"]);
     expect(resolveField("photos", d).text).toBe("0");
+    const club = doc("{{club.name}} asks"); club.context.club = null;
+    expect(missing(club, false)).toEqual(["Club"]);
+    expect(missing(doc("Name\n{{club.name}}", { context: { ...club.context } }), false)).toEqual([]); // That line leaves the page by itself.
+    club.context.club = { name: "Robotics Club", code: "RC", logo: null };
+    expect(missing(club, false)).toEqual([]);
   });
   it("gives a wide logo the same presence as a round one, without squashing it", () => {
     const wide = markSize({ w: 1523, h: 366 }, 26), round = markSize({ w: 500, h: 500 }, 26);

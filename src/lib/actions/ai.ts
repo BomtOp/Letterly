@@ -18,16 +18,16 @@ const describe = z.string().trim().min(8, "Say a little more about what you need
 const answers = z.object({ values: z.array(z.object({ key: z.string(), value: z.string() })), missing: z.array(z.string()) });
 const wrap = (s: string) => `<writer>\n${s.replace(/<\/?writer>/gi, "")}\n</writer>`;
 
-/** Models are poor at working out weekdays, so the next two weeks are spelled out. */
+/** Models are poor at working out weekdays, so the last week and the next two are spelled out. */
 const calendar = () => {
   const t = Date.parse(today()), on = (n: number) => { const d = new Date(t + n * 864e5); return `${d.toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" })} ${d.toISOString().slice(0, 10)}`; };
-  return `Today is ${on(0)}. The days after it: ${Array.from({ length: 14 }, (_, i) => on(i + 1)).join(", ")}.`;
+  return `Today is ${on(0)}. The week before it: ${Array.from({ length: 7 }, (_, i) => on(i - 7)).join(", ")}. The days after it: ${Array.from({ length: 14 }, (_, i) => on(i + 1)).join(", ")}.`;
 };
 const questions = (fields: TemplateField[]) => fields.map((f) => `- ${f.key} (${f.type}${f.options?.length ? `; one of: ${f.options.join(" | ")}` : ""}${f.required ? "; required" : ""}): ${f.label}${f.hint ? `. Example: ${f.hint}` : ""}`).join("\n");
 const FILL = `Fill in the blanks of a template from the writer's description. Return a value only for blanks the description really answers.
-Dates are YYYY-MM-DD, times are HH:MM in 24 hours, numbers are digits only. Text blanks sit in the middle of a sentence, so give a phrase without a full stop.
+Dates are YYYY-MM-DD, times are HH:MM in 24 hours, numbers are digits only. Text blanks sit in the middle of a sentence, so give a phrase without a full stop. Write the name of an event as a title, such as "Web Workshop".
 Textarea blanks are full paragraphs in formal English: expand the writer's notes into clear sentences without adding facts. You may use "- item" lists and blank lines between paragraphs in them.
-Work out days such as "tomorrow" or "next Friday" from the list of days: take the first one that comes after today. When something happens on one day and the blanks ask for a first and a last day, use that day for both.
+Work out days such as "yesterday", "last Friday", "tomorrow" or "next Friday" from the lists of days: the nearest one before today for the past, the nearest one after today for the future. When something happens on one day and the blanks ask for a first and a last day, use that day for both.
 Say only what the writer told you. Never add that equipment, rooms, funds, food, staff or any other help is needed, or what people will learn or gain, unless the writer said so. One short sentence is better than padding.
 List every required blank you could not fill under "missing", using its label.`;
 
@@ -167,10 +167,10 @@ export async function suggestSubjects(i: Parameters<typeof subject>[0]) { return
 
 const begin = action(z.object({ description: describe }), async (p, me) => {
   const supabase = await db();
-  const { data: templates } = await supabase.from("templates").select("*").eq("archived", false).contains("allowed_roles", [me.role]);
+  const [{ data: templates }, { data: clubs }] = await Promise.all([supabase.from("templates").select("*").eq("archived", false).contains("allowed_roles", [me.role]), supabase.from("clubs").select("id, name").order("created_at")]);
   if (!templates?.length) throw new Problem("There are no templates your role can use yet.");
-  const pick = await ask("choice", z.object({ template: z.string(), title: z.string() }), `Choose the template that fits what the writer needs, by its number. Asking to hold an event for people, such as a workshop, talk, contest or fest, needs the event permission letter when there is one; a general permission letter is for using a room, staying late and the like. Answer with the digits alone, such as "3". Give the document a short file name of at most 8 words, using only facts from the description.`,
-    `${templates.map((t, i) => `${i + 1}. ${t.name}: ${t.description}`).join("\n")}\n\n${wrap(p.description)}`);
+  const pick = await ask("choice", z.object({ template: z.string(), title: z.string(), club: z.string(), to: z.string() }), `Choose the template that fits what the writer needs, by its number. Asking to hold an event for people, such as a workshop, talk, contest or fest, needs the event permission letter when there is one; a general permission letter is for using a room, staying late and the like. Answer with the digits alone, such as "3". Give the document a short file name of at most 8 words, using only facts from the description. "club" is the club the writer says it is from, copied from the list of clubs, or empty. "to" is the post it is addressed to, such as "The Principal", only if the writer says so, or empty; never a person's name.`,
+    `${templates.map((t, i) => `${i + 1}. ${t.name}: ${t.description}`).join("\n")}\n\nClubs:\n${clubs?.map((c) => `- ${c.name}`).join("\n") || "None"}\n\n${wrap(p.description)}`);
   const t = picked(templates, pick.template);
   if (!t) console.error("ai: no template matches", JSON.stringify(pick.template.slice(0, 80)));
   if (!t) throw new Problem("Nothing in the library matches that. Pick a template yourself, then ask for help inside it.");
@@ -179,7 +179,7 @@ const begin = action(z.object({ description: describe }), async (p, me) => {
   const { data: heads } = await supabase.from("letterheads").select("id, layout").or(t.letterhead_id ? `id.eq.${t.letterhead_id}` : "is_default.eq.true");
   const { data, error } = await supabase.from("documents").insert({
     template_id: t.id, title: pick.title.trim().slice(0, 200) || t.name, content: t.content, plain_text: "", field_values: sound(got, fields), layout: mergeLayout(heads?.[0]?.layout, t.layout) as unknown as Json,
-    letterhead_id: heads?.[0]?.id ?? null, doc_date: today(), department_id: t.department_id ?? me.department_id, club_id: t.club_id ?? me.club_id,
+    letterhead_id: heads?.[0]?.id ?? null, doc_date: today(), department_id: t.department_id ?? me.department_id, club_id: t.club_id ?? (pick.club.trim() ? clubs?.find((c) => c.name.toLowerCase() === pick.club.trim().toLowerCase())?.id : null) ?? me.club_id, recipient_to: pick.to.trim().slice(0, 160),
   } as never).select("id").single();
   check(error, "The document couldn't be started. Try again.");
   return data!.id;
