@@ -1,11 +1,12 @@
 "use client";
 import { toast } from "sonner";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "./ui/button";
 import { Field, Input } from "./ui/field";
 import { Select } from "./ui/select";
-import { continueWithGoogle, saveProfile, setPassword, setUp, signIn } from "@/lib/actions/account";
+import { continueWithGoogle, saveProfile, setPassword, setUp, signIn, signUp } from "@/lib/actions/account";
 import type { Result } from "@/lib/action";
 
 const get = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -25,21 +26,57 @@ function useForm<T>(run: (f: FormData) => Promise<Result<T>>, then?: (d: T) => v
 const Problem = ({ children }: { children: string }) => children ? <p role="alert" className="rounded-control bg-danger/8 px-3.5 py-2.5 text-sm font-medium text-danger">{children}</p> : null;
 const Title = ({ children, under }: { children: string; under?: React.ReactNode }) => <div className="mb-7"><h1 className="text-[44px]">{children}</h1>{under && <p className="mt-2 text-mute">{under}</p>}</div>;
 const GoogleMark = () => <svg viewBox="0 0 18 18" aria-hidden className="size-5"><path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92a8.78 8.78 0 0 0 2.68-6.62z" /><path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.33-1.58-5.04-3.71H.96v2.33A9 9 0 0 0 9 18z" /><path fill="#FBBC05" d="M3.96 10.71a5.41 5.41 0 0 1 0-3.42V4.96H.96a9 9 0 0 0 0 8.08l3-2.33z" /><path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.59A9 9 0 0 0 .96 4.96l3 2.33C4.67 5.16 6.66 3.58 9 3.58z" /></svg>;
-export function SignInForm({ next, note, google, open }: { next?: string; note?: string; google?: boolean; open?: boolean }) {
-  const g = useForm(() => continueWithGoogle({ next }));
-  const f = useForm((d) => signIn({ email: get(d, "email"), password: get(d, "password"), next }));
+type Doors = { google: boolean; open: boolean; email: boolean };
+const Note = ({ children }: { children: React.ReactNode }) => <p className="rounded-control bg-sand-soft px-3.5 py-2.5 text-sm font-medium">{children}</p>;
+const Swap = ({ ask, href, children }: { ask: string; href: string; children: string }) => <p className="mt-6 text-center text-mute">{ask} <Link href={href} className="font-bold text-ink underline decoration-ready decoration-2 underline-offset-4">{children}</Link></p>;
+const Or = ({ children }: { children: string }) => <p className="my-5 flex items-center gap-3 text-sm font-semibold text-mute before:h-0.5 before:flex-1 before:bg-line after:h-0.5 after:flex-1 after:bg-line">{children}</p>;
+function GoogleButton({ next, onError }: { next?: string; onError: (e: string) => void }) {
+  const [busy, go] = useTransition();
+  return <Button size="lg" className="w-full" busy={busy} onClick={() => { onError(""); go(async () => { const r = await continueWithGoogle({ next }); if (r && !r.ok) onError(r.error); }); }}>{!busy && <GoogleMark />}Continue with Google</Button>;
+}
+export function SignInForm({ next, note, doors }: { next?: string; note?: string; doors: Doors }) {
+  const [wrong, setWrong] = useState("");
+  const f = useForm((d) => { setWrong(""); return signIn({ email: get(d, "email"), password: get(d, "password"), next }); });
+  const error = wrong || f.error;
   return (
     <>
-      <Title under={google && open ? "New here? Continue with Google and start writing. Your letters stay private to you." : undefined}>{google && open ? "Come on in" : "Welcome back"}</Title>
-      <div className="mb-4 grid gap-4 empty:hidden">{note && !f.error && !g.error && <p className="rounded-control bg-sand-soft px-3.5 py-2.5 text-sm font-medium">{note}</p>}<Problem>{g.error || f.error}</Problem></div>
-      {google && <><form onSubmit={g.onSubmit}><Button type="submit" size="lg" className="w-full" busy={g.busy}>{!g.busy && <GoogleMark />}Continue with Google</Button></form>
-        <p className="my-5 flex items-center gap-3 text-sm font-semibold text-mute before:h-0.5 before:flex-1 before:bg-line after:h-0.5 after:flex-1 after:bg-line">or with a password</p></>}
-    <form onSubmit={f.onSubmit} className="grid gap-4">
-      <Field label="Email">{(p) => <Input {...p} name="email" type="email" autoComplete="email" required className="h-11" />}</Field>
-      <Field label="Password">{(p) => <Input {...p} name="password" type="password" autoComplete="current-password" required className="h-11" />}</Field>
-      <Button type="submit" variant="lead" size="lg" className="mt-2" busy={f.busy}>Sign in</Button>
-      <p className="mt-3 text-center text-mute">{google && open ? "Forgot your password? Ask whoever runs letterly for you." : "Forgot it, or new here? Ask whoever runs letterly for you."}</p>
-    </form>
+      <Title>Welcome back</Title>
+      <div className="mb-4 grid gap-4 empty:hidden">{note && !error && <Note>{note}</Note>}<Problem>{error}</Problem></div>
+      {doors.google && <><GoogleButton next={next} onError={setWrong} /><Or>or with a password</Or></>}
+      <form onSubmit={f.onSubmit} className="grid gap-4">
+        <Field label="Email">{(p) => <Input {...p} name="email" type="email" autoComplete="email" required className="h-11" />}</Field>
+        <Field label="Password">{(p) => <Input {...p} name="password" type="password" autoComplete="current-password" required className="h-11" />}</Field>
+        <Button type="submit" variant="lead" size="lg" className="mt-2" busy={f.busy}>Sign in</Button>
+      </form>
+      {doors.open && <Swap ask="New here?" href="/signup">Create an account</Swap>}
+      <p className={doors.open ? "mt-2 text-center text-sm text-mute" : "mt-6 text-center text-mute"}>{doors.open ? "Forgot your password? Ask whoever runs letterly for you." : "Forgot it, or new here? Ask whoever runs letterly for you."}</p>
+    </>
+  );
+}
+export function SignUpForm({ doors }: { doors: Doors }) {
+  const [wrong, setWrong] = useState(""), [sent, setSent] = useState("");
+  const f = useForm((d) => { setWrong(""); return signUp({ name: get(d, "name"), email: get(d, "email"), password: get(d, "password") }); }, (d) => setSent(d.email));
+  if (!doors.open) return <><Title under="Ask whoever runs letterly for you to add you.">New accounts are closed</Title><Swap ask="Already have one?" href="/signin">Sign in</Swap></>;
+  if (sent) return (
+    <div role="status">
+      <Title under={<>We sent a link to <b className="break-words text-ink">{sent}</b>. Open it and you&rsquo;re in.</>}>Check your email</Title>
+      <Note>Nothing after a few minutes? Look in spam. If you already have an account with that email, sign in instead.</Note>
+      <p className="mt-6 text-center text-mute">Wrong address? <button type="button" onClick={() => setSent("")} className="font-bold text-ink underline decoration-ready decoration-2 underline-offset-4">Start again</button></p>
+    </div>
+  );
+  return (
+    <>
+      <Title under="Write on the college letterhead with any club's logo. Your letters stay private to you.">Make your account</Title>
+      <div className="mb-4 empty:hidden"><Problem>{wrong || f.error}</Problem></div>
+      {doors.google && <GoogleButton onError={setWrong} />}
+      {doors.google && doors.email && <Or>or with your email</Or>}
+      {doors.email && <form onSubmit={f.onSubmit} className="grid gap-4">
+        <Field label="Full name" hint="As it should appear on your letters.">{(p) => <Input {...p} name="name" autoComplete="name" required maxLength={120} className="h-11" />}</Field>
+        <Field label="Email">{(p) => <Input {...p} name="email" type="email" autoComplete="email" required className="h-11" />}</Field>
+        <Field label="Password" hint="At least 10 characters.">{(p) => <Input {...p} name="password" type="password" autoComplete="new-password" minLength={10} maxLength={72} required className="h-11" />}</Field>
+        <Button type="submit" variant="lead" size="lg" className="mt-2" busy={f.busy}>Create account</Button>
+      </form>}
+      <Swap ask="Already have one?" href="/signin">Sign in</Swap>
     </>
   );
 }

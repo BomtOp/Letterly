@@ -10,7 +10,9 @@ A private writing desk for one college: letters, permissions, circulars, certifi
 2. Create a client of the type Web application. Its origin is your site's address, and its redirect address is `https://<your project>.supabase.co/auth/v1/callback`.
 3. In Supabase, open Authentication, Sign In / Providers, Google, and paste the client ID and secret.
 4. Under Authentication, URL Configuration, set the Site URL to your site's address and add `https://<your site>/**` to the redirect list.
-5. In letterly, open Settings, People, and turn on "Anyone can join with Google".
+5. In letterly, open Settings, People, and turn on "Anyone can join".
+
+To let people join with an email and password too, connect a mailbox under Authentication, Emails, SMTP Settings, keep "Confirm email" on, and turn on "Also with an email and password" in Settings, People. Supabase's own mailbox only writes to your project's team.
 
 The Google button appears on the sign-in page within a minute of step 3.
 

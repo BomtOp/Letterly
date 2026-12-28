@@ -127,6 +127,7 @@ function Routes({ chains, accounts }: { chains: Chain[]; accounts: Profile[] }) 
 
 type Access = { id?: string; email: string; full_name: string; role: Role; department_id: string | null; club_id: string | null; active: boolean };
 function People({ accounts, college, me }: { accounts: Profile[]; college: College; me: Profile }) {
+  const join = async (p: { open?: boolean; email?: boolean }, done: string) => { const r = await setOpenSignup(p); if (r.ok) toast(done); else toast.error(r.error); };
   const [edit, setEdit] = useState<Access | null>(null);
   const [secret, setSecret] = useState<{ name: string; email: string; password: string } | null>(null);
   const [busy, setBusy] = useState("");
@@ -144,10 +145,14 @@ function People({ accounts, college, me }: { accounts: Profile[]; college: Colle
   const line = (a: Profile) => [ROLES[a.role], college.clubs.find((c) => c.id === a.club_id)?.name ?? college.departments.find((c) => c.id === a.department_id)?.code].filter(Boolean).join(", ");
   return (
     <>
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-4"><p className="max-w-[56ch] text-mute">{college.institution.open_signup ? "People who join with Google appear here as members. Give someone at the college their role under Manage." : "Only people listed here can open letterly. Add someone, then pass them their starting password."}</p>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-4"><p className="max-w-[56ch] text-mute">{college.institution.open_signup ? "People who join appear here as members. Give someone at the college their role under Manage." : "Only people listed here can open letterly. Add someone, then pass them their starting password."}</p>
         <Button variant="solid" onClick={() => setEdit({ email: "", full_name: "", role: "student", department_id: me.department_id ?? college.departments[0]?.id ?? null, club_id: null, active: true })}><Plus />Add someone</Button></div>
-      <div className="panel mb-5 px-5 py-4"><Toggle label="Anyone can join with Google" checked={college.institution.open_signup} onChange={async (open) => { const r = await setOpenSignup({ open }); if (r.ok) toast(open ? "Anyone can join now" : "Nobody new can join now"); else toast.error(r.error); }} />
-        <p className="mt-1 max-w-[64ch] text-sm text-mute">Members can use the college header, every club logo and the shared templates. They see only their own letters, never the directory, and they can&rsquo;t send letters for approval.</p></div>
+      <div className="panel mb-5 grid gap-4 px-5 py-4">
+        <div><Toggle label="Anyone can join" checked={college.institution.open_signup} onChange={(open) => join({ open }, open ? "Anyone can join now" : "Nobody new can join now")} />
+          <p className="mt-1 max-w-[64ch] text-sm text-mute">Members can use the college header, every club logo and the shared templates. They see only their own letters, never the directory, and they can&rsquo;t send letters for approval.</p></div>
+        {college.institution.open_signup && <div className="border-t border-line pt-4"><Toggle label="Also with an email and password" checked={college.institution.email_signup} onChange={(email) => join({ email }, email ? "The sign-up page now takes email and password" : "New people join with Google only")} />
+          <p className="mt-1 max-w-[64ch] text-sm text-mute">Connect a mailbox in Supabase first, under Authentication, Emails, SMTP. Without one, new people never get their confirmation email.</p></div>}
+      </div>
       <ul className="panel divide-y divide-line overflow-hidden">{accounts.map((a) => (
         <li key={a.id} className="flex items-center gap-3.5 px-5 py-3"><Avatar name={a.full_name || a.email} className={a.active ? "" : "opacity-45"} /><div className="min-w-0 flex-1"><b className="block truncate">{a.full_name || a.email}{a.id === me.id && <span className="font-normal text-mute"> (you)</span>}</b><span className="block truncate text-sm text-mute">{a.active ? line(a) : "Closed"}<span className="max-sm:hidden">, {a.email}</span></span></div>
           <Button size="sm" onClick={() => setEdit({ id: a.id, email: a.email, full_name: a.full_name, role: a.role, department_id: a.department_id, club_id: a.club_id, active: a.active })}>Manage</Button></li>
