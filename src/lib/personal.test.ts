@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { titled } from "./pick";
 import { grounded, hide, introduce, lacking, people, related, tell, typed, vault, type Me } from "./personal";
 
 const me: Me = { full_name: "Asha Verma", role: "student", roll_no: "24X51A0501", designation: "", year_section: "III CSE B", phone: "98480 12345", email: "asha@example.edu" };
@@ -46,3 +47,4 @@ it("finds the earlier letter an event belongs to", () => {
   expect(related("A report on the cloud computing workshop", letters).map((l) => l.text)).toEqual(["Cloud Computing workshop", "Library books", "Bus passes", "Sports day"]);
 });
 it("asks only for details that suit the person", () => { expect(lacking(me)).toEqual([]); expect(lacking({ ...me, roll_no: "" })).toEqual(["roll number"]); expect(lacking({ ...me, role: "hod" })).toEqual(["designation"]); });
+it("writes event names as titles", () => { expect(titled("quiz night")).toBe("Quiz Night"); expect(titled("a day of code")).toBe("A Day of Code"); expect(titled("AI for all")).toBe("AI for all"); });

@@ -5,3 +5,7 @@ export function picked<T extends { name: string }>(list: T[], said: string): T |
   const byName = list.filter((x) => ` ${s} `.includes(` ${plain(x.name)} `)).sort((a, b) => b.name.length - a.name.length)[0];
   return byName ?? list[Number(/\d+/.exec(s)?.[0]) - 1];
 }
+
+const SMALL = /^(?:a|an|and|at|by|for|from|in|of|on|or|the|to|with)$/;
+/** An event's name as a title. One that already has capitals is somebody's choice, and stays. */
+export const titled = (s: string) => (/\p{Lu}/u.test(s) ? s : s.replace(/\p{L}[\p{L}'’]*/gu, (w, at: number) => (at && SMALL.test(w) ? w : w[0].toUpperCase() + w.slice(1))));
