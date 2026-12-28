@@ -27,7 +27,7 @@ export function Figure({ who, holding, wave, className }: { who: keyof typeof LO
       <path d="M37 74h26l6 32H31z" fill={p.top} /><path d="M43 74l7 12 7-12" fill="none" strokeWidth="2.4" />
       <circle cx="18" cy="50" r="6" fill={p.skin} /><circle cx="82" cy="50" r="6" fill={p.skin} /><rect x="18" y="12" width="64" height="63" rx="29" fill={p.skin} />
       <g stroke="none"><circle cx="31" cy="60" r="5.5" fill="#FF6FB1" opacity=".75" /><circle cx="69" cy="60" r="5.5" fill="#FF6FB1" opacity=".75" />
-        <g className="fig-eyes" fill={INK}><ellipse cx="38" cy="50" rx="4.2" ry="6" /><ellipse cx="62" cy="50" rx="4.2" ry="6" /><circle cx="39.5" cy="47.5" r="1.7" fill="#fff" /><circle cx="63.5" cy="47.5" r="1.7" fill="#fff" /></g></g>
+        <g className="fig-look"><g className="fig-eyes" fill={INK}><ellipse cx="38" cy="50" rx="4.2" ry="6" /><ellipse cx="62" cy="50" rx="4.2" ry="6" /><circle cx="39.5" cy="47.5" r="1.7" fill="#fff" /><circle cx="63.5" cy="47.5" r="1.7" fill="#fff" /></g></g></g>
       <path d="M43 60q7 9 14 0z" fill="#fff" /><Hair look={p} />
       {p.glasses && <g fill="none" strokeWidth="2.6"><circle cx="38" cy="50" r="10" /><circle cx="62" cy="50" r="10" /><path d="M48 50h4" /></g>}
       {holding && <g transform="translate(35 84)"><rect width="30" height="36" rx="2" fill="#fff" /><path d="M6 9h18M6 16h18M6 23h11" strokeWidth="2.2" /></g>}

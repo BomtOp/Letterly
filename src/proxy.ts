@@ -30,4 +30,5 @@ export async function proxy(request: NextRequest) {
   }
   return response;
 }
-export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|webp|woff2)$).*)"] };
+/** Not the front page: it is a finished file, and this would make every visitor wait for a server. */
+export const config = { matcher: ["/((?!$|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|webp|woff2)$).*)"] };

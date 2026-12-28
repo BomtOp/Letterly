@@ -6,7 +6,9 @@ import { DocRow } from "@/components/doc/rows";
 import { StartCard } from "@/components/doc/start";
 import { Empty } from "@/components/empty";
 import { Button } from "@/components/ui/button";
-import { Figure } from "@/components/figure";
+import { Doodle } from "@/components/doodle";
+import { Lively } from "@/components/lively";
+import { Person } from "@/components/person";
 import { Squiggle } from "@/components/squiggle";
 import { StatusMark } from "@/components/status";
 import { aiReady } from "@/lib/ai";
@@ -48,13 +50,14 @@ export default async function Home() {
 
   return (
     <>
-      <section className="panel halftone relative mb-6 min-h-56 overflow-hidden !bg-field-sand px-6 pb-8 pt-7 sm:px-9">
+      <Lively role="group" aria-label="Today" className="panel halftone relative mb-6 min-h-56 overflow-hidden !bg-field-sand px-6 pb-8 pt-7 sm:px-9">
         <p className="relative font-bold">{hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"}, {first}</p>
         <h1 className="shout relative mt-2.5 max-w-[11ch] text-[clamp(2.6rem,6.4vw,4.4rem)] max-sm:max-w-[8ch]">{reviews?.length ? `${reviews.length} ${reviews.length === 1 ? "letter needs" : "letters need"} your yes` : count("rejected") ? "A letter needs changes" : "What are you writing today?"}</h1>
         <Squiggle className="relative mt-4 w-24 text-trouble" />
-        <Figure who={me.role === "student" ? "hod" : "student"} holding className="absolute bottom-3 right-56 w-31 max-lg:hidden" />
-        <Figure who={me.role === "student" ? "student" : me.role === "hod" || me.role === "faculty" ? "hod" : me.role === "club_head" ? "club" : "principal"} wave className="absolute bottom-3 right-4 w-31 sm:right-14 sm:w-37" />
-      </section>
+        <Person who={me.role === "student" ? "hod" : "student"} holding says="Need a hand?" className="!absolute bottom-3 right-56 w-31 max-lg:hidden" />
+        <Person who={me.role === "student" ? "student" : me.role === "hod" || me.role === "faculty" ? "hod" : me.role === "club_head" ? "club" : "principal"} wave says="Let's write!" late={90} className="!absolute bottom-3 right-4 w-31 sm:right-14 sm:w-37" />
+        <Doodle of="plane" depth={26} late={160} className="right-[25rem] top-6 w-15 max-xl:hidden" /><Doodle of="spark" depth={12} late={260} className="right-5 top-5 w-11 max-sm:hidden" /><Doodle of="pen" depth={18} late={340} className="bottom-6 right-[27rem] w-14 max-xl:hidden" />
+      </Lively>
 
       {aiReady() && <div className="mb-11"><AskBox /></div>}
 
