@@ -34,7 +34,11 @@ async function askGemini<T>({ name, shape, rules, input, images = [], long }: Qu
   const client = new OpenAI({ apiKey: process.env.GEMINI_API_KEY, baseURL: GEMINI_URL, timeout: long ? 50_000 : 25_000, maxRetries: 0 });
   const content = images.length ? [{ type: "text" as const, text: input }, ...images.map((url) => ({ type: "image_url" as const, image_url: { url } }))] : input;
   let last: unknown;
-  for (const model of long ? [...WRITERS, ...GEMINI] : GEMINI) {
+  // A rush on the strongest models is often over in seconds, so they are asked once more before a lesser one writes the page.
+  const queue: { model: string; second?: boolean }[] = [...(long ? WRITERS : []), ...GEMINI].map((model) => ({ model })), rushed: string[] = [];
+  while (queue.length) {
+    if (rushed.length && !WRITERS.includes(queue[0].model)) { queue.unshift(...rushed.splice(0).map((model) => ({ model, second: true }))); await new Promise((r) => setTimeout(r, 2000)); }
+    const { model, second } = queue.shift()!;
     if (last && Date.now() - start > 90_000) break; // Nobody waits longer than this for a letter.
     // Some models refuse a schema they can't follow to the letter. They are asked again with it spelled out.
     for (const strict of [true, false]) {
@@ -51,6 +55,7 @@ async function askGemini<T>({ name, shape, rules, input, images = [], long }: Qu
         last = e;
         console.warn("ai:", name, model, strict ? "" : "without a schema", e instanceof Error ? e.message.slice(0, 200) : e);
         if (e instanceof OpenAI.BadRequestError && !/api key/i.test(e.message)) continue;
+        if (long && !second && WRITERS.includes(model) && e instanceof OpenAI.InternalServerError) rushed.push(model);
         // A bad key is bad for every model. Anything else may only be this one's trouble.
         if (e instanceof OpenAI.AuthenticationError || e instanceof OpenAI.BadRequestError && /api key/i.test(e.message)) throw e;
         break;

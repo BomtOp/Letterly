@@ -34,7 +34,7 @@ export function dates(text: string, today: string): Day[] {
   const month = (s: string) => MONTHS.indexOf(s.slice(0, 3).toLowerCase()) + 1;
   for (const r of text.matchAll(/(?<![\w/.-])(\d{4})([-/.])(\d{1,2})\2(\d{1,2})(?![\w/-])/g)) add(r, r[1], +r[3], [+r[4]]);
   for (const r of text.matchAll(/(?<![\w/.-])(\d{1,2})([/.-])(\d{1,2})\2(\d{4}|\d{2})(?![\w/-]|\.\d)/g)) add(r, r[4], +r[3], [+r[1]]);
-  for (const r of text.matchAll(new RegExp(`(?<![\\w:.])((?:\\d{1,2}${NTH}${JOIN}){0,8})(\\d{1,2})${NTH}\\s*(?:of\\s+)?[-\\s]?(${MONTH})\\b\\.?(?:[,\\s-]*((?:19|20)\\d{2})\\b)?`, "gi"))) {
+  for (const r of text.matchAll(new RegExp(`(?<![\\w:.]|\\d[-/])((?:\\d{1,2}${NTH}${JOIN}){0,8})(\\d{1,2})${NTH}\\s*(?:of\\s+)?[-\\s]?(${MONTH})\\b\\.?(?:[,\\s-]*((?:19|20)\\d{2})\\b)?`, "gi"))) {
     // "All 10 may be late" is no date.
     if (r[3] === "may" && !r[4] && /^\s+(?:be|have|not|also|need|come|join|attend|take|use|get|ask|leave|go)\b/.test(text.slice(r.index! + r[0].length))) continue;
     // In "March 31 to 1 April" the first day belongs to the month before it.
@@ -261,3 +261,37 @@ export function checkPage(page: string, o: { source: string; /** The part of it 
 const OURS = /\b(?:recipient|institution|college|addressee)(?:'s|’s)?\b.*\b(?:name|designation|department|address|city|institution|college|details)\b|\b(?:date of the letter|letter(?:'s|’s)? date|your (?:own )?(?:name|department|designation|roll))\b/i;
 /** Questions about blanks letterly fills in by itself aren't worth the writer's time. */
 export const worthAsking = (list: string[]) => [...new Set(list.map((m) => m.trim()).filter((m) => m && !OURS.test(m)))].slice(0, 8);
+
+const DURATION = new RegExp(`(?<!\\b(?:within|in|before|after|last|past|every|next|by|of)\\s+)(?<![\\d.,])\\b(\\d{1,2}|${Object.keys(WORDS).join("|")})[\\s-]*(?:full\\s+|whole\\s+)?(?:days?|roju\\w*|din)\\b(?!\\s*(?:before|after|ago|earlier|prior|in advance|notice|mundu|pehle))`, "gi");
+const TABLE = /\b(?:(?:budget|costs?|expen\w+|price|schedule|time)\s+(?:\w+\s+)?table|(?:in|as)\s+(?:an?\s+)?(?:\w+\s+)?table|table\s+(?:kavali|form|format|with|of|showing|chahiye|lo|mein))\b(?!\s+(?:tennis|fans?|cloths?))/i;
+/** What the writer asked for or told us that a new letter has nowhere. `page` has its blanks filled in; `had` is the page it started from. */
+export function leftOut(page: string, said: string, today: string, had = ""): Pick<Checked, "notes" | "faults"> {
+  const notes: string[] = [], faults: string[] = [], given = dates(said, today), on = dates(page, today), clocks = heard(page);
+  const has = (iso: string) => on.some((d) => d.iso === iso), first = [...new Set(given.map((d) => d.iso))];
+  // The days in between are told by the first and the last, and "Mar 13, 8 to 2" is a day and an hour.
+  const lost = first.filter((d) => !has(d) && !(on.some((x) => x.iso < d) && on.some((x) => x.iso > d)) && !clocks.some((c) => c.v === at(+d.slice(8)))).map(longDate);
+
+  // "3 days from the 24th" is only told in full when the last day is there too.
+  const spans = [...new Set([...said.matchAll(DURATION)].map((r) => WORDS[r[1].toLowerCase()] ?? +r[1]))];
+  if (first.length === 1 && spans.length === 1 && spans[0] > 1 && spans[0] <= 14) {
+
+    const end = new Date(Date.parse(first[0]) + (spans[0] - 1) * 864e5).toISOString().slice(0, 10);
+    if (!has(end)) { notes.push(`You said ${spans[0]} days, but the letter doesn't give the last day, ${longDate(end)}.`); faults.push(`It lasts ${spans[0]} days. Give the first and the last day, ${longDate(first[0])} to ${longDate(end)}, wherever the date is given. If the page has no blank for the last day, write the page yourself.`); }
+  }
+
+  const heads = (s: string) => tables(s.split("\n")).map((t) => t.rows[0].join("|")), old = heads(had);
+  if (TABLE.test(said) && !heads(page).some((h) => !old.includes(h))) { notes.push("You asked for a table, and there isn't one in the letter."); faults.push("The writer asked for a table and there is none. Write the whole page under \"letter\", with that table in it."); }
+  if ([...said.matchAll(/\d\s*(?:\/-\s*)?(?:rs\.?\s*|rupees\s*)?(?:each|per\b)|(?:\bat|@)\s*(?:rs\.?|₹)?\s*\d+(?!\s*(?:[ap]\.?m|[:.]\d))/gi)].length > 1 && !/\btotal/i.test(page)) { notes.push("The costs aren't added up to a total."); faults.push("Give every cost on its own row, with any tax, and the total."); }
+
+  // Dates and times are taken out first, and how long the letter should be isn't a fact for it.
+  let rest = said;
+  for (const d of [...given].reverse()) rest = rest.slice(0, d.at) + " ".repeat(Math.max(0, d.end - d.at)) + rest.slice(d.end);
+  const missed = times(rest).filter((t) => !clocks.some((c) => c.v === t.v)).map((t) => t.word);
+  rest = rest.replace(TIME, " ").replace(/\b\d+\s*(?:-|to)?\s*\d*\s*(?:words?|pages?|paragraphs?|paras?|lines?|sentences?|copies)\b/gi, " ");
+  const there = new Set([...numbers(page.replace(/(\d)\s*%/g, "$1 ")).map((n) => n.v), ...inWords(page)]), digits = page.replace(/[\s-]/g, "");
+  const gone = numbers(rest).filter((n) => n.v >= 10 && !there.has(n.v) && !digits.includes(n.word.replace(/\D/g, "")) && !on.some((d) => +d.iso.slice(8) === n.v || +d.iso.slice(0, 4) === n.v)
+    && !clocks.some((c) => n.v < 24 && c.v === at(Math.floor(n.v), Math.round((n.v % 1) * 100)))).map((n) => n.word);
+  const all = [...lost, ...missed, ...gone];
+  if (all.length) { notes.push(`You gave me this, but it isn't in the letter: ${some(all)}.`); faults.push(`The writer gave these and the letter leaves them out: ${some(all, 12)}. Put each one where it belongs.`); }
+  return { notes, faults };
+}
