@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { Files, House, Landmark, LayoutTemplate, LogOut, Menu as MenuIcon, PenLine, Settings, Shapes, Stamp, UserRound } from "lucide-react";
 import { Seal } from "./seal";
 import { Backers } from "./backers";
+import { ThemeButton } from "./theme";
 import { MadeBy } from "./made-by";
 import { WarmLink } from "./warm-link";
 import { Wordmark } from "./wordmark";
@@ -45,9 +46,9 @@ export function Shell({ me, waiting, college, maker, children }: { me: Who; wait
   );
   return (
     <div className="min-h-dvh lg:pl-68">
-      <a href="#main" className="sr-only z-80 rounded-lg bg-ink px-4 py-2 text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
+      <a href="#main" className="sr-only z-80 rounded-lg bg-ink px-4 py-2 text-surface focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
       <aside className="panel fixed inset-y-4 left-4 hidden w-60 flex-col overflow-y-auto px-3 pb-3 pt-6 lg:flex">
-        <Link href="/home" className="mx-2.5 w-fit rounded-md"><Wordmark /></Link>
+        <div className="flex items-center justify-between pl-2.5"><Link href="/home" className="w-fit rounded-md"><Wordmark /></Link><ThemeButton className="-my-2" /></div>
         <Button asChild variant="lead" className="mx-1 mb-6 mt-6"><WarmLink href="/documents/new"><PenLine />New document</WarmLink></Button>
         <nav aria-label="Main" className="grid gap-1">
           {links.map(({ href, label, icon: Icon }) => (
@@ -66,10 +67,10 @@ export function Shell({ me, waiting, college, maker, children }: { me: Who; wait
 
       <header className="sticky top-0 z-30 flex h-15 items-center justify-between bg-ground pl-5 pr-3 lg:hidden">
         <div className="flex items-center gap-3"><Link href="/home" className="rounded-md"><Wordmark /></Link><Backers of={maker} plain className="h-9" /></div>
-        <Menu trigger={<Button variant="ghost" size="icon" aria-label="More"><MenuIcon /></Button>}>
+        <div className="flex items-center"><ThemeButton /><Menu trigger={<Button variant="ghost" size="icon" aria-label="More"><MenuIcon /></Button>}>
           {links.filter((l) => ["/directory", "/brand", "/settings"].includes(l.href)).map(({ href, label, icon: Icon }) => <MenuItem key={href} asChild><Link href={href}><Icon />{label}</Link></MenuItem>)}
           <MenuLine />{you}
-        </Menu>
+        </Menu></div>
       </header>
 
       <main id="main" className="mx-auto w-full max-w-[1120px] px-5 pb-32 pt-8 sm:px-8 lg:pb-20 lg:pt-11">{children}<MadeBy maker={maker} className="mx-auto mt-16 justify-center text-center" /></main>
@@ -81,7 +82,7 @@ export function Shell({ me, waiting, college, maker, children }: { me: Who; wait
             {l.href === "/approvals" && waiting > 0 && <span className="absolute left-[calc(50%+7px)] top-1 grid h-4.5 min-w-4.5 place-items-center rounded-full border-2 border-ink bg-trouble px-0.5 text-[10px] font-extrabold text-ink">{waiting > 9 ? "9+" : waiting}</span>}
           </WarmLink>
         ) : (
-          <Link key="new" href="/documents/new" aria-label="New document" className="grid place-items-center"><span className="grid size-11 place-items-center rounded-[14px] border-[2.5px] border-ink bg-lead shadow-[3px_3px_0_var(--ink)] transition-transform duration-90 active:translate-[3px] active:shadow-none"><PenLine className="size-5" /></span></Link>
+          <Link key="new" href="/documents/new" aria-label="New document" className="grid place-items-center"><span className="grid size-11 place-items-center rounded-[14px] border-[2.5px] border-ink bg-lead shadow-[3px_3px_0_var(--shade)] transition-transform duration-90 active:translate-[3px] active:shadow-none"><PenLine className="size-5" /></span></Link>
         ))}
       </nav>
     </div>

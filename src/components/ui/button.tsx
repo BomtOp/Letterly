@@ -11,10 +11,10 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         lead: `${edge} bg-lead shadow-press hover:bg-[#ffa552] active:translate-1`,
-        solid: `${edge} bg-ready shadow-[3px_3px_0_var(--ink)] hover:bg-[#52baff] active:translate-[3px]`,
-        plain: `${edge} bg-surface shadow-[2px_2px_0_var(--ink)] hover:bg-sand-soft active:translate-0.5`,
+        solid: `${edge} bg-ready shadow-[3px_3px_0_var(--shade)] hover:bg-[#52baff] active:translate-[3px]`,
+        plain: `${edge} bg-surface shadow-[2px_2px_0_var(--shade)] hover:bg-sand-soft active:translate-0.5`,
         ghost: "text-ink hover:bg-ink/6 active:bg-ink/10",
-        danger: `${edge} bg-trouble shadow-[3px_3px_0_var(--ink)] hover:bg-[#ff8cc2] active:translate-[3px]`,
+        danger: `${edge} bg-trouble shadow-[3px_3px_0_var(--shade)] hover:bg-[#ff8cc2] active:translate-[3px]`,
       },
       size: { md: "h-10 rounded-control px-4 text-[15px]", sm: "h-8.5 rounded-[11px] px-3 text-sm", lg: "h-13 rounded-[18px] px-7 text-[18px] font-extrabold", icon: "size-10 rounded-control", "icon-sm": "size-8.5 rounded-[11px]" },
     },

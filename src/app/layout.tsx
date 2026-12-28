@@ -7,6 +7,7 @@ import "@fontsource/tinos/400-italic.css";
 import "@fontsource/tinos/700-italic.css";
 import "./globals.css";
 import { DOCUMENT_CSS } from "@/engine/css";
+import { THEME_SCRIPT } from "@/lib/theme";
 import { Toaster } from "sonner";
 
 export const metadata: Metadata = {
@@ -19,12 +20,13 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 
 export default function Root({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} /></head>
       <body>
         <style dangerouslySetInnerHTML={{ __html: DOCUMENT_CSS }} />
         {children}
         <Toaster position="bottom-center" offset={24} mobileOffset={{ bottom: 88 }} toastOptions={{ unstyled: true, classNames: {
-          toast: "flex w-full items-center gap-3 rounded-[16px] border-[2.5px] border-ink bg-surface px-4 py-3 text-[15px] font-semibold text-ink shadow-[4px_4px_0_var(--ink)]", actionButton: "ml-auto shrink-0 rounded-[10px] border-2 border-ink bg-sand px-3 py-1 text-sm font-bold", icon: "shrink-0" } }} />
+          toast: "flex w-full items-center gap-3 rounded-[16px] border-[2.5px] border-ink bg-surface px-4 py-3 text-[15px] font-semibold text-ink shadow-[4px_4px_0_var(--shade)]", actionButton: "ml-auto shrink-0 rounded-[10px] border-2 border-ink bg-sand px-3 py-1 text-sm font-bold", icon: "shrink-0" } }} />
       </body>
     </html>
   );

@@ -12,7 +12,7 @@ export function Seal({ maker, className }: { maker: Maker | null; className?: st
   if (!maker) return null;
   const first = maker.name.split(" ")[0], around = `Built by ${maker.name} ★ Byte Club ★ Department of CSE ★ `;
   return (
-    <svg viewBox="0 0 206 206" role="img" aria-label={`Built by ${maker.name} for Byte Club and the Department of CSE`} className={cn("seal block shrink-0 select-none overflow-visible", className)}>
+    <svg viewBox="0 0 206 206" role="img" aria-label={`Built by ${maker.name} for Byte Club and the Department of CSE`} className={cn("seal day block shrink-0 select-none overflow-visible", className)}>
       <polygon points={BURST} transform="translate(6 6)" className="fill-ink" /><polygon points={BURST} strokeWidth="4.500" strokeLinejoin="round" className="fill-ready stroke-ink" />
       <circle cx="100" cy="100" r="80" className="fill-ink" />
       <g className="seal-ring"><path id={id} d="M100 34a66 66 0 1 1-.01 0" fill="none" />

@@ -10,7 +10,7 @@ const Letters = ({ text, from, className }: { text: string; from: number; classN
 );
 const Badge = ({ logo, name, className, i }: { logo: string | null; name: string; className: string; i: number }) => (
   <li className={`slam ${className}`} style={{ "--i": i } as React.CSSProperties}>
-    <div className="panel flex h-full items-center gap-4 p-4 transition-transform duration-200 ease-out-quick hover:-translate-y-1.5 hover:rotate-0 sm:gap-5 sm:p-5">
+    <div className="panel day flex h-full items-center gap-4 p-4 transition-transform duration-200 ease-out-quick hover:-translate-y-1.5 hover:rotate-0 sm:gap-5 sm:p-5">
       {logo && <img src={logo} alt="" className="size-18 shrink-0 object-contain sm:size-24" />}<span className="font-loud text-[clamp(1.6rem,3vw,2.4rem)] leading-none tracking-[0.025em]">{name}</span>
     </div>
   </li>
@@ -21,7 +21,7 @@ export function MakerBand({ maker }: { maker: Maker }) {
   const seen = useInView(box, { once: true, amount: 0.35 });
   const [first, ...rest] = maker.name.split(" "), last = rest.join(" ");
   return (
-    <div id="maker" ref={box} data-seen={seen} className="maker relative scroll-mt-16 overflow-hidden border-t-[3px] border-ink bg-ready">
+    <div id="maker" ref={box} data-seen={seen} className="maker relative scroll-mt-16 overflow-hidden border-t-[3px] border-ink bg-field-ready">
       <div aria-hidden className="maker-rays absolute left-1/2 top-[44%] aspect-square w-[240vmax] -translate-x-1/2 -translate-y-1/2" />
       <section className="relative pb-20 pt-16 text-center sm:pb-28 sm:pt-24">
         <p className="tape mx-auto !text-[clamp(1.6rem,3.4vw,2.6rem)]">Built by</p>

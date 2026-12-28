@@ -17,6 +17,7 @@ import { FieldInput, fieldsDone, PersonPicker } from "./fields-panel";
 import { LayoutPanel, Section } from "./layout-panel";
 import { WritePanel } from "./write-panel";
 import { HistoryPanel, type Version } from "./history-panel";
+import { ThemeButton } from "../theme";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, Input } from "../ui/field";
@@ -224,7 +225,7 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
           className="h-9 min-w-0 flex-1 truncate rounded-lg border border-transparent px-2 text-[17px] font-bold tracking-[-0.012em] outline-none hover:border-line focus:border-ink lg:max-w-md" />
         <span role="status" className="hidden items-center gap-1.5 text-sm text-mute sm:flex">{saved}</span>
         <div className="ml-auto flex items-center gap-2">
-          <Menu trigger={<Button variant="ghost" size="icon" aria-label="More" busy={busy === "docx" || busy === "print"}>{busy === "docx" || busy === "print" ? null : <Ellipsis />}</Button>}>
+          <ThemeButton className="max-sm:hidden" /><Menu trigger={<Button variant="ghost" size="icon" aria-label="More" busy={busy === "docx" || busy === "print"}>{busy === "docx" || busy === "print" ? null : <Ellipsis />}</Button>}>
             {canShare && <MenuItem onSelect={async () => { if (await flush()) await sharePdf(id); }}><Share />Share the PDF</MenuItem>}
             <MenuItem onSelect={() => tryDownload("print")}><Printer />Open to print</MenuItem>
             <MenuItem onSelect={() => tryDownload("docx")}><FileType2 />{copies ? "First copy for Word" : "Download for Word"}</MenuItem>

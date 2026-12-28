@@ -10,6 +10,7 @@ import { HistoryPanel, type Version } from "../editor/history-panel";
 import { CopiesTable } from "../editor/copies";
 import { SignedCopies, type SignedCopy } from "./signed-copies";
 import { StatusTag } from "../status";
+import { ThemeButton } from "../theme";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, Textarea } from "../ui/field";
@@ -49,7 +50,7 @@ export function Viewer({ id, data, links, status, can, owner, steps, events, ver
         <Button asChild variant="ghost" size="icon"><Link href={mine ? "/documents" : "/approvals"} aria-label="Back"><ArrowLeft /></Link></Button>
         <div className="min-w-0 flex-1 leading-tight"><h1 className="quiet truncate text-[17px] leading-snug tracking-[-0.012em]">{data.title}</h1><p className="truncate text-[13px] text-mute">{owner}{data.ref && <span className="tnum">, {data.ref}</span>}</p></div>
         <StatusTag status={status} className="mr-1 hidden sm:inline-flex" />
-        <Menu trigger={<Button variant="ghost" size="icon" aria-label="More" busy={busy === "copy"}>{busy !== "copy" && <Ellipsis />}</Button>}>
+        <ThemeButton className="max-sm:hidden" /><Menu trigger={<Button variant="ghost" size="icon" aria-label="More" busy={busy === "copy"}>{busy !== "copy" && <Ellipsis />}</Button>}>
           {canShare && <MenuItem onSelect={() => void sharePdf(id)}><Share />Share the PDF</MenuItem>}
           <MenuItem asChild><a href={`/api/documents/${id}/pdf?open`} target="_blank" rel="noreferrer"><Printer />Open to print</a></MenuItem>
           <MenuItem asChild><a href={`/api/documents/${id}/docx`} download><FileType2 />{data.copies ? "First copy for Word" : "Download for Word"}</a></MenuItem>

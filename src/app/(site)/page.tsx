@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Front } from "@/components/site/front";
 import { Backers } from "@/components/backers";
+import { ThemeButton } from "@/components/theme";
 import { MadeBy } from "@/components/made-by";
 import { Wordmark } from "@/components/wordmark";
 import { Button } from "@/components/ui/button";
@@ -48,7 +49,7 @@ export default async function Home() {
   return (
     <div className="bg-ground">
       <header className="sticky top-0 z-40 border-b-[2.5px] border-ink bg-ground">
-        <div className="mx-auto flex h-16 max-w-[1180px] items-center justify-between px-5 sm:px-8"><div className="flex items-center gap-3 sm:gap-5"><Link href="/" className="rounded-md"><Wordmark /></Link><Backers of={maker} plain className="h-9 max-sm:gap-1.5 sm:h-11" /></div><div className="flex items-center gap-2">{open && <Button asChild size="sm" variant="lead"><Link href="/signup">Sign up</Link></Button>}<Button asChild size="sm"><Link href={door.href}>{door.label}</Link></Button></div></div>
+        <div className="mx-auto flex h-16 max-w-[1180px] items-center justify-between px-5 sm:px-8"><div className="flex items-center gap-3 sm:gap-5"><Link href="/" className="rounded-md"><Wordmark /></Link><Backers of={maker} plain className="h-9 max-sm:gap-1.5 sm:h-11" /></div><div className="flex items-center gap-1 sm:gap-2"><ThemeButton />{open && <Button asChild size="sm" variant="lead"><Link href="/signup">Sign up</Link></Button>}<Button asChild size="sm"><Link href={door.href}>{door.label}</Link></Button></div></div>
       </header>
       <Front college={i?.name ?? ""} context={context} layout={base} date={today()} shelf={shelf} maker={maker} door={open ? { href: "/signup", label: "Create an account" } : door} />
       <footer className="border-t-[3px] border-ink bg-surface"><div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-4 px-5 py-8 text-sm text-mute sm:px-8"><div className="grid gap-2"><Wordmark className="text-lg" /><MadeBy maker={maker} /></div><p>{open ? "Your letters are private to you." : <>Private to {i?.name || "one college"}. Ask whoever runs letterly for an account.</>}</p></div></footer>

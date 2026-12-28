@@ -48,7 +48,7 @@ export default async function Home() {
 
   return (
     <>
-      <section className="panel halftone relative mb-6 min-h-56 overflow-hidden !bg-sand px-6 pb-8 pt-7 sm:px-9">
+      <section className="panel halftone relative mb-6 min-h-56 overflow-hidden !bg-field-sand px-6 pb-8 pt-7 sm:px-9">
         <p className="relative font-bold">{hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"}, {first}</p>
         <h1 className="shout relative mt-2.5 max-w-[11ch] text-[clamp(2.6rem,6.4vw,4.4rem)] max-sm:max-w-[8ch]">{reviews?.length ? `${reviews.length} ${reviews.length === 1 ? "letter needs" : "letters need"} your yes` : count("rejected") ? "A letter needs changes" : "What are you writing today?"}</h1>
         <Squiggle className="relative mt-4 w-24 text-trouble" />

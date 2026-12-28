@@ -6,7 +6,8 @@
  * Paper, ink and three loud colours, the same family as Cleo and Wayv. Things you can touch have an ink outline and a
  * solid shadow, and they go down when you press them. The letters themselves are printed plainly and take none of this.
  */
-:root {
+/* Light, and anything that stays light in the dark: the printed page, and the badges drawn on white. */
+:root, [data-theme="dark"] :is(.doc, .paper, .day, .bg-white) {
   --ink: #1b1830;
   --ink-soft: #35314f;
   --mute: #57516d;
@@ -15,15 +16,54 @@
   --sunk: #fff6e4;
   --line: #ebdfc3;
   --line-strong: #cbbd98;
+  --shade: #1b1830;
+  --focus: #1b1830;
+  --sand-soft: #fff0bf;
+  --danger: #b4234a;
+  color-scheme: light;
+}
+:root {
+  --night: #1b1830; /* Ink that never changes: on loud colours, and round comic lettering. */
   --lead: #ff9330;
   --ready: #27a8ff;
   --trouble: #ff6fb1;
   --sand: #ffd23f;
-  --sand-soft: #fff0bf;
   --chip: #ffe9bd;
-  --danger: #b4234a;
-  color-scheme: light;
+  /* Whole bands and walls of colour. In the dark these go deep, so nothing glares. */
+  --field-sand: var(--sand);
+  --field-lead: var(--lead);
+  --field-ready: var(--ready);
+  --field-say: #cfeaff;
+  --dot: rgb(255 147 48 / 0.42);
+  --dots: #ffdc8f;
 }
+/* Night. The outlines turn to cream and the shadows to violet, and the loud colours stay loud. */
+[data-theme="dark"] {
+  --ink: #fff2da;
+  --ink-soft: #e4d9ca;
+  --mute: #b9b1d0;
+  --ground: #14122a;
+  --surface: #211e3d;
+  --sunk: #1a1733;
+  --line: #3b3660;
+  --line-strong: #7d76a6;
+  --shade: #6256b0;
+  --focus: #ffd23f;
+  --sand-soft: #38325f;
+  --danger: #ff9db4;
+  --field-sand: #2d2560;
+  --field-lead: #4a1f4d;
+  --field-ready: #123a74;
+  --field-say: #17345f;
+  --dot: rgb(255 210 63 / 0.2);
+  --dots: #312c58;
+  color-scheme: dark;
+}
+@media (prefers-contrast: more) {
+  :root { --mute: #35314f; --line: #8a7f60; --line-strong: #57516d; }
+  [data-theme="dark"] { --mute: #e4def5; --line: #8f88b8; --line-strong: #cfc9ea; --ground: #0a0918; }
+}
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
   --font-sans: "Figtree Variable", system-ui, sans-serif;
@@ -42,6 +82,11 @@
   --color-sand: var(--sand);
   --color-sand-soft: var(--sand-soft);
   --color-danger: var(--danger);
+  --color-night: var(--night);
+  --color-field-sand: var(--field-sand);
+  --color-field-lead: var(--field-lead);
+  --color-field-ready: var(--field-ready);
+  --color-field-say: var(--field-say);
   /* shadcn names, so its components drop in */
   --color-background: var(--ground);
   --color-foreground: var(--ink);
@@ -60,14 +105,17 @@
   --radius-control: 13px;
   --radius-panel: 22px;
   --radius-sheet: 26px;
-  --shadow-press: 4px 4px 0 var(--ink);
-  --shadow-card: 5px 5px 0 var(--ink);
-  --shadow-page: 7px 7px 0 var(--ink);
-  --shadow-float: 4px 4px 0 var(--ink);
+  --shadow-press: 4px 4px 0 var(--shade);
+  --shadow-card: 5px 5px 0 var(--shade);
+  --shadow-page: 7px 7px 0 var(--shade);
+  --shadow-float: 4px 4px 0 var(--shade);
   --ease-out-quick: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @layer base {
+  /* Dark ink on anything loud, whatever the page around it is doing. What lies on top with its own dark ground turns it back. */
+  [data-theme="dark"] :is(.bg-lead, .bg-sand, .bg-ready, .\!bg-ready, .bg-trouble, .tape, [class*="--tint"], [data-state="checked"][role="switch"]) { --ink: var(--night); --ink-soft: #35314f; --mute: #3d3853; color: var(--ink); }
+  .day, .bg-white { color: var(--ink); }
   * { border-color: var(--line); }
   html { -webkit-text-size-adjust: 100%; scroll-padding-top: 5rem; }
   body { background: var(--ground); color: var(--ink); font-family: var(--font-sans); font-size: 15px; line-height: 1.5; font-weight: 450; -webkit-font-smoothing: antialiased; }
@@ -78,8 +126,8 @@
   p { text-wrap: pretty; }
   button, [role="button"], summary, label[for] { cursor: pointer; }
   button:disabled { cursor: default; }
-  :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 10px; }
-  ::selection { background: var(--sand); }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 10px; }
+  ::selection { background: var(--sand); color: var(--night); }
   input::-webkit-calendar-picker-indicator { opacity: 0.55; cursor: pointer; }
 }
 
@@ -88,13 +136,13 @@
 /* A small heading that keeps the reading face, for side panels and for titles people wrote themselves. */
 @utility quiet { font-family: var(--font-sans); font-weight: 750; letter-spacing: -0.012em; line-height: 1.3; }
 /* The taped-on label over each part of a page. */
-@utility tape { width: fit-content; padding: 5px 13px 4px; font-family: var(--font-loud); font-size: 21px; line-height: 1.1; letter-spacing: 0.03em; background: var(--sand); border: 2.5px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); rotate: -1.2deg; }
+@utility tape { width: fit-content; padding: 5px 13px 4px; font-family: var(--font-loud); font-size: 21px; line-height: 1.1; letter-spacing: 0.03em; background: var(--sand); border: 2.5px solid var(--ink); box-shadow: 3px 3px 0 var(--shade); rotate: -1.2deg; }
 /* White comic lettering with an ink edge. Only on a coloured ground. */
-@utility shout { color: #fff; -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; text-shadow: 4px 4px 0 var(--ink); }
-@utility halftone { background-image: radial-gradient(rgb(255 147 48 / 0.42) 3px, transparent 3.5px); background-size: 18px 18px; }
-@utility dots { background-image: radial-gradient(#ffdc8f 2px, transparent 2.4px); background-size: 18px 18px; }
+@utility shout { color: #fff; -webkit-text-stroke: 7px var(--night); paint-order: stroke fill; text-shadow: 4px 4px 0 var(--night); }
+@utility halftone { background-image: radial-gradient(var(--dot) 3px, transparent 3.5px); background-size: 18px 18px; }
+@utility dots { background-image: radial-gradient(var(--dots) 2px, transparent 2.4px); background-size: 18px 18px; }
 /* The page you are writing. */
-@utility paper { background: #fff; outline: 2px solid var(--ink); box-shadow: 9px 9px 0 var(--ink); }
+@utility paper { background: #fff; outline: 2px solid var(--ink); box-shadow: 9px 9px 0 var(--shade); }
 
 /* Fields inside the editor */
 .chip { border-radius: 3px; background: color-mix(in srgb, var(--chip) 42%, transparent); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--chip) 42%, transparent); cursor: pointer; white-space: pre-wrap; transition: background 120ms; }
@@ -132,8 +180,11 @@
 .tints > :nth-child(5n + 3) { --tint: #ffb8d9; }
 .tints > :nth-child(5n + 4) { --tint: #ffb877; }
 .tints > :nth-child(5n) { --tint: #fff; }
+[data-theme="dark"] .tints > :nth-child(5n) { --tint: #cbc4f0; }
 
-/* The small people */
+/* The small people are drawn in dark ink, so at night they get a cream edge, like stickers. */
+[data-theme="dark"] .fig { filter: drop-shadow(1.5px 0 0 #fff2da) drop-shadow(-1.5px 0 0 #fff2da) drop-shadow(0 1.5px 0 #fff2da) drop-shadow(0 -1.5px 0 #fff2da); }
+[data-theme="dark"] .paper .fig { filter: none; }
 /* Shown while a page is on its way. */
 .waiting { animation: arrive 200ms 120ms ease-out both; }
 #main > :not(.waiting) { animation: arrive 160ms ease-out; }
@@ -153,7 +204,7 @@
 
 /* The builder's band */
 .maker-rays { background: repeating-conic-gradient(rgb(255 255 255 / 0.2) 0 7.5deg, transparent 7.5deg 15deg); animation: spin 90s linear infinite; }
-.maker .maker-first { color: var(--sand); -webkit-text-stroke-width: clamp(9px, 1.5vw, 16px); text-shadow: clamp(5px, 0.8vw, 10px) clamp(5px, 0.8vw, 10px) 0 var(--ink); }
+.maker .maker-first { color: var(--sand); -webkit-text-stroke-width: clamp(9px, 1.5vw, 16px); text-shadow: clamp(5px, 0.8vw, 10px) clamp(5px, 0.8vw, 10px) 0 var(--night); }
 .maker .maker-first .slam { margin-inline: 0.018em; }
 .maker .slam { opacity: 0; }
 .maker[data-seen="true"] .slam { opacity: 1; animation: slam 460ms calc(var(--i) * 42ms) var(--ease-out-quick) backwards; }

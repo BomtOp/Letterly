@@ -38,7 +38,7 @@ export function NewDocument({ cards, ai }: { cards: Card[]; ai: boolean }) {
   return (
     <>
       {ai && (
-        <form className="panel mb-9 !bg-[#cfeaff] p-5 sm:p-6" onSubmit={async (e) => { e.preventDefault(); setBusy(true); const r = await startFromDescription({ description: about }); if (r.ok) router.push(`/documents/${r.data}`); else { toast.error(r.error); setBusy(false); } }}>
+        <form className="panel mb-9 !bg-field-say p-5 sm:p-6" onSubmit={async (e) => { e.preventDefault(); setBusy(true); const r = await startFromDescription({ description: about }); if (r.ok) router.push(`/documents/${r.data}`); else { toast.error(r.error); setBusy(false); } }}>
           <label htmlFor="about" className="flex items-center gap-2 font-loud text-[26px] tracking-[0.025em]"><Sparkles className="size-5" />Say what you need</label>
           <Textarea id="about" value={about} onChange={(e) => setAbout(e.target.value)} rows={3} maxLength={4000} className="mt-3" placeholder="On duty for six of us at the hackathon at Lakeside University on 14 and 15 August" />
           <div className="mt-3 flex items-center justify-between gap-4"><p className="text-sm text-mute">Letterly picks the template and fills in what you&rsquo;ve told it.</p><Button type="submit" variant="lead" busy={busy} disabled={about.trim().length < 8}>Write it</Button></div>
