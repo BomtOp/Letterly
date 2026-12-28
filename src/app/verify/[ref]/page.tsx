@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CheckCircle2, FileText, ShieldAlert } from "lucide-react";
 import { Wordmark } from "@/components/wordmark";
+import { verifySealToken } from "@/lib/proof";
 import { adminDb } from "@/lib/supabase/server";
 import { day } from "@/lib/utils";
 import { CATEGORIES } from "@/lib/words";
@@ -8,13 +9,16 @@ import { CATEGORIES } from "@/lib/words";
 export const dynamic = "force-dynamic";
 
 export default async function VerifyPage({ params }: { params: Promise<{ ref: string }> }) {
-  const refNo = decodeURIComponent((await params).ref);
+  const seal = verifySealToken(decodeURIComponent((await params).ref));
   const admin = adminDb();
-  const { data: doc } = await admin
-    .from("documents")
-    .select("id, title, ref_no, status, category, doc_date, issued_at, context, round")
-    .eq("ref_no", refNo)
-    .maybeSingle();
+  const { data: doc } = seal
+    ? await admin
+        .from("documents")
+        .select("id, title, ref_no, status, category, doc_date, issued_at, context, round")
+        .eq("id", seal.id)
+        .eq("ref_no", seal.ref)
+        .maybeSingle()
+    : { data: null };
 
   const approvals = doc
     ? (await admin
@@ -69,7 +73,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ ref: st
               <div>
                 <h1 className="text-2xl">Not verified</h1>
                 <p className="mt-1.5 text-sm text-mute">
-                  No issued document was found with reference <span className="font-mono font-semibold text-ink">{refNo}</span>. It may be a draft, revoked, or altered.
+                  This verification code is invalid, altered, or does not match an issued document.
                 </p>
               </div>
             </div>

@@ -40,6 +40,22 @@ export default async function ProofPage({ params }: { params: Promise<{ token: s
     );
   }
 
+  const currentV = typeof (row.layout as Record<string, unknown> | null)?.proofVersion === "number"
+    ? ((row.layout as Record<string, unknown>).proofVersion as number)
+    : 1;
+  if (verified.v !== currentV) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-ground px-5">
+        <div className="panel max-w-md p-7 text-center">
+          <ShieldAlert className="mx-auto mb-3 size-8 text-danger" />
+          <h1 className="text-2xl">Proof link revoked</h1>
+          <p className="mt-2 text-sm text-mute">The writer has turned off this proof link.</p>
+          <Link href="/" className="mt-5 inline-block text-sm font-semibold underline underline-offset-4">Go to letterly.</Link>
+        </div>
+      </div>
+    );
+  }
+
   const fileMap = Object.fromEntries((files ?? []).map((f) => [f.id, { path: f.path, w: f.width, h: f.height }]));
   const data = toData(row as DocumentRow, fileMap);
   if (row.status !== "issued" && row.status !== "approved") data.watermark = "PROOF";

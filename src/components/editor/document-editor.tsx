@@ -263,6 +263,11 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
               await navigator.clipboard?.writeText(j.url).catch(() => {});
               toast("Read-only proof link copied (valid 7 days)");
             }}><Link2 />Copy read-only proof link</MenuItem>
+            <MenuItem onSelect={async () => {
+              const r = await fetch(`/api/documents/${id}/proof`, { method: "DELETE" });
+              if (!r.ok) { toast.error("Couldn't revoke proof links."); return; }
+              toast("All previous proof links have been revoked");
+            }}><Trash2 />Revoke proof links</MenuItem>
             {Object.keys(files).length > 1 && <MenuItem onSelect={() => {
               if (!editor) return;
               const arranged = autoArrangePhotos(content, files);

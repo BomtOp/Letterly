@@ -21,7 +21,7 @@ function getRecognition(): (new () => SpeechRecognitionLike) | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
-/** Browser-native voice dictation (100% local SpeechRecognition API, zero audio sent to Letterly servers). */
+/** Browser SpeechRecognition dictation. Note: browsers like Chrome send audio to their speech service (e.g. Google). */
 export function VoiceButton({ onText, disabled }: { onText: (text: string) => void; disabled?: boolean }) {
   const supported = useSyncExternalStore(() => () => {}, () => !!getRecognition(), () => false);
   const [listening, setListening] = useState(false);
@@ -74,8 +74,8 @@ export function VoiceButton({ onText, disabled }: { onText: (text: string) => vo
       disabled={disabled}
       onClick={toggle}
       aria-pressed={listening}
-      aria-label={listening ? "Stop dictating" : "Dictate with microphone"}
-      title={listening ? "Stop dictating" : "Dictate your request"}
+      aria-label={listening ? "Stop dictating" : "Dictate with microphone (browser sends audio to its speech service, e.g. Google in Chrome)"}
+      title={listening ? "Stop dictating" : "Dictate with microphone — your browser may send audio to its speech service (e.g. Google in Chrome)"}
     >
       {listening ? <MicOff aria-hidden className="motion-safe:animate-pulse" /> : <Mic aria-hidden />}
       <span className="max-sm:sr-only">{listening ? "Listening…" : "Speak"}</span>
