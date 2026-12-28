@@ -391,6 +391,11 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"proof_links": {
+                  Row: { document_id: string; expires_at: string; key: string }
+                  Insert: { document_id: string; expires_at?: string; key?: string }
+                  Update: { document_id?: string; expires_at?: string; key?: string }
+                  Relationships: [{ foreignKeyName: "proof_links_document_id_fkey"; columns: ["document_id"]; isOneToOne: true; referencedRelation: "documents"; referencedColumns: ["id"] }]
                 },"memories": {
                   Row: { created_at: string; fact: string; id: string; names: string[]; profile_id: string }
                   Insert: { created_at?: string; fact: string; id?: string; names?: string[]; profile_id?: string }

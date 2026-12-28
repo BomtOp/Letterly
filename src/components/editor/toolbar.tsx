@@ -2,10 +2,12 @@
 import { useRef } from "react";
 import { useEditorState, type Editor } from "@tiptap/react";
 import { NodeSelection } from "@tiptap/pm/state";
-import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, ChevronDown, Columns3, Image as Photo, Italic, List, ListOrdered, Merge, Plus, Redo2, Rows3, Signature, Sparkles, SpellCheck, Split, SquareDashed, Table as TableIcon, Trash2, Underline, Undo2, FileText } from "lucide-react";
+import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, ChevronDown, Columns3, Image as Photo, Italic, List, ListOrdered, Merge, Plus, Redo2, Rows3, Signature, Sparkles, SpellCheck, Split, SquareDashed, TextQuote, Table as TableIcon, Trash2, Underline, Undo2, FileText } from "lucide-react";
 import { HOWS, usePassage } from "../ai";
 import { Tip } from "../ui/bits";
 import { Menu, MenuItem, MenuLine } from "../ui/menu";
+import { parseMarkup } from "@/engine/markup";
+import { SNIPPETS } from "./snippets";
 import { BUILT_IN } from "@/engine/fields";
 import type { TemplateField } from "@/engine/types";
 import { cn } from "@/lib/utils";
@@ -53,6 +55,8 @@ export function Toolbar({ editor, fields, onPhoto, onSign, onAlign, onCheck }: {
         <MenuItem onSelect={() => c().insertContent([{ type: "pageBreak" }, { type: "paragraph" }]).run()}><FileText />Page break</MenuItem>
         {onSign && <MenuItem onSelect={onSign}><Signature />My name and signature</MenuItem>}
         <MenuItem onSelect={() => c().insertContent({ type: "signatures", attrs: { align: "left" } }).run()}><Signature />Space for others to sign</MenuItem>
+        <MenuLine />
+        {SNIPPETS.map((x) => <MenuItem key={x.id} onSelect={() => c().insertContent(parseMarkup(x.body, fields, true).content).run()}><TextQuote />{x.title}</MenuItem>)}
       </Menu>
       <Menu align="start" trigger={<button className={drop}><SquareDashed />Blank</button>}>
         <div className="max-h-80 overflow-y-auto">

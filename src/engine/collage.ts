@@ -15,11 +15,16 @@ export function autoArrangePhotos(content: DocContent, files: DocumentData["file
     return !!f && f.h >= f.w * 0.85;
   };
 
+  // A size or place set by hand would win over the layout chosen here.
+  const settle = (n: Node) => { n.attrs = Object.fromEntries(Object.entries(n.attrs ?? {}).filter(([k]) => !["width", "ratio", "at"].includes(k))); };
+
   for (let i = 0; i < next.length; i++) {
     const cur = next[i];
     if (cur.type !== "photo") continue;
+    settle(cur);
     if (isPortrait(cur) && isPortrait(next[i + 1])) {
       cur.attrs = { ...cur.attrs, size: "half" };
+      settle(next[i + 1]);
       next[i + 1].attrs = { ...next[i + 1].attrs, size: "half" };
       i++;
     } else {

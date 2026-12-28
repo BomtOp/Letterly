@@ -8,7 +8,7 @@ type SpeechRecognitionLike = {
   continuous: boolean;
   interimResults: boolean;
   lang: string;
-  onresult: ((e: { results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
+  onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
   onerror: ((e: { error: string }) => void) | null;
   onend: (() => void) | null;
   start: () => void;
@@ -21,9 +21,15 @@ function getRecognition(): (new () => SpeechRecognitionLike) | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
-/** Browser SpeechRecognition dictation. Note: browsers like Chrome send audio to their speech service (e.g. Google). */
+const can = () => !!getRecognition();
+export function Spoken() {
+  const on = useSyncExternalStore(() => () => {}, can, () => false);
+  return on && <p className="text-[13px] leading-snug text-mute">When you speak, your browser may send the sound to its maker, such as Google in Chrome, to turn it into words.</p>;
+}
+
+/** Dictation by the browser. Chrome sends the sound to Google to turn it into words, which `Spoken` says beside it. */
 export function VoiceButton({ onText, disabled }: { onText: (text: string) => void; disabled?: boolean }) {
-  const supported = useSyncExternalStore(() => () => {}, () => !!getRecognition(), () => false);
+  const supported = useSyncExternalStore(() => () => {}, can, () => false);
   const [listening, setListening] = useState(false);
   const recRef = useRef<SpeechRecognitionLike | null>(null);
   const onTextRef = useRef(onText);
@@ -47,7 +53,7 @@ export function VoiceButton({ onText, disabled }: { onText: (text: string) => vo
     rec.lang = "en-IN";
     rec.onresult = (e) => {
       let chunk = "";
-      for (let i = 0; i < e.results.length; i++) {
+      for (let i = e.resultIndex; i < e.results.length; i++) {
         if (e.results[i].isFinal) chunk += `${e.results[i][0].transcript} `;
       }
       if (chunk.trim()) onTextRef.current(chunk.trim());
@@ -74,8 +80,7 @@ export function VoiceButton({ onText, disabled }: { onText: (text: string) => vo
       disabled={disabled}
       onClick={toggle}
       aria-pressed={listening}
-      aria-label={listening ? "Stop dictating" : "Dictate with microphone (browser sends audio to its speech service, e.g. Google in Chrome)"}
-      title={listening ? "Stop dictating" : "Dictate with microphone — your browser may send audio to its speech service (e.g. Google in Chrome)"}
+      aria-label={listening ? "Stop dictating" : "Speak instead of typing"}
     >
       {listening ? <MicOff aria-hidden className="motion-safe:animate-pulse" /> : <Mic aria-hidden />}
       <span className="max-sm:sr-only">{listening ? "Listening…" : "Speak"}</span>

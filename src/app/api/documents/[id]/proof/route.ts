@@ -1,40 +1,25 @@
 import { NextResponse } from "next/server";
-import { getDocument } from "@/lib/documents";
-import { signProofToken } from "@/lib/proof";
-import { getMe } from "@/lib/session";
 import { db } from "@/lib/supabase/server";
-import type { Json } from "@/lib/database.types";
+import { getMe } from "@/lib/session";
 
-/** Owner-only: create a 7-day read-only proof link. */
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const me = await getMe();
-  if (!me?.active) return NextResponse.json({ error: "Sign in to share a proof link." }, { status: 401 });
-  const found = await getDocument((await params).id);
-  if (!found) return NextResponse.json({ error: "Document not found." }, { status: 404 });
-  if (found.row.owner_id !== me.id) return NextResponse.json({ error: "Only the writer can create a proof link." }, { status: 403 });
+type At = { params: Promise<{ id: string }> };
+const no = (error: string, status: number) => NextResponse.json({ error }, { status });
 
-  const layout = (found.row.layout as Record<string, unknown> | null) ?? {};
-  const v = typeof layout.proofVersion === "number" ? layout.proofVersion : 1;
-  const token = signProofToken(found.row.id, v, 7);
-  const origin = process.env.NEXT_PUBLIC_SITE_URL || new URL(request.url).origin;
-  return NextResponse.json({ url: `${origin.replace(/\/$/, "")}/proof/${token}` });
+/** A link anyone can read the letter with for 7 days. Only its writer can make one: the table's own rule sees to it. */
+export async function POST(request: Request, { params }: At) {
+  if (!(await getMe())?.active) return no("Sign in to share a proof link.", 401);
+  const { id } = await params, links = (await db()).from("proof_links");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return no("That document can't be found.", 404);
+  // One that has run out is replaced. One that still works is handed out again, so links already sent keep working.
+  await links.delete().eq("document_id", id).lt("expires_at", new Date(Date.now() + 864e5).toISOString());
+  const kept = (await links.select("key").eq("document_id", id).maybeSingle()).data ?? (await links.insert({ document_id: id }).select("key").single()).data;
+  if (!kept) return no("Only the writer can share a proof link.", 403);
+  return NextResponse.json({ url: `${(process.env.NEXT_PUBLIC_SITE_URL || new URL(request.url).origin).replace(/\/$/, "")}/proof/${kept.key}` });
 }
 
-/** Owner-only: revoke all active proof links for this document by bumping layout.proofVersion. */
-export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const me = await getMe();
-  if (!me?.active) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
-  const found = await getDocument((await params).id);
-  if (!found) return NextResponse.json({ error: "Document not found." }, { status: 404 });
-  if (found.row.owner_id !== me.id) return NextResponse.json({ error: "Only the writer can revoke proof links." }, { status: 403 });
-
-  const layout = (found.row.layout as Record<string, unknown> | null) ?? {};
-  const nextV = (typeof layout.proofVersion === "number" ? layout.proofVersion : 1) + 1;
-  const { error } = await (await db())
-    .from("documents")
-    .update({ layout: { ...layout, proofVersion: nextV } as unknown as NonNullable<Json> })
-    .eq("id", found.row.id)
-    .eq("owner_id", me.id);
-  if (error) return NextResponse.json({ error: "Couldn't revoke proof links." }, { status: 500 });
-  return NextResponse.json({ ok: true });
+/** Turns the link off for good. A new one gets a new address. */
+export async function DELETE(_: Request, { params }: At) {
+  if (!(await getMe())?.active) return no("Sign in first.", 401);
+  const { data, error } = await (await db()).from("proof_links").delete().eq("document_id", (await params).id).select("document_id");
+  return error ? no("The link couldn't be turned off. Try again.", 500) : NextResponse.json({ off: data.length > 0 });
 }

@@ -1,24 +1,27 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { CheckCircle2, FileText, ShieldAlert } from "lucide-react";
 import { Wordmark } from "@/components/wordmark";
-import { verifySealToken } from "@/lib/proof";
+import { sealed, sealId } from "@/lib/proof";
 import { adminDb } from "@/lib/supabase/server";
 import { day } from "@/lib/utils";
 import { CATEGORIES } from "@/lib/words";
 
 export const dynamic = "force-dynamic";
 
+export const metadata: Metadata = { title: "Verify a letter", robots: { index: false, follow: false } };
+
 export default async function VerifyPage({ params }: { params: Promise<{ ref: string }> }) {
-  const seal = verifySealToken(decodeURIComponent((await params).ref));
+  const code = (await params).ref, id = sealId(code);
   const admin = adminDb();
-  const { data: doc } = seal
+  const { data: found } = id
     ? await admin
         .from("documents")
         .select("id, title, ref_no, status, category, doc_date, issued_at, context, round")
-        .eq("id", seal.id)
-        .eq("ref_no", seal.ref)
+        .eq("id", id)
         .maybeSingle()
     : { data: null };
+  const doc = found?.ref_no && sealed(code, found.id, found.ref_no) ? found : null;
 
   const approvals = doc
     ? (await admin
@@ -33,7 +36,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ ref: st
   const org = (doc?.context as { institution?: { name?: string } } | null)?.institution?.name;
 
   return (
-    <div className="min-h-dvh bg-ground px-5 py-12">
+    <main className="min-h-dvh bg-ground px-5 py-12">
       <div className="mx-auto max-w-lg">
         <Link href="/" className="mb-8 inline-block"><Wordmark /></Link>
         <div className="panel p-7">
@@ -73,7 +76,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ ref: st
               <div>
                 <h1 className="text-2xl">Not verified</h1>
                 <p className="mt-1.5 text-sm text-mute">
-                  This verification code is invalid, altered, or does not match an issued document.
+                  This code doesn&rsquo;t match any letter issued on letterly. Ask whoever gave you the letter for the original.
                 </p>
               </div>
             </div>
@@ -83,6 +86,6 @@ export default async function VerifyPage({ params }: { params: Promise<{ ref: st
           <FileText className="size-3.5" /> Powered by letterly.
         </p>
       </div>
-    </div>
+    </main>
   );
 }
