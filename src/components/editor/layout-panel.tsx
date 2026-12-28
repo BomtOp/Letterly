@@ -7,7 +7,7 @@ import { Select } from "../ui/select";
 import { Menu, MenuItem, MenuLine } from "../ui/menu";
 import { addMark, FONTS, unpinMarks } from "@/engine/layout";
 import type { Context, FontKey, Layout, LogoMark } from "@/engine/types";
-import { brandUrl } from "@/lib/assets";
+import { brandUrl, small } from "@/lib/assets";
 import type { College, Person } from "@/lib/context";
 import { ROLES } from "@/lib/words";
 
@@ -54,7 +54,7 @@ export function LayoutPanel({ layout, onChange, college, people, letterheadId, o
       <Section title="Logos">
         <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">{marks.map((m, i) => (
           <li key={m.asset_id ?? m.slot} className={item}>
-            {m.asset_id && asset(m.asset_id) && <img src={brandUrl(asset(m.asset_id)!.path)} alt="" className="max-h-7 max-w-12 object-contain" />}
+            {m.asset_id && asset(m.asset_id) && <img src={small(brandUrl(asset(m.asset_id)!.path), 640)} alt="" className="max-h-7 max-w-12 object-contain" />}
             <span className="min-w-0 flex-1 truncate">{label(m)}</span>
             {i > 0 && !moved && <button className={tiny} aria-label={`Move ${label(m)} forward`} onClick={() => set({ marks: swap(marks, i) })}><ArrowUp className="-rotate-90" /></button>}
             <button className={tiny} aria-label={`Remove ${label(m)}`} onClick={() => set({ marks: marks.filter((_, k) => k !== i) })}><X /></button>
@@ -65,7 +65,7 @@ export function LayoutPanel({ layout, onChange, college, people, letterheadId, o
             <div className="max-h-72 overflow-y-auto">
               {(["club", "club2", "department", "college"] as const).filter((s) => !marks.some((m) => m.slot === s) && (s !== "club2" || context.club2)).map((s) => <MenuItem key={s} onSelect={() => set({ marks: addMark(layout, context, { slot: s }) })}>{label({ slot: s })}</MenuItem>)}
               {extra.length > 0 && <MenuLine />}
-              {extra.map((a) => <MenuItem key={a.id} onSelect={() => set({ marks: addMark(layout, context, { slot: "asset", asset_id: a.id }) })}><img src={brandUrl(a.path)} alt="" className="size-6 object-contain" />{a.name}</MenuItem>)}
+              {extra.map((a) => <MenuItem key={a.id} onSelect={() => set({ marks: addMark(layout, context, { slot: "asset", asset_id: a.id }) })}><img src={small(brandUrl(a.path), 640)} alt="" className="size-6 object-contain" />{a.name}</MenuItem>)}
             </div>
           </Menu>
           {moved ? <Button size="sm" variant="ghost" onClick={() => set({ marks: unpinMarks(marks) })}><Undo2 />Back in a row</Button> : <Segmented label="Side" value={layout.marksBox.side} onChange={(side) => set({ marksBox: { ...layout.marksBox, side } })} options={[{ value: "left", label: "Left" }, { value: "right", label: "Right" }]} />}

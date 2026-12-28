@@ -1,7 +1,9 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { Files, House, Landmark, LayoutTemplate, LogOut, Menu as MenuIcon, PenLine, Settings, Shapes, Stamp, UserRound } from "lucide-react";
+import { WarmLink } from "./warm-link";
 import { Wordmark } from "./wordmark";
 import { Button } from "./ui/button";
 import { Avatar } from "./ui/bits";
@@ -23,7 +25,9 @@ type Who = { name: string; role: Role };
 const Count = ({ n }: { n: number }) => n ? <span className="tnum ml-auto grid h-5 min-w-5 place-items-center rounded-full border-2 border-ink bg-trouble px-1 text-xs font-extrabold text-ink" aria-label={`${n} waiting for you`}>{n > 99 ? "99+" : n}</span> : null;
 
 export function Shell({ me, waiting, college, children }: { me: Who; waiting: number; college: string; children: React.ReactNode }) {
-  const path = usePathname();
+  const path = usePathname(), router = useRouter();
+  // A page fetched early can be older than a letter that was just being written.
+  useEffect(() => { const again = () => router.refresh(); addEventListener("letter-saved", again); return () => removeEventListener("letter-saved", again); }, [router]);
   const links = LINKS.filter((l) => (!l.office || isOffice(me.role)) && (!l.college || !isMember(me.role)));
   const on = (href: string) => path === href || path.startsWith(`${href}/`) || (href === "/brand" && path.startsWith("/letterheads"));
   // The editor needs the whole window.
@@ -40,13 +44,13 @@ export function Shell({ me, waiting, college, children }: { me: Who; waiting: nu
       <a href="#main" className="sr-only z-80 rounded-lg bg-ink px-4 py-2 text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
       <aside className="panel fixed inset-y-4 left-4 hidden w-60 flex-col overflow-y-auto px-3 pb-3 pt-6 lg:flex">
         <Link href="/home" className="mx-2.5 w-fit rounded-md"><Wordmark /></Link>
-        <Button asChild variant="lead" className="mx-1 mb-6 mt-6"><Link href="/documents/new"><PenLine />New document</Link></Button>
+        <Button asChild variant="lead" className="mx-1 mb-6 mt-6"><WarmLink href="/documents/new"><PenLine />New document</WarmLink></Button>
         <nav aria-label="Main" className="grid gap-1">
           {links.map(({ href, label, icon: Icon }) => (
-            <Link key={href} href={href} aria-current={on(href) ? "page" : undefined}
+            <WarmLink key={href} href={href} aria-current={on(href) ? "page" : undefined}
               className={cn("flex h-10.5 items-center gap-3 rounded-control border-2 border-transparent px-3 font-bold text-mute transition-colors duration-100 hover:bg-sand-soft hover:text-ink", on(href) && "border-ink bg-sand text-ink hover:bg-sand")}>
               <Icon className="size-[19px]" strokeWidth={2.1} />{label}{href === "/approvals" && <Count n={waiting} />}
-            </Link>
+            </WarmLink>
           ))}
         </nav>
         <Menu align="start" trigger={
@@ -67,10 +71,10 @@ export function Shell({ me, waiting, college, children }: { me: Who; waiting: nu
 
       <nav aria-label="Main" className="panel fixed inset-x-3 bottom-[max(0.9rem,env(safe-area-inset-bottom))] z-30 grid grid-cols-5 gap-0.5 p-1.5 lg:hidden">
         {[links[0], links[1], null, links[2], links[3]].map((l) => l ? (
-          <Link key={l.href} href={l.href} aria-current={on(l.href) ? "page" : undefined} className={cn("relative flex h-14 flex-col items-center justify-center gap-0.5 rounded-[15px] border-2 border-transparent text-[11px] font-bold text-mute", on(l.href) && "border-ink bg-sand text-ink")}>
+          <WarmLink key={l.href} href={l.href} aria-current={on(l.href) ? "page" : undefined} className={cn("relative flex h-14 flex-col items-center justify-center gap-0.5 rounded-[15px] border-2 border-transparent text-[11px] font-bold text-mute", on(l.href) && "border-ink bg-sand text-ink")}>
             <l.icon className="size-[22px]" strokeWidth={on(l.href) ? 2.4 : 2} />{l.label}
             {l.href === "/approvals" && waiting > 0 && <span className="absolute left-[calc(50%+7px)] top-1 grid h-4.5 min-w-4.5 place-items-center rounded-full border-2 border-ink bg-trouble px-0.5 text-[10px] font-extrabold text-ink">{waiting > 9 ? "9+" : waiting}</span>}
-          </Link>
+          </WarmLink>
         ) : (
           <Link key="new" href="/documents/new" aria-label="New document" className="grid place-items-center"><span className="grid size-11 place-items-center rounded-[14px] border-[2.5px] border-ink bg-lead shadow-[3px_3px_0_var(--ink)] transition-transform duration-90 active:translate-[3px] active:shadow-none"><PenLine className="size-5" /></span></Link>
         ))}

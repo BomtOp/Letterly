@@ -9,8 +9,9 @@ import { cleanContent, plain, whole } from "@/engine/clean";
 import { copiesGap, makeCopies, matchColumns, pastedTable, readCopies, readTable } from "@/engine/copies";
 import { toDocx } from "@/engine/docx";
 import { longDate, missing, resolveField } from "@/engine/fields";
-import { addMark, markSize, mergeLayout, pageSize, pinMarks, placeMarks, unpinMarks } from "@/engine/layout";
+import { addMark, markSize, mergeLayout, pageSize, pinMarks, placeMarks, textHeight, unpinMarks } from "@/engine/layout";
 import { parseMarkup, toMarkup } from "@/engine/markup";
+import { arrange, halfWidth, PHOTO_BELOW, placePhotos, textWidth, widest } from "@/engine/photos";
 import { chromeHtml, colShares, flowHtml } from "@/engine/render";
 import { standaloneHtml } from "@/engine/standalone";
 import type { DocumentData } from "@/engine/types";
@@ -211,7 +212,7 @@ describe("photographs, columns and the draft stamp", () => {
   it("prints captions and pairs, and never lets a caption bring markup in", () => {
     const d = doc("", { files: { a: { path: "a.jpg", w: 800, h: 600 } } });
     d.content = cleanContent({ type: "doc", content: [{ type: "photo", attrs: { id: "a", alt: "", size: "half", caption: "<b>First</b> round" } }] });
-    expect(flowHtml(d, url)).toContain('data-size="half"'); expect(flowHtml(d, url)).toContain("&lt;b&gt;First&lt;/b&gt; round");
+    expect(flowHtml(d, url)).toContain("--w:81.30mm"); expect(flowHtml(d, url)).toContain("&lt;b&gt;First&lt;/b&gt; round");
   });
   it("sets half-width photographs side by side in Word", async () => {
     const jpg = await sharp({ create: { width: 80, height: 60, channels: 3, background: "#123" } }).jpeg().toBuffer();
@@ -220,6 +221,39 @@ describe("photographs, columns and the draft stamp", () => {
     const xml = await (await JSZip.loadAsync(await toDocx(d, async () => jpg))).file("word/document.xml")!.async("string");
     expect(xml.match(/<w:drawing>/g)).toHaveLength(3); expect(xml.match(/<w:tc>/g)).toHaveLength(2);
     for (const k of ["a", "b", "c"]) expect(xml).toContain(`Photo ${k}`);
+  });
+  it("places photographs the same way everywhere: side by side while they fit, lined up, and never past the border", () => {
+    const files = Object.fromEntries(["a", "b", "c"].map((k) => [k, { path: `${k}.jpg`, w: 1500, h: 1000 }]));
+    const layout = mergeLayout(), text = textWidth(layout);
+    const put = (...list: Record<string, unknown>[]) => [...placePhotos(cleanContent({ type: "doc", content: list.map((a, i) => ({ type: "photo", attrs: { id: "abc"[i], ...a } })) }).content, { files, layout }).values()];
+    const half = halfWidth(layout), [a, b, c] = put({ width: half }, { width: half }, { width: 50, align: "right" });
+    expect([a.row, b.row, c.row]).toEqual([0, 0, 1]); expect(a.beside).toBe(true); expect(c.left + c.w).toBeCloseTo(text, 1);
+    expect(put({ width: 40, align: "left" })[0].left).toBe(0);
+    const [wide] = put({ width: 180 });
+    expect(wide.w).toBeCloseTo((widest(layout) / 100) * text, 0); expect(wide.w).toBeLessThan(pageSize(layout).w - layout.frame.inset.left - layout.frame.inset.right);
+    expect(put({ width: 60, ratio: 1 })[0].cropped).toBe(true); expect(put({ width: 60 })[0].cropped).toBe(false);
+    expect(put({}, {})[1].row).toBe(1); // Ones from before keep a line each.
+    expect(cleanContent({ type: "doc", content: [{ type: "photo", attrs: { id: "a", width: "9;color:red", ratio: 900, align: "x" } }] }).content[0].attrs).toEqual({ id: "a", alt: "", ratio: 6 });
+  });
+  it("fills a page with two, four or six photographs, captions included", () => {
+    const files = Object.fromEntries("abcdef".split("").map((k) => [k, { path: `${k}.jpg`, w: 1500, h: 1000 }])), layout = mergeLayout();
+    for (const [across, down] of [[1, 2], [2, 2], [2, 3]] as const) {
+      const ids = "abcdef".slice(0, across * down).split("");
+      const nodes = arrange(ids.map((k) => ({ f: files[k] })), layout, across, down).map((a, i) => ({ type: "photo", attrs: { ...a, id: ids[i], caption: i ? "" : "First" } }));
+      const all = [...placePhotos(nodes, { files, layout }).values()];
+      expect(new Set(all.map((p) => p.row)).size).toBe(down);
+      const tall = all.filter((_, i) => i % across === 0).reduce((s, p) => s + p.h + p.words, 0) + PHOTO_BELOW * (down - 1);
+      expect(tall).toBeLessThanOrEqual(textHeight(layout, 1)); expect(tall).toBeGreaterThan(textHeight(layout, 1) - 4);
+    }
+  });
+  it("leaves out what was optional and not answered, with the heading or row that introduced it", () => {
+    const f = (key: string, required: boolean) => ({ key, label: key, type: "textarea" as const, required });
+    const d = doc("## Areas\n\n{{topics}}\n\n## Outcome\n\n{{out}}\n\n| Particulars | Details |\n| Speaker | {{who}} |\n| Venue | {{out}} |\n\n## Students:\n\n{{who}}\n\nThank you", { fields: [f("topics", false), f("who", false), f("out", true)] });
+    const none = flowHtml(d, url);
+    for (const gone of ["Areas", "Speaker", "Students:"]) expect(none).not.toContain(gone);
+    for (const kept of ["Outcome", "Venue", "Thank you"]) expect(none).toContain(kept);
+    const all = flowHtml({ ...d, values: { topics: "Robots", who: "Someone" } }, url);
+    for (const kept of ["Areas", "Robots", "Speaker", "Students:"]) expect(all).toContain(kept);
   });
   it("stamps a page only when asked", () => {
     const d = doc("x");

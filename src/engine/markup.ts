@@ -4,7 +4,7 @@ import type { DocContent, Mark, Node, TemplateField } from "./types";
 /**
  * A plain-text way to write a document. Built-in templates and the AI writer both use it.
  *   **bold**  _italic_  {{field}}    # heading  ## smaller    - item   1. item   | a | b |
- *   ^ centred line   > right-aligned line   < left-aligned   [signatures:left|center|right|spread]   [page]   ---
+ *   ^ centred line   > right-aligned line   < left-aligned   [signatures:left|center|right|spread]   [page]   [space] an empty line   ---
  * A blank line starts a new paragraph; a single line break stays a line break.
  */
 export function parseMarkup(src: string, fields: TemplateField[] = [], strict = false): DocContent {
@@ -42,6 +42,7 @@ export function parseMarkup(src: string, fields: TemplateField[] = [], strict = 
     const head = /^(#{1,2}) (.+)$/.exec(lines[0]);
     if (!block.trim()) continue;
     if (sign) content.push({ type: "signatures", attrs: { align: sign[1] } });
+    else if (block === "[space]") content.push({ type: "paragraph" });
     else if (block === "[page]") content.push({ type: "pageBreak" });
     else if (/^-{3,}$/.test(block)) content.push({ type: "horizontalRule" });
     else if (head && lines.length === 1) {
@@ -54,11 +55,12 @@ export function parseMarkup(src: string, fields: TemplateField[] = [], strict = 
     } else if (lines.every((l) => /^\|.*\|$/.test(l.trim()))) {
       const rows = lines.map((l) => l.trim().slice(1, -1).split("|").map((c) => c.trim())).filter((r) => !r.every((c) => /^:?-+:?$/.test(c)));
       const cols = Math.max(...rows.map((r) => r.length));
+      const labels = cols === 2 && rows.length > 1 && rows.slice(1).every((r) => r[0].length < 34 && r[1]?.includes("{{")); // Names on the left, answers on the right.
       content.push({
         type: "table",
         content: rows.map((r, i) => ({
           type: "tableRow",
-          content: Array.from({ length: cols }, (_, c) => ({ type: i === 0 ? "tableHeader" : "tableCell", content: [para(r[c] ?? "")] })),
+          content: Array.from({ length: cols }, (_, c) => ({ type: i === 0 ? "tableHeader" : "tableCell", ...(labels ? { attrs: { colwidth: [c ? 430 : 200] } } : {}), content: [para(r[c] ?? "")] })),
         })),
       });
     } else {

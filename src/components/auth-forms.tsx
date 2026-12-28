@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { sendSignature, SignaturePicker } from "./signature";
 import { Button } from "./ui/button";
 import { Field, Input } from "./ui/field";
 import { Select } from "./ui/select";
@@ -107,18 +108,25 @@ export function PasswordForm() {
 
 export type ProfileValues = { full_name: string; roll_no: string; designation: string; year_section: string; phone: string; department_id: string | null };
 /** The details that fill in the end of every letter. */
-export function ProfileForm({ start, departments, student, first, member }: { start: ProfileValues; departments: { id: string; name: string }[]; student: boolean; first?: boolean; member?: boolean }) {
+export function ProfileForm({ start, departments, student, first, member, hasSignature }: { hasSignature?: boolean; start: ProfileValues; departments: { id: string; name: string }[]; student: boolean; first?: boolean; member?: boolean }) {
   const router = useRouter();
   const [dept, setDept] = useState(start.department_id ?? "");
+  const [ink, setInk] = useState<File | null>(null);
   const f = useForm(async (d) => {
     if (first && !member && departments.length && !dept) return { ok: false as const, error: "Choose your department." };
+    if (first && ink) {
+      const r = await sendSignature(ink);
+      if (!r.ok) return r;
+      setInk(null);
+    }
     return saveProfile({ full_name: get(d, "full_name"), roll_no: get(d, "roll_no"), designation: get(d, "designation"), year_section: get(d, "year_section"), phone: get(d, "phone"), department_id: dept || null });
   }, () => { if (first) router.push("/home"); else toast("Saved"); router.refresh(); });
   return (
-    <form onSubmit={f.onSubmit} className="grid gap-4">
-      {first && <Title under="Letterly signs your letters with these, so you never type them again.">A little about you</Title>}
+    <form onSubmit={f.onSubmit} className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      {first && <Title under="These go at the end of every letter you write, so you only give them once.">Your name and signature</Title>}
       <Problem>{f.error}</Problem>
-      <Field label="Full name">{(p) => <Input {...p} name="full_name" defaultValue={start.full_name} required maxLength={120} />}</Field>
+      <Field label="Full name" hint={first ? "As it should appear on your letters." : undefined}>{(p) => <Input {...p} name="full_name" defaultValue={start.full_name} required maxLength={120} />}</Field>
+      {first && !hasSignature && <div className="grid gap-1.5"><p className="text-sm font-bold">Signature <span className="font-medium text-mute">(optional)</span></p><SignaturePicker onFile={setInk} /></div>}
       {!member && <Field label="Department" hint={start.department_id ? "Ask an administrator if you've moved department." : undefined}>{(p) => <Select {...p} value={dept} onChange={setDept} disabled={!!start.department_id || !departments.length} placeholder={departments.length ? "Choose" : "None added yet"} options={departments.map((d) => ({ value: d.id, label: d.name }))} />}</Field>}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Roll number" optional={!student}>{(p) => <Input {...p} name="roll_no" defaultValue={start.roll_no} required={student} maxLength={40} />}</Field>

@@ -10,5 +10,5 @@ export default async function Page() {
   const me = await requireMe();
   const [c, all] = await Promise.all([getCollege(), getTemplates()]);
   return <><Head title="New document" under="Pick a page. It opens as a draft, with your details already in it." />
-    <NewDocument ai={aiReady() && !isMember(me.role)} cards={all.filter((t) => t.allowed_roles.includes(me.role)).map((t) => ({ id: t.id, name: t.name, description: t.description, collection: t.collection, data: templateData(t, c, me) }))} /></>;
+    <NewDocument ai={aiReady() && !isMember(me.role)} cards={all.filter((t) => t.allowed_roles.includes(me.role)).map((t) => ({ id: t.id, name: t.name, description: t.description, collection: t.collection, pinned: !!t.pinned, data: templateData(t, c, me) }))} /></>;
 }

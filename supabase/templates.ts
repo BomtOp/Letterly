@@ -8,7 +8,7 @@ type Role = "super_admin" | "management" | "hod" | "faculty" | "club_head" | "st
 export type Seed = {
   slug: string; name: string; description: string;
   category: string; collection: string; chain: "hod" | "hod_principal" | "club" | "report" | "principal";
-  recipient?: boolean; roles?: Role[]; fields: TemplateField[]; layout?: object; body: string;
+  recipient?: boolean; /** Where it stands among the few shown first. */ pinned?: number; roles?: Role[]; fields: TemplateField[]; layout?: object; body: string;
 };
 
 const t = (key: string, label: string, hint = "", required = true): TemplateField => ({ key, label, type: "text", required, hint });
@@ -49,6 +49,32 @@ const OWN_CLOSE = `Yours sincerely,
 {{sender.designation}}`;
 const OFFICE_HEAD = `**Ref:** {{ref}}
 **Date:** {{date}}`;
+
+/** The last page of words in every report the college files: who wrote it, how many photographs, and three people's signatures. */
+const REPORT_CLOSE = `---
+
+**Report Prepared By:**
+**{{sender.name}}**
+{{sender.designation}}
+{{club.name}}
+
+**Enclosures:** {{photos}} Photographs
+
+**Any remark/suggestion:**
+
+{{remarks}}
+
+[space]
+
+[signatures:spread]
+
+[page]`;
+const REPORT_LAYOUT = { leading: 1.4, marks: [], signatures: [{ role: "faculty", label: "Sign of Organizing Faculty" }, { role: "hod", label: "Sign of HOD" }, { role: "management", label: "Approved by Director" }] };
+const REPORT_HEAD = (on: string) => `# ^ POST-EVENT REPORT
+
+**Name of the Event:** {{event}}
+**Event Date:** {{${on}}}
+**Report Submitted:** {{date}}`;
 
 export const TEMPLATES: Seed[] = [
   {
@@ -152,40 +178,36 @@ This certificate is issued at the student's request for {{purpose}}.
   },
   {
     slug: "event-proposal", name: "Event proposal", description: "Everything the college needs to approve an event: aim, plan, budget and requirements.", category: "event_proposal", collection: "event", chain: "club", roles: STAFF_AND_CLUBS,
-    fields: [t("event", "Event name"), day("on", "Date"), time("start", "Starts"), time("end", "Ends"), t("venue", "Place"), count("people", "Expected number of people"), long("about", "What the event is"), long("aims", "What students will gain"), long("needs", "What you need from the college", "Rooms, equipment, on-duty attendance"), t("budget", "Estimated budget", "₹ amount, and where it comes from")],
+    fields: [
+      t("event", "Event name"), day("on", "Date"), time("start", "Starts"), time("end", "Ends"), t("venue", "Place", "Seminar Hall, Main Block"),
+      long("about", "About the event", "What will happen, who it is for, and what students will gain."),
+      long("needs", "What you need from the college", "- A projector and two microphones", false),
+      long("students", "Students organising it", "- Name, roll number", false),
+    ],
     body: `${TO}
 
-**Subject: Proposal to conduct {{event}}**
+**Subject: Request for permission to conduct {{event}}**
 
 **Respected Sir/Madam,**
 
-{{club.name}} proposes to conduct **{{event}}** on {{on}}. The details are given below for your approval.
-
-| Detail | Plan |
-| Event | {{event}} |
-| Date and time | {{on}}, {{start}} to {{end}} |
-| Place | {{venue}} |
-| Expected number of people | {{people}} |
-| Estimated budget | {{budget}} |
-
-## About the event
+{{club.name}} kindly requests your permission to conduct **{{event}}** on **{{on}}**, from {{start}} to {{end}}, at **{{venue}}**.
 
 {{about}}
 
-## What students will gain
-
-{{aims}}
-
-## What we need
+## For the event we request:
 
 {{needs}}
 
-We request you to kindly approve this proposal so that we can begin the arrangements.
+## The students organising it are:
+
+{{students}}
+
+We assure you that the venue will be used responsibly, and that proper discipline will be maintained throughout. We shall be grateful for your kind consideration and support.
 
 ${CLUB_CLOSE}`,
   },
   {
-    slug: "event-permission", name: "Event permission letter", description: "A one-page request to hold a club event.", category: "permission", collection: "event", chain: "club", roles: STAFF_AND_CLUBS,
+    slug: "event-permission", pinned: 1, name: "Event permission letter", description: "A one-page request to hold a club event.", category: "permission", collection: "event", chain: "club", roles: STAFF_AND_CLUBS,
     fields: [t("event", "Event name"), day("on", "Date"), time("start", "Starts"), time("end", "Ends"), t("venue", "Place"), long("about", "About the event")],
     body: `${TO}
 
@@ -202,7 +224,7 @@ We will take responsibility for discipline, safety and leaving the place as we f
 ${CLUB_CLOSE}`,
   },
   {
-    slug: "club-letter", name: "Club letter", description: "A general letter from a club, with the club's logo.", category: "club", collection: "club", chain: "club", roles: STAFF_AND_CLUBS,
+    slug: "club-letter", pinned: 2, name: "Club letter", description: "A general letter from a club, with the club's logo.", category: "club", collection: "club", chain: "club", roles: STAFF_AND_CLUBS,
     fields: [t("subject", "Subject"), long("message", "Message")],
     body: `${TO}
 
@@ -213,6 +235,27 @@ ${CLUB_CLOSE}`,
 {{message}}
 
 ${CLUB_CLOSE}`,
+  },
+  {
+    slug: "normal-letter", pinned: 3, name: "Normal letter", description: "A plain formal letter: who it is to, the subject, and what you want to say.", category: "administrative", collection: "letterhead", chain: "hod",
+    fields: [t("subject", "Subject", "Request for a duplicate identity card"), long("message", "Message", "Say what you are asking for, why, and by when.")],
+    body: `${TO}
+
+**Subject: {{subject}}**
+
+**Respected Sir/Madam,**
+
+{{message}}
+
+**Thanking you.**
+
+Yours faithfully,
+
+**{{sender.name}}**
+{{sender.designation}}
+{{sender.roll_no}}
+{{sender.year_section}}
+{{sender.department}}`,
   },
   {
     slug: "club-recruitment", name: "Club recruitment notice", description: "Invite students to apply for a club's teams.", category: "club", collection: "club", chain: "club", recipient: false, roles: STAFF_AND_CLUBS,
@@ -296,26 +339,33 @@ You are requested to attend the {{meeting}} on **{{on}}** at **{{at}}** in **{{v
 [signatures:right]`,
   },
   {
-    // Follows the reports the college already files: details first, then description, outcome, conclusion, and photographs at the end.
-    slug: "event-report", name: "Post-event report", description: "What happened, who spoke and what students gained, with photographs enclosed at the end.", category: "event_report", collection: "event", chain: "report", recipient: false, roles: STAFF_AND_CLUBS,
-    layout: { marks: [], signatures: [{ role: "faculty", label: "Sign of Organizing Faculty" }, { role: "hod", label: "Sign of HOD" }, { role: "management", label: "Approved by Director" }] },
+    // Follows the reports the college already files: details first, then description, outcome and conclusion, the particulars, who signs, and photographs two or four to a page.
+    slug: "event-report", pinned: 4, name: "Post-event report", description: "What happened, who spoke and what students gained, with the particulars, three signatures and pages of photographs.", category: "event_report", collection: "event", chain: "report", recipient: false, roles: STAFF_AND_CLUBS,
+    layout: REPORT_LAYOUT,
     fields: [
-      t("event", "Name of the event"), day("on", "Event date"), time("at", "Time"), t("venue", "Venue"),
-      t("speaker", "Speaker or chief guest", "Name, designation and organisation"), t("participants", "Participants", "First and second year students, faculty"),
-      long("description", "Event description", "How it began, who spoke, what was covered. Start a line with a dash to make a list."),
-      long("outcomes", "Outcome of the event", "What students gained"), long("conclusion", "Conclusion"), long("remarks", "Remarks or suggestions", "", false),
+      t("event", "Name of the event", "Orientation Programme for First Year Students"), day("on", "Event date"), time("at", "Time"), t("venue", "Venue", "Seminar Hall, Main Block"),
+      t("purpose", "Why it was held", "to welcome new students and introduce the departments"),
+      t("speaker", "Speaker or chief guest", "Name, with title", false), t("post", "Their designation or qualifications", "Head of Placements, Lakeside University", false),
+      t("participants", "Participants", "First and second year students, and faculty"),
+      long("description", "Event description", "How it opened, who spoke and what each one said, what students took part in, and how it closed. Leave an empty line between paragraphs."),
+      long("topics", "Major areas addressed", "- Building confidence\n- Working in a team", false),
+      long("outcomes", "Outcome of the event", "What students now know or can do. Start a line with a dash to make a list."), long("conclusion", "Conclusion", "One paragraph on how it went, and who made it possible."), long("remarks", "Remarks or suggestions", "Usually left empty, to be written in by hand.", false),
     ],
-    body: `# ^ Post-event report
+    body: `${REPORT_HEAD("on")}
 
-**Name of the event:** {{event}}
-**Event date:** {{on}}
-**Report submitted:** {{date}}
+## Event Description
 
-## Event description
+The **{{event}}** was successfully conducted on **{{on}}** at **{{at}}** in the **{{venue}}**, **{{institution.name}}**. It was organised {{purpose}}.
+
+The gathering was addressed by **{{speaker}}**.
 
 {{description}}
 
-## Outcome of the event
+## Major Areas Addressed
+
+{{topics}}
+
+## Outcome of the Event
 
 {{outcomes}}
 
@@ -324,155 +374,95 @@ You are requested to attend the {{meeting}} on **{{on}}** at **{{at}}** in **{{v
 {{conclusion}}
 
 | Particulars | Details |
-| Name of the event | {{event}} |
-| Date | {{on}} |
-| Time | {{at}} |
-| Venue | {{venue}} |
-| Speaker or chief guest | {{speaker}} |
-| Participants | {{participants}} |
+| **Name of the Event** | {{event}} |
+| **Date** | {{on}} |
+| **Time** | {{at}} |
+| **Venue** | {{venue}} |
+| **Speaker or Chief Guest** | {{speaker}} |
+| **Designation** | {{post}} |
+| **Institution** | {{institution.name}} |
+| **Participants** | {{participants}} |
 
----
-
-**Report prepared by:**
-{{sender.name}}
-{{sender.designation}}
-{{club.name}}
-
-**Enclosures:** {{photos}} photographs
-
-**Any remark/suggestion:**
-
-{{remarks}}
-
-[signatures:spread]
-
-[page]`,
+${REPORT_CLOSE}`,
   },
   {
-    slug: "expert-talk-report", name: "Expert talk post-event report",
-    description: "Structured report for an expert talk or guest lecture: description, major areas addressed, outcomes, speaker summary table and photos.",
-    category: "event_report", collection: "event", chain: "report", recipient: false, roles: STAFF_AND_CLUBS,
-    layout: { marks: [], signatures: [{ role: "faculty", label: "Sign of Organizing Faculty" }, { role: "hod", label: "Sign of HOD" }, { role: "management", label: "Approved by Director" }] },
+    slug: "expert-talk-report", name: "Expert talk report", description: "For a talk or guest lecture: the speaker and their qualifications, the areas covered, and what students gained.", category: "event_report", collection: "event", chain: "report", recipient: false, roles: STAFF_AND_CLUBS,
+    layout: REPORT_LAYOUT,
     fields: [
-      t("event", "Name of the event", "An Expert Talk on \"Future Ready Life Skills\""),
-      day("on", "Event date"), time("at", "Time"), t("venue", "Venue", "Auditorium, Block name"),
-      t("speaker", "Keynote speaker", "Speaker's full name and title"),
-      t("qualifications", "Qualifications", "Degrees, designation and organisation"),
-      t("participants", "Participants", "Students and Faculty Members"),
-      long("description", "Event description", "Objective of the session, introduction of the speaker and key highlights."),
-      long("topics", "Major areas addressed", "Start each line with - to make a bullet list of topics covered."),
-      long("outcomes", "Event outcome", "Overall achievement and bullet points (- item) of what participants gained."),
-      long("conclusion", "Conclusion", "Short closing summary of the session's impact."),
-      long("remarks", "Remarks or suggestions", "", false),
+      t("event", "Title of the talk", "Future Ready Skills for New Engineers"), day("on", "Event date"), time("at", "Time"), t("venue", "Venue", "Auditorium, Main Block"),
+      t("speaker", "Keynote speaker", "Name, with title"), t("qualifications", "Their qualifications", "M.A. in Psychology, MBA"), t("participants", "Participants", "Students and faculty members"),
+      t("purpose", "Aim of the talk", "equipping students with communication and life skills"),
+      long("description", "What the speaker covered", "The main points, the examples used, and how students responded. Leave an empty line between paragraphs."),
+      long("topics", "Major areas addressed", "- Building confidence\n- Working in a team"),
+      long("outcomes", "What participants gained", "- Greater confidence\n- Better communication"), long("conclusion", "Conclusion", "One paragraph on how useful the talk was."), long("remarks", "Remarks or suggestions", "Usually left empty, to be written in by hand.", false),
     ],
-    body: `# ^ Post Event Report
+    body: `# ^ POST-EVENT REPORT
 
-**Name of the Event:** {{event}}
+**Name of the Event:** An Expert Talk on “{{event}}”
 **Event Date:** {{on}}
 **Report Submitted:** {{date}}
 
-## Event Description:
+## Event Description
 
-The **{{event}}** was successfully conducted on **{{on}}** at **{{at}}** at **{{venue}}**, {{institution.name}}.
+The **Expert Talk on “{{event}}”** was successfully conducted on **{{on}}** at **{{at}}** at the **{{venue}}**, **{{institution.name}}**.
+
+The session was organised with the objective of {{purpose}}. It was delivered by **{{speaker}}**, who served as the **Keynote Speaker** and holds qualifications including **{{qualifications}}**.
 
 {{description}}
 
-## Major Areas Addressed During the Session:
+## Major Areas Addressed During the Session
 
 {{topics}}
 
-## Event Outcome:
+## Event Outcome
+
+The participants gained valuable insights into:
 
 {{outcomes}}
 
 {{conclusion}}
 
 | Particulars | Details |
-| Name of the Event | {{event}} |
-| Date | {{on}} |
-| Time | {{at}} |
-| Venue | {{venue}} |
-| Keynote Speaker | {{speaker}} |
-| Qualifications | {{qualifications}} |
-| Institution | {{institution.name}} |
-| Participants | {{participants}} |
+| **Name of the Event** | Expert Talk on “{{event}}” |
+| **Date** | {{on}} |
+| **Time** | {{at}} |
+| **Venue** | {{venue}} |
+| **Keynote Speaker** | {{speaker}} |
+| **Qualifications** | {{qualifications}} |
+| **Institution** | {{institution.name}} |
+| **Participants** | {{participants}} |
 
----
-
-**Report Prepared by:**
-**{{sender.name}}**
-{{sender.designation}}
-{{club.name}}
-
-**Enclosures:** {{photos}} Photographs
-
-**Any remark/suggestion:**
-
-{{remarks}}
-
-[signatures:spread]
-
-[page]`,
+${REPORT_CLOSE}`,
   },
   {
-    slug: "recruitment-report", name: "Club recruitment post-event report",
-    description: "Structured report for club recruitment interviews: drive summary, domains evaluated, outcomes, recruitment statistics table and photos.",
-    category: "event_report", collection: "event", chain: "report", recipient: false, roles: STAFF_AND_CLUBS,
-    layout: { marks: [], signatures: [{ role: "faculty", label: "Sign of Organizing Faculty" }, { role: "hod", label: "Sign of HOD" }, { role: "management", label: "Approved by Director" }] },
+    slug: "recruitment-report", name: "Club recruitment report", description: "For a club's recruitment drive: how candidates were chosen, the numbers, and photographs of the interviews.", category: "event_report", collection: "event", chain: "report", recipient: false, roles: STAFF_AND_CLUBS,
+    layout: REPORT_LAYOUT,
     fields: [
-      t("event", "Name of the event", "Club Recruitment Interviews 2026–27"),
-      t("tenure", "Academic tenure", "2026–27"),
-      t("dates", "Interview dates", "30 July 2026 & 31 July 2026"),
-      t("eligible", "Eligible students", "II Year & III Year B.Tech students"),
-      count("registered", "Total registrations received"),
-      count("selected", "Total members selected"),
-      long("description", "Event description", "Objective of the drive, interview process, and domains evaluated (start lines with - for bullets)."),
-      long("outcomes", "Event outcome", "How the drive fulfilled its objective and how newly recruited members will contribute (- item)."),
-      long("remarks", "Remarks or suggestions", "", false),
+      t("event", "Name of the event", "Club Recruitment Interviews"), t("tenure", "Academic tenure", "2026–27"), t("dates", "Interview dates", "30 and 31 July 2026"), t("eligible", "Who could apply", "Second and third year B.Tech students"),
+      count("registered", "Registrations received"), count("selected", "Members selected"),
+      long("description", "How it was run", "The rounds, the domains, and what interviewers looked for."), long("outcomes", "Outcome of the event", "What the new members will take on."), long("remarks", "Remarks or suggestions", "Usually left empty, to be written in by hand.", false),
     ],
-    body: `# ^ POST-EVENT REPORT
+    body: `${REPORT_HEAD("dates")}
 
-**Name of the Event:** {{event}}
-**Event Date:** {{dates}}
-**Report Submitted:** {{date}}
+## Event Description
 
-## Event Description:
+The **{{event}}** for the **{{tenure}}** tenure were successfully conducted on **{{dates}}** by **{{club.name}}**, **{{institution.name}}**. The process was open to **{{eligible}}**.
 
-The **{{event}}** for the **{{tenure}}** tenure was successfully conducted on **{{dates}}** by **{{club.name}}**, {{institution.name}}. The recruitment process was open to **{{eligible}}**.
-
-A total of **{{registered}}** student registrations were received for the recruitment process. After careful evaluation of all candidates, **{{selected}}** students were selected to become members of **{{club.name}}** for the **{{tenure}}** tenure.
+A total of **{{registered}}** registrations were received. After careful evaluation of every candidate, **{{selected}}** students were selected as members of **{{club.name}}**.
 
 {{description}}
 
-## Event Outcome:
+## Outcome of the Event
 
 {{outcomes}}
 
-## Recruitment Statistics
-
 | Particulars | Details |
-| Eligible Students | {{eligible}} |
-| Interview Dates | {{dates}} |
-| Total Registrations Received | {{registered}} |
-| Total Members Selected | {{selected}} |
+| **Eligible Students** | {{eligible}} |
+| **Interview Dates** | {{dates}} |
+| **Registrations Received** | {{registered}} |
+| **Members Selected** | {{selected}} |
 
----
-
-**Report Prepared By:**
-**{{sender.name}}**
-**{{club.name}}**
-
-Enclosures: {{photos}} Photographs
-
-**Any remark/suggestion:**
-
-{{remarks}}
-
-[signatures:spread]
-
-[page]
-
-^ **Glimpses of the Interview**`,
+${REPORT_CLOSE}`,
   },
   ...(["Participation", "Appreciation"] as const).map((kind): Seed => ({
     slug: `certificate-of-${kind.toLowerCase()}`, name: `Certificate of ${kind.toLowerCase()}`,

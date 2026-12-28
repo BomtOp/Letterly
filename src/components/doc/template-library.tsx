@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Archive, ArchiveRestore, Copy, Ellipsis, PenLine } from "lucide-react";
 import { toast } from "sonner";
-import { Pills, type Card } from "./new-document";
+import { Pills, Shelves, type Card } from "./new-document";
 import { StartCard } from "./start";
 import { Thumb } from "./page-view";
 import { Empty } from "../empty";
@@ -31,11 +31,11 @@ export function TemplateLibrary({ cards, copy }: { cards: T[]; copy: boolean }) 
   return (
     <>
       <div className="mb-6"><Pills value={only} onChange={setOnly} options={[...groups.map((g) => ({ value: g as Collection | "old", label: COLLECTIONS[g] })), ...(cards.some((c) => c.archived) ? [{ value: "old" as const, label: "Put away" }] : [])]} /></div>
-      {shown.length ? <div className="tints grid grid-cols-2 gap-x-5 gap-y-8 md:grid-cols-3 lg:grid-cols-4">{shown.map((c) => (
+      {shown.length ? <Shelves cards={shown} whole={!only}>{(c) => (
         <div key={c.id} className="@container">{c.usable && !c.archived ? <StartCard {...c}>{menu(c)}</StartCard> : (
           <div className="relative"><div className="aspect-[4/3.6] overflow-hidden rounded-[18px] border-[2.5px] border-ink bg-(--tint,var(--sand)) px-[13%] pt-[9%] opacity-70"><Thumb data={c.data} /></div><p className="mt-2.5 pr-8 font-bold leading-snug">{c.name}</p><p className="mt-0.5 line-clamp-2 text-sm text-mute">{c.archived ? "Put away" : c.description}</p>{menu(c)}</div>
         )}</div>
-      ))}</div> : <Empty title="No templates here yet" />}
+      )}</Shelves> : <Empty title="No templates here yet" />}
     </>
   );
 }

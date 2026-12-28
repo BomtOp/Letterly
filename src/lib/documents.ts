@@ -3,7 +3,7 @@ import { cache } from "react";
 import type { Database } from "./database.types";
 import { cleanContent } from "@/engine/clean";
 import { readCopies } from "@/engine/copies";
-import { mergeLayout } from "@/engine/layout";
+import { mergeLayout, placeMarks } from "@/engine/layout";
 import type { Context, DocumentData, TemplateField, Values } from "@/engine/types";
 import { adminDb, db } from "./supabase/server";
 import { day } from "./utils";
@@ -89,17 +89,24 @@ export async function getSigned(row: DocumentRow, withImages: boolean): Promise<
   return out;
 }
 
+// Logos and letterheads never change under the same name, so a server that has read one keeps it.
+const kept = new Map<string, Buffer>();
 /** Every picture a finished document needs, read once on the server. */
 export async function loadImages(d: DocumentData): Promise<Map<string, Buffer>> {
   const admin = adminDb();
   const c = d.context;
-  const brand = [c.letterhead, c.college_logo, c.department?.logo, c.club?.logo, c.club2?.logo, ...Object.values(c.assets ?? {})].flatMap((a) => (a ? [a.path] : []));
+  const brand = [c.letterhead, c.college_logo, ...placeMarks(d.layout, c)].flatMap((a) => (a ? [a.path] : []));
   const used = new Set(d.content.content.filter((n) => n.type === "photo").map((n) => String(n.attrs?.id)));
   const files = Object.entries(d.files).filter(([id]) => used.has(id)).map(([, f]) => f.path);
   const out = new Map<string, Buffer>();
   await Promise.all([...[...new Set(brand)].map((p) => ["brand", p] as const), ...files.map((p) => ["documents", p] as const)].map(async ([bucket, path]) => {
+    const had = bucket === "brand" ? kept.get(path) : undefined;
+    if (had) { out.set(path, had); return; }
     const { data } = await admin.storage.from(bucket).download(path);
-    if (data) out.set(path, Buffer.from(await data.arrayBuffer()));
+    if (!data) return;
+    const b = Buffer.from(await data.arrayBuffer());
+    out.set(path, b);
+    if (bucket === "brand") { if (kept.size >= 24) kept.delete(kept.keys().next().value!); kept.set(path, b); }
   }));
   return out;
 }

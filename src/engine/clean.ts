@@ -1,3 +1,4 @@
+import { cleanPhoto } from "./photos";
 import type { DocContent, Mark, Node } from "./types";
 
 const INLINE = new Set(["text", "field", "hardBreak"]);
@@ -18,12 +19,7 @@ function attrs(type: string, a: Record<string, unknown>): Record<string, unknown
   if (type === "heading") out.level = a.level === 1 ? 1 : 2;
   if (type === "field") out.key = String(a.key ?? "").slice(0, 60);
   if (type === "signatures") out.align = ["left", "center", "right", "spread"].includes(a.align as string) ? a.align : "left";
-  if (type === "photo") {
-    out.id = String(a.id ?? "").slice(0, 40);
-    out.alt = String(a.alt ?? "").slice(0, 200);
-    if (a.size === "half") out.size = "half";
-    if (typeof a.caption === "string" && a.caption.trim()) out.caption = a.caption.trim().slice(0, 200);
-  }
+  if (type === "photo") Object.assign(out, cleanPhoto(a));
   if (type === "tableCell" || type === "tableHeader") {
     for (const k of ["colspan", "rowspan"]) if (Number.isInteger(a[k]) && (a[k] as number) > 1 && (a[k] as number) < 30) out[k] = a[k];
     if (Array.isArray(a.colwidth) && a.colwidth.length && a.colwidth.every((w) => typeof w === "number" && Number.isFinite(w) && w >= 20 && w <= 2000)) {

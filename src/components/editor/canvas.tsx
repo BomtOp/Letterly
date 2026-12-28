@@ -8,6 +8,7 @@ import { extensions, Live, pages } from "./nodes";
 import { loadFont, MM, urlOf, type Links } from "../doc/page-view";
 import { chromeHtml, docVars, pageSpec, type PageSpec } from "@/engine/render";
 import { LogoHandles } from "./logo-handles";
+import { PhotoBar, PhotoHandles } from "./photo-tools";
 import { findBreaks } from "@/engine/paginate";
 import { plain } from "@/engine/clean";
 import { hasHeadings, pastedTable } from "@/engine/copies";
@@ -15,11 +16,11 @@ import type { DocContent, DocumentData, Layout } from "@/engine/types";
 
 const GAP = 30;
 const pictures = (list: FileList | undefined) => [...(list ?? [])].filter((f) => /^image\/(png|jpeg|webp)$/.test(f.type));
-const spacer = (kind: "block" | "line" | "row", h: number) => {
+const spacer = (kind: "block" | "line" | "row", h: number, across = 1) => {
   const el = document.createElement(kind === "row" ? "tr" : kind === "line" ? "span" : "div");
   el.className = "doc-spacer";
   el.contentEditable = "false";
-  if (kind === "row") el.innerHTML = `<td colspan="30" style="height:${h}px"></td>`;
+  if (kind === "row") el.innerHTML = `<td colspan="${across}" style="height:${h}px"></td>`;
   else el.style.cssText = `display:block;height:${h}px`;
   return el;
 };
@@ -39,15 +40,17 @@ function paginate(view: EditorView, wrap: HTMLElement, live: Live, spec: PageSpe
     const y = b.y / scale, h = Math.max(0, top(i + 1) - (top(i) + y - start));
     start = y;
     const kind = b.node ? "line" : b.unit.tagName === "TR" ? "row" : "block";
+    // As many columns as the table has: one more would squeeze the others.
+    const across = kind === "row" ? [...b.unit.children].reduce((s, c) => s + ((c as HTMLTableCellElement).colSpan || 1), 0) : 1;
     if (b.unit.closest(".chip-block")) {
-      inAnswers.push(() => { const r = document.createRange(); if (b.node) r.setStart(b.node, b.offset!); else r.setStartBefore(b.unit); r.collapse(true); r.insertNode(spacer(kind, h)); });
+      inAnswers.push(() => { const r = document.createRange(); if (b.node) r.setStart(b.node, b.offset!); else r.setStartBefore(b.unit); r.collapse(true); r.insertNode(spacer(kind, h, across)); });
       return;
     }
     // Nodes the editor draws itself sit in a wrapper of their own.
     let unit = b.unit;
     while (unit.parentElement && unit.parentElement !== dom && !/^(TBODY|UL|OL)$/.test(unit.parentElement.tagName)) unit = unit.parentElement;
     const pos = b.node ? view.posAtDOM(b.node, b.offset!) : view.posAtDOM(unit.parentNode!, Array.prototype.indexOf.call(unit.parentNode!.childNodes, unit));
-    inText.push(Decoration.widget(pos, () => spacer(kind, h), { side: -1, key: `${kind}${h.toFixed(1)}`, ignoreSelection: true }));
+    inText.push(Decoration.widget(pos, () => spacer(kind, h, across), { side: -1, key: `${kind}${h.toFixed(1)}`, ignoreSelection: true }));
   });
   inAnswers.reverse().forEach((put) => put());
   wrap.classList.remove("measuring");
@@ -143,6 +146,7 @@ export function useCanvas({ data, links, content, onChange, onPick, onLayout, on
     <div className="relative min-h-0 flex-1"
       onDragOver={(e) => { if (onPhoto && e.dataTransfer.types.includes("Files")) { e.preventDefault(); setOver(true); } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) setOver(false); }}
       onDrop={(e) => { setOver(false); if (!onPhoto || !e.dataTransfer.types.includes("Files")) return; e.preventDefault(); const imgs = pictures(e.dataTransfer.files); if (imgs.length) onPhoto(imgs); else toast.error("Only PNG, JPEG and WebP pictures can go on the page."); }}>
+      {onPhoto && <PhotoBar editor={editor} data={data} />}
       {over && <div className="pointer-events-none absolute inset-4 z-30 grid place-items-center rounded-panel border-[3px] border-dashed border-ink bg-sand-soft/90 font-loud text-3xl">Drop your photographs</div>}
       <div ref={box} className="dots absolute inset-0 overflow-auto bg-sunk" onMouseDown={(e) => { if (e.target === e.currentTarget) editor?.commands.focus("end"); }}>
         <div className="mx-auto my-8 pb-16 max-sm:my-4" style={{ width: spec.w * MM * scale + 9, height: tall * scale + 64 }}>
@@ -152,11 +156,12 @@ export function useCanvas({ data, links, content, onChange, onPick, onLayout, on
             ))}
             <EditorContent editor={editor} className="absolute [&>.ProseMirror]:block" style={{ ...cssVars(data), top: `${spec.first.top}mm`, left: `${spec.left}mm`, width: `${spec.w - spec.left - spec.right}mm` }} />
             <LogoHandles layout={data.layout} context={data.context} scale={scale} onLayout={onLayout} />
+            {onPhoto && <PhotoHandles editor={editor} data={data} scale={scale} />}
           </div>
         </div>
       </div>
       <div className="absolute bottom-4 right-5 flex items-center rounded-control border-2 border-ink bg-surface p-0.5 text-sm font-semibold shadow-float max-lg:hidden">
-        {count > 1 && <button onClick={() => void onePage()} disabled={fitting} className="mr-1 flex h-8 items-center gap-1.5 rounded-lg bg-sand px-2.5 text-[13px] font-bold disabled:opacity-60"><Minimize2 className="size-3.5" />Fit to one page</button>}
+        {count === 2 && !data.content.content.some((n) => n.type === "photo") && <button onClick={() => void onePage()} disabled={fitting} className="mr-1 flex h-8 items-center gap-1.5 rounded-lg bg-sand px-2.5 text-[13px] font-bold disabled:opacity-60"><Minimize2 className="size-3.5" />Fit to one page</button>}
         <button aria-label="Zoom out" onClick={() => step(-0.1)} className="grid size-8 place-items-center rounded-lg hover:bg-sand-soft"><Minus className="size-4" /></button>
         <button onClick={() => setZoom(null)} title="Fit to the window" className="tnum h-8 w-13 rounded-lg hover:bg-sand-soft">{Math.round(scale * 100)}%</button>
         <button aria-label="Zoom in" onClick={() => step(0.1)} className="grid size-8 place-items-center rounded-lg hover:bg-sand-soft"><Plus className="size-4" /></button>

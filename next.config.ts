@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
+const files = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || "http://127.0.0.1:54321");
+
 const config: NextConfig = {
+  // Logos and letterheads are print size. Screens get smaller copies, which never change because every upload has its own name.
+  images: { remotePatterns: [new URL("/storage/v1/object/public/brand/**", files)], qualities: [75, 90], minimumCacheTTL: 31536000, dangerouslyAllowLocalIP: /^(localhost|127\.)/.test(files.hostname) },
   output: "standalone",
   poweredByHeader: false,
   agentRules: false,

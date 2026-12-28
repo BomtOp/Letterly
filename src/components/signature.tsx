@@ -1,10 +1,83 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Eraser } from "lucide-react";
 import { toast } from "sonner";
 import { PictureBox } from "./upload";
+import { Segmented } from "./ui/bits";
 import { Button } from "./ui/button";
 import { removeMySignature, saveMySignature } from "@/lib/actions/library";
 import { shrink } from "@/lib/shrink";
+
+export async function sendSignature(file: File) {
+  const f = new FormData();
+  f.set("file", await shrink(file));
+  return saveMySignature(f).catch(() => ({ ok: false as const, error: "The signature didn't upload. The picture may be too large." }));
+}
+
+type Pen = { x: number; y: number; w: number; t: number; mx: number; my: number };
+/** Sign with a finger, a pen or the mouse. The line thins as the hand speeds up, as ink does. */
+function SignaturePad({ onFile }: { onFile: (f: File | null) => void }) {
+  const canvas = useRef<HTMLCanvasElement>(null), last = useRef<Pen | null>(null);
+  const [some, setSome] = useState(false);
+  useEffect(() => {
+    const c = canvas.current!;
+    // Big enough to print sharply, and kept through a change of window size.
+    c.width = c.clientWidth * 3; c.height = c.clientHeight * 3;
+  }, []);
+  const spot = (e: { clientX: number; clientY: number }) => { const c = canvas.current!, r = c.getBoundingClientRect(); return { x: ((e.clientX - r.left) * c.width) / r.width, y: ((e.clientY - r.top) * c.height) / r.height }; };
+  const down = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.button) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const p = spot(e), k = e.currentTarget.getContext("2d")!;
+    k.fillStyle = k.strokeStyle = "#151a3a"; k.lineCap = k.lineJoin = "round";
+    k.beginPath(); k.arc(p.x, p.y, 3.4, 0, 7); k.fill();
+    last.current = { ...p, w: 7, t: e.timeStamp, mx: p.x, my: p.y };
+  };
+  const move = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!last.current) return;
+    const k = e.currentTarget.getContext("2d")!, all = e.nativeEvent.getCoalescedEvents?.() ?? [];
+    for (const v of all.length ? all : [e.nativeEvent]) {
+      const a: Pen = last.current!, p = spot(v), far = Math.hypot(p.x - a.x, p.y - a.y);
+      if (far < 2) continue;
+      const speed = far / Math.max(1, v.timeStamp - a.t), w = a.w * 0.7 + Math.max(3.6, Math.min(8.5, 9 - speed * 0.9)) * 0.3;
+      const mx = (a.x + p.x) / 2, my = (a.y + p.y) / 2;
+      k.lineWidth = w; k.beginPath(); k.moveTo(a.mx, a.my); k.quadraticCurveTo(a.x, a.y, mx, my); k.stroke();
+      last.current = { ...p, w, t: v.timeStamp, mx, my };
+    }
+  };
+  const up = () => {
+    if (!last.current) return;
+    last.current = null; setSome(true);
+    const c = canvas.current!, paper = document.createElement("canvas");
+    paper.width = c.width; paper.height = c.height;
+    const k = paper.getContext("2d")!;
+    k.fillStyle = "#fff"; k.fillRect(0, 0, c.width, c.height); k.drawImage(c, 0, 0);
+    paper.toBlob((b) => b && onFile(new File([b], "signature.png", { type: "image/png" })), "image/png");
+  };
+  const clear = () => { const c = canvas.current!; c.getContext("2d")!.clearRect(0, 0, c.width, c.height); setSome(false); onFile(null); };
+  return (
+    <div className="relative h-40 overflow-hidden rounded-[16px] border-[2.5px] border-ink bg-white">
+      <span aria-hidden className="pointer-events-none absolute inset-x-6 bottom-10 border-t-2 border-dashed border-line-strong" />
+      {!some && <span className="pointer-events-none absolute inset-x-0 bottom-3 text-center text-sm text-mute">Sign on the line</span>}
+      <canvas ref={canvas} aria-label="Sign here with a finger, a pen or the mouse" role="img" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className="absolute inset-0 size-full cursor-crosshair touch-none" />
+      {some && <Button type="button" size="sm" variant="ghost" onClick={clear} className="absolute right-1.5 top-1.5"><Eraser />Clear</Button>}
+    </div>
+  );
+}
+
+/** Two ways to give a signature: write it here, or a picture of one on paper. */
+export function SignaturePicker({ onFile }: { onFile: (f: File | null) => void }) {
+  const [how, setHow] = useState<"draw" | "photo">("draw");
+  const [file, setFile] = useState<File | null>(null);
+  const take = (f: File | null) => { setFile(f); onFile(f); };
+  return (
+    <div className="grid gap-3">
+      <Segmented label="How to add your signature" value={how} onChange={(v) => { if (v === how) return; setHow(v); take(null); }} options={[{ value: "draw", label: "Sign here" }, { value: "photo", label: "Use a photo" }]} />
+      {how === "draw" ? <SignaturePad onFile={take} /> : <PictureBox file={file} onFile={take} hint="A photo of it on plain paper is fine. The paper is taken away." />}
+    </div>
+  );
+}
 
 /** Your own signature: see it, change it, or take it away. */
 export function SignatureForm({ image }: { image?: string }) {
@@ -13,9 +86,7 @@ export function SignatureForm({ image }: { image?: string }) {
   const [busy, setBusy] = useState<"save" | "remove" | null>(null);
   const save = async () => {
     setBusy("save");
-    const f = new FormData();
-    f.set("file", await shrink(file!));
-    const r = await saveMySignature(f).catch(() => ({ ok: false as const, error: "The signature didn't upload. The picture may be too large." }));
+    const r = await sendSignature(file!);
     setBusy(null);
     if (!r.ok) return void toast.error(r.error);
     setFile(null); setChanging(false); toast("Signature saved. Your letters now carry it.");
@@ -34,7 +105,7 @@ export function SignatureForm({ image }: { image?: string }) {
   );
   return (
     <div className="grid gap-4">
-      <PictureBox file={file} onFile={setFile} hint="A photo of it on plain paper is fine. The paper is taken away." />
+      <SignaturePicker onFile={setFile} />
       <div className="flex gap-2"><Button variant="solid" busy={busy === "save"} disabled={!file} onClick={save}>Save signature</Button>{changing && <Button variant="ghost" onClick={() => { setChanging(false); setFile(null); }}>Cancel</Button>}</div>
     </div>
   );

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { pageSize } from "@/engine/layout";
 import { standaloneHtml } from "@/engine/standalone";
 import { dataUrls, getDocument, getSigned, loadImages, toData } from "@/lib/documents";
-import { htmlToPdf } from "@/lib/pdf";
+import { htmlToPdf, warmUp } from "@/lib/pdf";
 import { download } from "@/lib/download";
 import { getMe } from "@/lib/session";
 
@@ -17,6 +17,10 @@ const WATERMARK: Partial<Record<string, string>> = {
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!(await getMe())?.active) return NextResponse.json({ error: "Sign in to download this." }, { status: 401 });
+  if (new URL(request.url).searchParams.has("warm")) {
+    await warmUp().catch((e) => console.error("pdf warm-up:", e));
+    return new Response(null, { status: 204 });
+  }
   const found = await getDocument((await params).id);
   if (!found) return NextResponse.json({ error: "This document doesn't exist, or you can't open it." }, { status: 404 });
   try {

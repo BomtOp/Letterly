@@ -34,3 +34,10 @@ export async function readImage(file: File, use: "logo" | "signature" | "photo" 
     throw new Problem("That file couldn't be opened as a picture. Try saving it again as a PNG or JPG.");
   }
 }
+
+/** Word can't trim a picture the way the page does, so it gets one already trimmed. `at` is the part to keep, as "50% 50%". */
+export async function cropTo(data: Buffer, { ratio, at }: { ratio: number; at: string }): Promise<Buffer> {
+  const { width: w = 0, height: h = 0 } = await sharp(data).metadata();
+  const width = Math.max(1, Math.min(w, Math.round(h * ratio))), height = Math.max(1, Math.min(h, Math.round(w / ratio))), k = parseFloat(at) / 100;
+  return sharp(data).extract({ left: Math.round((w - width) * k), top: Math.round((h - height) * k), width, height }).jpeg({ quality: 88 }).toBuffer();
+}
