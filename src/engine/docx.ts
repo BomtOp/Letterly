@@ -6,6 +6,7 @@ import {
 import { FONTS, pageSize, placeMarks, textTop } from "./layout";
 import { resolveField } from "./fields";
 import { colShares, dropEmptyLines, expand } from "./render";
+import { caption, PHOTO_BELOW, PHOTO_GAP, placePhotos } from "./photos";
 import type { DocumentData, Node } from "./types";
 
 const twip = (mm: number) => Math.round((mm * 1440) / 25.4);
@@ -16,7 +17,7 @@ const ALIGN: Record<string, (typeof AlignmentType)[keyof typeof AlignmentType]> 
 };
 
 /** The Word copy is for editing, so it leaves signature spaces empty. Only the PDF carries signatures, the writer's included. */
-export async function toDocx(d: DocumentData, image: (path: string) => Promise<Buffer>): Promise<Buffer> {
+export async function toDocx(d: DocumentData, image: (path: string, crop?: { ratio: number; at: string }) => Promise<Buffer>): Promise<Buffer> {
   const l = d.layout;
   const font = FONTS[l.font].word;
   const { w, h } = pageSize(l);
@@ -32,7 +33,7 @@ export async function toDocx(d: DocumentData, image: (path: string) => Promise<B
     return text.split("\n").map((t, i) => new TextRun({ ...style, text: t, ...(i ? { break: 1 } : {}) }));
   });
 
-  const block = (n: Node, opts: { list?: { reference: string; level: number }; inCell?: boolean; bold?: boolean } = {}): (Paragraph | Table)[] => {
+  const block = (n: Node, opts: { list?: { reference: string; level: number }; last?: boolean; inCell?: boolean; keepNext?: boolean; bold?: boolean } = {}): (Paragraph | Table)[] => {
     const align = ALIGN[String(n.attrs?.textAlign)];
     switch (n.type) {
       case "paragraph":
@@ -40,7 +41,8 @@ export async function toDocx(d: DocumentData, image: (path: string) => Promise<B
           children: runs(opts.bold ? (n.content ?? []).map((c) => ({ ...c, marks: [...(c.marks ?? []), { type: "bold" as const }] })) : (n.content ?? [])),
           // Word stretches the short lines of an address when they end in a soft break.
           alignment: n.content?.some((c) => c.type === "hardBreak") && (align === undefined || align === AlignmentType.JUSTIFIED) ? AlignmentType.LEFT : (align ?? (opts.inCell ? AlignmentType.LEFT : AlignmentType.JUSTIFIED)),
-          spacing: { after: opts.inCell ? 0 : opts.list ? 60 : after, line: Math.round(240 * l.leading) },
+          keepNext: opts.keepNext,
+          spacing: { after: opts.inCell ? 0 : opts.list && !opts.last ? 60 : after, line: Math.round(240 * l.leading) },
           ...(opts.list ? { numbering: opts.list } : {}),
         })];
       case "heading": {
@@ -52,8 +54,8 @@ export async function toDocx(d: DocumentData, image: (path: string) => Promise<B
       }
       case "bulletList": case "orderedList": {
         const reference = n.type === "bulletList" ? "bullets" : `numbers-${lists++}`;
-        return (n.content ?? []).flatMap((li) => (li.content ?? []).flatMap((c, i) =>
-          c.type === "paragraph" ? block(c, { list: i === 0 ? { reference, level: 0 } : undefined }) : block(c)));
+        return (n.content ?? []).flatMap((li, k, all) => (li.content ?? []).flatMap((c, i) =>
+          c.type === "paragraph" ? block(c, { list: i === 0 ? { reference, level: 0 } : undefined, last: k === all.length - 1 }) : block(c)));
       }
       case "table": {
         const rows = n.content ?? [];
@@ -62,7 +64,7 @@ export async function toDocx(d: DocumentData, image: (path: string) => Promise<B
         const colWidths = shares?.length === cols ? shares.map((x) => Math.round(x * twip(width))) : Array<number>(cols).fill(Math.floor(twip(width) / cols));
         return [new Table({
           width: { size: twip(width), type: WidthType.DXA }, columnWidths: colWidths,
-          rows: rows.map((r) => {
+          rows: rows.map((r, top) => {
             let colIdx = 0;
             return new TableRow({
               cantSplit: true,
@@ -74,7 +76,7 @@ export async function toDocx(d: DocumentData, image: (path: string) => Promise<B
                   columnSpan: cs, rowSpan: Number(c.attrs?.rowspan) || 1,
                   width: { size: cellW, type: WidthType.DXA },
                   margins: { top: 80, bottom: 80, left: 110, right: 110 },
-                  children: (c.content ?? []).flatMap((x) => block(x, { inCell: true, bold: c.type === "tableHeader" })),
+                  children: (c.content ?? []).flatMap((x) => block(x, { inCell: true, keepNext: !top && rows.length > 1, bold: c.type === "tableHeader" })),
                 });
               }),
             });
@@ -84,19 +86,6 @@ export async function toDocx(d: DocumentData, image: (path: string) => Promise<B
       case "horizontalRule":
         return [new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 5, color: "000000", space: 1 } }, spacing: { after } })];
       case "pageBreak": return [new Paragraph({ pageBreakBefore: true, spacing: { after: 0, line: 20 } })];
-      case "photo": {
-        const f = d.files[String(n.attrs?.id)];
-        const data = photos.get(String(n.attrs?.id));
-        if (!f || !data) return [];
-        const maxW = n.attrs?.size === "half" ? width * 0.48 : width;
-        const maxH = n.attrs?.size === "half" ? 86 : 116;
-        const k = Math.min(maxW / f.w, maxH / f.h);
-        const cap = typeof n.attrs?.caption === "string" && n.attrs.caption.trim() ? n.attrs.caption.trim() : "";
-        return [
-          new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: cap ? twip(1.5) : twip(5) }, children: [new ImageRun({ type: "jpg", data, transformation: { width: px(f.w * k), height: px(f.h * k) } })] }),
-          ...(cap ? [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: twip(5) }, children: [new TextRun({ text: cap, italics: true, size: Math.round(l.size * 1.7) })] })] : []),
-        ];
-      }
       case "signatures": {
         const people = d.context.signatories ?? [];
         if (!people.length) return [];
@@ -153,17 +142,29 @@ export async function toDocx(d: DocumentData, image: (path: string) => Promise<B
   const logos: ImageRun[] = [];
   for (const m of placeMarks(l, c)) logos.push(await picture(m.path, m.box, { x: m.x, y: m.y }, m.wrap));
 
-  const photos = new Map(await Promise.all(Object.entries(d.files).map(async ([id, f]) => [id, await image(f.path)] as const)));
-  const half = (n?: Node) => n?.type === "photo" && n.attrs?.size === "half";
-  const none = { style: BorderStyle.NONE, size: 0, color: "auto" }, bare = { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none };
-  const nodes = expand(d.content.content, d);
-  const body = nodes.flatMap((n, i) => {
-    let run = 0; // How many half-width photographs come just before this one: they go in pairs.
-    while (half(n) && half(nodes[i - 1 - run])) run++;
-    if (run % 2) return [];
-    if (!half(n) || !half(nodes[i + 1])) return block(n);
-    const each = Math.floor(twip(width) / 2);
-    return [new Table({ width: { size: each * 2, type: WidthType.DXA }, columnWidths: [each, each], borders: bare, rows: [new TableRow({ cantSplit: true, children: [n, nodes[i + 1]].map((p) => new TableCell({ width: { size: each, type: WidthType.DXA }, borders: { top: none, bottom: none, left: none, right: none }, children: [...block(p), new Paragraph({ spacing: { after: 0, line: 20 } })] })) })] })];
+  const none = { style: BorderStyle.NONE, size: 0, color: "auto" }, bare = { top: none, bottom: none, left: none, right: none };
+  const nodes = expand(d.content.content, d), placed = placePhotos(nodes, d);
+  // Word counts the space below the last row too, so photographs that fill a page need a hair less room.
+  for (const p of placed.values()) { p.left += p.w * 0.01; p.w *= 0.98; p.h *= 0.98; }
+  const photos = new Map(await Promise.all([...placed].map(async ([i, p]) => [i, await image(d.files[String(nodes[i].attrs?.id)].path, p.cropped ? { ratio: p.w / p.h, at: p.at } : undefined)] as const)));
+  const photo = (i: number, at: object): Paragraph[] => {
+    const p = placed.get(i)!, cap = caption(nodes[i].attrs), below = twip(PHOTO_BELOW);
+    return [
+      new Paragraph({ ...at, spacing: { after: cap ? twip(1.5) : below }, children: [new ImageRun({ type: "jpg", data: photos.get(i)!, transformation: { width: px(p.w), height: px(p.h) } })] }),
+      ...(cap ? [new Paragraph({ ...at, alignment: AlignmentType.CENTER, spacing: { after: below }, children: [new TextRun({ text: cap, italics: true, size: Math.round(l.size * 1.7) })] })] : []),
+    ];
+  };
+  const body = nodes.flatMap((x, i) => {
+    const p = placed.get(i);
+    if (!p) return x.type === "photo" ? [] : block(x);
+    const row = [...placed].filter(([, q]) => q.row === p.row);
+    if (row.length === 1) return photo(i, { alignment: AlignmentType.LEFT, indent: { left: twip(p.left), right: twip(p.right) } });
+    if (row[0][0] !== i) return []; // Its row has been written already.
+    const wide = row.map(([, q], k) => twip(q.w + (k < row.length - 1 ? PHOTO_GAP : 0)));
+    return [new Table({
+      width: { size: wide.reduce((s, w) => s + w, 0), type: WidthType.DXA }, columnWidths: wide, indent: { size: twip(p.left), type: WidthType.DXA }, borders: { ...bare, insideHorizontal: none, insideVertical: none }, margins: { left: 0, right: 0 },
+      rows: [new TableRow({ cantSplit: true, children: row.map(([k], c) => new TableCell({ width: { size: wide[c], type: WidthType.DXA }, borders: bare, margins: { left: 0, right: 0 }, children: photo(k, { alignment: AlignmentType.LEFT }) })) })],
+    }), new Paragraph({ spacing: { after: 0, line: 20 } })];
   });
   const footText = l.footer.text || c.institution?.name || "";
   const foot = !l.footer.show ? [] : [new Paragraph({

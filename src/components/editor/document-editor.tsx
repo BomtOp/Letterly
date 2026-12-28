@@ -2,10 +2,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Check, CloudOff, Download, Ellipsis, History, LoaderCircle, PanelsTopLeft, Printer, Send, Share, Sparkles, TextCursorInput, Trash2, TriangleAlert, FileText, FileType2 } from "lucide-react";
+import { useWarmPdf } from "../doc/warm-pdf";
+import { WarmLink } from "../warm-link";
+import { ArrowLeft, Check, CloudOff, Download, Ellipsis, History, ImagePlus, LoaderCircle, PanelsTopLeft, Printer, Send, Share, Sparkles, TextCursorInput, Trash2, TriangleAlert, FileText, FileType2 } from "lucide-react";
 import { toast } from "sonner";
+import { NodeSelection } from "@tiptap/pm/state";
 import { useCanvas } from "./canvas";
 import { makeSignSpace, placeMyName } from "./nodes";
+import { alignPhoto } from "./photo-tools";
 import { Toolbar } from "./toolbar";
 import { CopiesCard, CopiesDialog } from "./copies";
 import { SignedCopies, type SignedCopy } from "../doc/signed-copies";
@@ -21,6 +25,7 @@ import { Select } from "../ui/select";
 import { addMark, mergeLayout } from "@/engine/layout";
 import { copyFields, copyValues } from "@/engine/copies";
 import { missing, resolveField } from "@/engine/fields";
+import { photoSize, textWidth } from "@/engine/photos";
 import { fieldKeys } from "@/engine/markup";
 import type { Copies, DocContent, DocumentData, Layout, TemplateField, Values } from "@/engine/types";
 import { fetchFile, sharePdf, useCanShare } from "@/lib/share";
@@ -55,6 +60,8 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
   const [checked, setChecked] = useState(false);
   const [ask, setAsk] = useState<"send" | "delete" | null>(null);
   const [busy, setBusy] = useState("");
+  const pictures = useRef<HTMLInputElement>(null);
+  useWarmPdf(id);
 
   const data = useMemo<DocumentData>(() => ({
     title, content, fields: initial.fields, values, layout, date, ref: null, files, signed: signature ? { sender: { image: signature, on: "" } } : undefined,
@@ -94,7 +101,7 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
     const warn = (e: BeforeUnloadEvent) => { if (Object.keys(patch.current).length || going.current) { void flush(); e.preventDefault(); } };
     const back = () => void flush();
     addEventListener("beforeunload", warn); addEventListener("online", back);
-    return () => { removeEventListener("beforeunload", warn); removeEventListener("online", back); void flush(); };
+    return () => { removeEventListener("beforeunload", warn); removeEventListener("online", back); void flush().then(() => dispatchEvent(new Event("letter-saved"))); };
   }, [flush]);
 
   const setValue = (key: string, v: string) => setValues((old) => { const next = { ...old, [key]: v }; change({ values: next }); return next; });
@@ -145,6 +152,7 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
   const done = fieldsDone(initial.fields, values) + (needsRecipient && data.context.recipient ? 1 : 0);
   const mine = [...new Set(fieldKeys(content))].filter((k) => k.startsWith("sender.") && !resolveField(k, data).text);
   const uses = (g: string) => fieldKeys(content).some((k) => k.startsWith(g));
+  const photoCount = content.content.filter((n) => n.type === "photo").length;
   const clubs = college.clubs;
   const tabs = TABS.filter((t) => t.id !== "write" || !isMember(me.role));
   const partners = college.clubs.filter((c) => c.id !== pick.club_id), partner = partners.find((c) => c.id === pick.club2_id);
@@ -177,26 +185,41 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
     }
     setBusy("");
   };
-  async function addPhotos(list: File[]) {
+  async function addPhotos(list: File[], last = false) {
+    if (!editor || !list.length) return;
+    // Below the paragraph or photograph the cursor is at, or at the end when nobody has clicked on the page yet.
+    const { selection: sel, doc } = editor.state, end = doc.content.size;
+    let at = last || (!editor.isFocused && sel.to <= 1) ? end : sel instanceof NodeSelection ? sel.to : sel.$to.depth ? sel.$to.after(1) : sel.to;
+    // New ones take after the ones already there.
+    const like = content.content.find((n) => n.type === "photo" && n.attrs?.width)?.attrs;
+    const t = toast.loading(list.length > 1 ? `Adding ${list.length} photographs` : "Adding the photograph");
+    let first = -1, done = 0;
     for (const file of list) {
+      if (list.length > 1) toast.loading(`Adding photograph ${++done} of ${list.length}`, { id: t });
       const form = new FormData();
-      form.set("id", id); const t = toast.loading(`Adding ${file.name}`);
-      form.set("file", await shrink(file));
+      form.set("id", id); form.set("file", await shrink(file));
       const r = await addPhoto(form).catch(() => ({ ok: false as const, error: `${file.name} didn't upload. Check your connection and try again.` }));
-      toast.dismiss(t);
       if (!r.ok) { toast.error(r.error); continue; }
       const p = r.data;
       setLinks((l) => ({ ...l, [p.path]: p.url })); setFiles((f) => ({ ...f, [p.id]: { path: p.path, w: p.w, h: p.h } }));
-      const at = editor && (editor.isFocused || editor.state.selection.to > 1) ? editor.state.selection.to : editor?.state.doc.content.size ?? 0;
-      editor?.commands.insertContentAt(at, { type: "photo", attrs: { id: p.id, alt: file.name.replace(/\.\w+$/, "") } });
+      const size = like ? { width: like.width, ratio: like.ratio ?? null } : { width: Math.min(100, Math.round((photoSize(undefined, p, layout).w / textWidth(layout)) * 1000) / 10) };
+      at = Math.min(at, editor.state.doc.content.size);
+      // An empty line waiting for something to go in it gives up its place.
+      const spare = editor.state.doc.resolve(at).nodeBefore, over = first < 0 && spare?.type.name === "paragraph" && !spare.childCount && editor.state.doc.childCount > 1 ? spare.nodeSize : 0;
+      editor.commands.insertContentAt({ from: at - over, to: at }, { type: "photo", attrs: { id: p.id, alt: file.name.replace(/\.\w+$/, ""), ...size } });
+      at -= over;
+      if (first < 0) first = at;
+      at += 1;
     }
+    toast.dismiss(t);
+    if (first >= 0) { setTab("page"); editor.commands.setNodeSelection(first); setTimeout(() => (editor.view.nodeDOM(first) as HTMLElement | null)?.scrollIntoView({ block: "center" }), 120); }
   }
 
   const saved = state === "saved" ? <><Check className="size-4" />Saved</> : state === "saving" ? <><LoaderCircle className="size-4 animate-spin" />Saving</> : <button onClick={() => void flush()} className="flex items-center gap-1.5 font-semibold text-danger"><CloudOff className="size-4" />Not saved. Try again</button>;
   return (
     <div className="flex h-dvh flex-col bg-surface">
       <header className="flex h-16 shrink-0 items-center gap-2 border-b-[2.5px] border-ink bg-surface pl-2 pr-3 sm:gap-3 sm:pl-3">
-        <Button asChild variant="ghost" size="icon"><Link href="/documents" aria-label="Back to documents"><ArrowLeft /></Link></Button>
+        <Button asChild variant="ghost" size="icon"><WarmLink href="/documents" aria-label="Back to documents"><ArrowLeft /></WarmLink></Button>
         <input aria-label="Document name" value={title} maxLength={200} onChange={(e) => { setTitle(e.target.value); if (e.target.value.trim()) change({ title: e.target.value }); }} onBlur={() => { if (!title.trim()) setTitle(initial.title); }}
           className="h-9 min-w-0 flex-1 truncate rounded-lg border border-transparent px-2 text-[17px] font-bold tracking-[-0.012em] outline-none hover:border-line focus:border-ink lg:max-w-md" />
         <span role="status" className="hidden items-center gap-1.5 text-sm text-mute sm:flex">{saved}</span>
@@ -215,7 +238,7 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", tab !== "page" && "max-lg:hidden")}>
-          <Toolbar editor={editor} fields={initial.fields} onPhoto={addPhotos} onSign={onSign} />
+          <Toolbar editor={editor} fields={initial.fields} onPhoto={addPhotos} onSign={onSign} onAlign={(a) => editor && alignPhoto(editor, data, a)} />
           {canvas}
         </div>
         <aside className={cn("flex min-h-0 flex-col border-ink max-lg:flex-1 lg:w-[23.5rem] lg:border-l-[2.5px]", tab === "page" && "max-lg:hidden")}>
@@ -235,6 +258,12 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
                   : <Input {...p} value={pick.recipient_to} maxLength={160} placeholder="The Principal" onChange={(e) => setPicked({ recipient_to: e.target.value })} />}</div>}</Field>}
                 {copyFields(initial.fields).length > 0 && <CopiesCard copies={copies} onEdit={() => setListing(true)} onRemove={() => onCopies(null)} />}
                 {initial.fields.map((f: TemplateField) => copies?.keys.includes(f.key) ? <Field key={f.key} label={f.label}>{(p) => <Input {...p} disabled value={`${values[f.key] || "Empty"}${copies.rows.length > 1 ? `, and ${copies.rows.length - 1} more on the list` : ""}`} />}</Field> : <FieldInput key={f.key} f={f} value={values[f.key] ?? ""} onChange={(v) => setValue(f.key, v)} ai={ai} bad={checked && f.required && !values[f.key]?.trim()} />)}
+                {uses("photos") && <div className="rounded-[16px] border-2 border-ink bg-sand-soft p-4">
+                  <p className="text-sm font-bold">Photographs{photoCount > 0 && <span className="font-medium text-mute">, {photoCount} on the page</span>}</p>
+                  <p className="mb-3 mt-0.5 text-sm text-mute">{photoCount ? "Click one on the page to resize it, trim it, or lay them all out two, four or six to a page." : "They go on their own pages at the end."}</p>
+                  <Button size="sm" onClick={() => pictures.current?.click()}><ImagePlus />{photoCount ? "Add more" : "Add photographs"}</Button>
+                  <input ref={pictures} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={(e) => { void addPhotos([...(e.target.files ?? [])], true); e.target.value = ""; }} />
+                </div>}
                 <Field label="Date on the letter">{(p) => <Input {...p} data-field="date" type="date" value={date} onChange={(e) => { if (!e.target.value) return; setDate(e.target.value); change({ date: e.target.value }); }} />}</Field>
                 {clubs.length > 0 && <Field label="Club" optional hint={layout.marks.some((m) => m.slot === "club") ? "Its logo goes at the top of the letter." : undefined}>{(p) => <div data-group="club"><Select {...p} value={pick.club_id ?? ""} none="No club" onChange={(v) => onClubs({ club_id: v || null })} options={clubs.map((c) => ({ value: c.id, label: c.name }))} /></div>}</Field>}
                 {pick.club_id && partners.length > 0 && <Field label="Together with" optional hint={partner && !partner.logo_asset_id ? `${partner.name} has no logo yet. Add it under Brand.` : "For a letter from two clubs. Both names and logos go on it."}>{(p) => <Select {...p} value={pick.club2_id ?? ""} none="No other club" onChange={(v) => onClubs({ club2_id: v || null })} options={partners.map((c) => ({ value: c.id, label: c.name }))} />}</Field>}

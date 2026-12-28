@@ -1,12 +1,13 @@
 import { Extension, Node as TNode, mergeAttributes, type Editor } from "@tiptap/core";
-import { Plugin, PluginKey, NodeSelection } from "@tiptap/pm/state";
-import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { Plugin, PluginKey, NodeSelection, type EditorState } from "@tiptap/pm/state";
+import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import StarterKit from "@tiptap/starter-kit";
 import TextAlign from "@tiptap/extension-text-align";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import { resolveField } from "@/engine/fields";
-import { blocksHtml, dropEmptyLines, esc, expand, marksSpace, mineHtml, signaturesHtml, signSpot } from "@/engine/render";
+import { blocksHtml, dropEmptyLines, esc, expand, leftOut, marksSpace, mineHtml, photoInside, signaturesHtml, signSpot } from "@/engine/render";
+import { cleanPhoto, photoStyle, placePhotos } from "@/engine/photos";
 import type { DocumentData, Layout, Node } from "@/engine/types";
 
 /** What the page shows but the text doesn't hold: answers, logos and signatures. Views redraw when it changes. */
@@ -50,7 +51,6 @@ export function extensions(live: Live) {
       if (f?.type === "textarea" && parent?.type.name === "paragraph" && parent.childCount === 1) {
         dom.classList.add("chip-block");
         if (r.text) { dom.innerHTML = blocksHtml(expand([{ type: "paragraph", content: [{ type: "field", attrs: { key } }] }], d), d, live.url); return; }
-        if (!f.required) dom.dataset.gone = "";
       }
       if (r.text) dom.innerHTML = esc(r.text).replace(/\n/g, "<br>");
       else { dom.textContent = r.label; dom.dataset.empty = ""; }
@@ -75,19 +75,14 @@ export function extensions(live: Live) {
     addAttributes: () => ({
       id: { default: "" },
       alt: { default: "" },
-      size: { default: "full" },
+      size: { default: "full" }, width: { default: null }, ratio: { default: null }, focus: { default: null }, align: { default: null },
       caption: { default: "" },
     }),
-    parseHTML: () => [{ tag: "div[data-photo]", getAttrs: (e) => ({ id: e.dataset.photo, size: e.dataset.size || "full", caption: e.dataset.caption || "" }) }],
-    renderHTML: ({ node }) => ["div", { "data-photo": node.attrs.id, "data-size": node.attrs.size, "data-caption": node.attrs.caption }],
+    parseHTML: () => [{ tag: "div[data-photo]", getAttrs: (e) => { try { return cleanPhoto(JSON.parse(e.dataset.photo ?? "")); } catch { return false; } } }],
+    renderHTML: ({ node }) => ["div", { "data-photo": JSON.stringify(node.attrs) }],
     addNodeView: () => drawn("div", live, (dom, node) => {
-      const f = live.data.files[node.attrs.id];
-      const half = node.attrs.size === "half";
-      dom.className = "doc-photo";
-      if (half) dom.dataset.size = "half";
-      else delete dom.dataset.size;
-      const cap = typeof node.attrs.caption === "string" && node.attrs.caption.trim() ? `<span class="doc-photo-cap">${esc(node.attrs.caption.trim())}</span>` : "";
-      const html = f ? `<img src="${esc(live.url(f.path))}" alt="${esc(node.attrs.alt)}" width="${f.w}" height="${f.h}">${cap}` : "";
+      dom.classList.add("doc-photo");
+      const html = photoInside(node.attrs, live.data, live.url);
       if (dom.innerHTML !== html) dom.innerHTML = html;
     }),
   });
@@ -115,7 +110,23 @@ export function makeSignSpace(editor: Editor | null, before: Layout, after: Layo
   if (!has) editor.commands.insertContentAt(end, { type: "signatures", attrs: { align: "left" } });
 }
 
-export const pages = new PluginKey<{ breaks: Decoration[] }>("pages");
+type Trying = { pos: number; attrs: Record<string, unknown> } | null;
+export const pages = new PluginKey<{ breaks: Decoration[]; trying: Trying }>("pages");
+/** Set while a photograph is being resized, so the page shows it without the document changing yet. */
+export const tryPhoto = (view: EditorView, trying: Trying) => view.dispatch(view.state.tr.setMeta("tryPhoto", trying).setMeta("addToHistory", false));
+/** Every photograph on the page, where it is in the text and how big it stands. */
+export function photosIn(state: EditorState, d: DocumentData) {
+  const trying = pages.getState(state)?.trying, nodes: Node[] = [], at: number[] = [];
+  state.doc.forEach((n, pos) => { nodes.push({ type: n.type.name, attrs: trying?.pos === pos ? { ...n.attrs, ...trying.attrs } : n.attrs }); at.push(pos); });
+  return [...placePhotos(nodes, d)].map(([i, place]) => ({ pos: at[i], attrs: nodes[i].attrs!, file: d.files[String(nodes[i].attrs!.id)], place }));
+}
+/** Changes what photographs say about themselves, in one step, and leaves the one that is chosen chosen. */
+export function setPhotos(view: EditorView, list: { pos: number; attrs: Record<string, unknown> }[]) {
+  const tr = view.state.tr.setMeta("tryPhoto", null);
+  for (const p of list) for (const [k, v] of Object.entries(p.attrs)) tr.setNodeAttribute(p.pos, k, v);
+  view.dispatch(tr);
+  if (document.activeElement?.closest("aside")) view.focus(); // So Undo takes back this, and not the last answer typed.
+}
 /** Where the writer's signature goes, by the same rule as the PDF. */
 function mine(doc: PMNode, d: DocumentData): number | null {
   const content = { type: "doc" as const, content: (doc.toJSON().content ?? []) as Node[] };
@@ -129,14 +140,15 @@ function mine(doc: PMNode, d: DocumentData): number | null {
 function pageMarks(live: Live) {
   return Extension.create({
     name: "pages",
-    addProseMirrorPlugins: () => [new Plugin<{ breaks: Decoration[] }>({
+    addProseMirrorPlugins: () => [new Plugin<{ breaks: Decoration[]; trying: Trying }>({
       key: pages,
       state: {
-        init: () => ({ breaks: [] }),
+        init: () => ({ breaks: [], trying: null }),
         apply: (tr, old) => {
           const next = tr.getMeta(pages) as Decoration[] | undefined;
-          if (next) return { breaks: next };
-          return tr.docChanged ? { breaks: DecorationSet.create(tr.before, old.breaks).map(tr.mapping, tr.doc).find() } : old;
+          const asked = tr.getMeta("tryPhoto") as Trying | undefined, trying = asked !== undefined ? asked : tr.docChanged ? null : old.trying;
+          if (next) return { breaks: next, trying };
+          return tr.docChanged ? { breaks: DecorationSet.create(tr.before, old.breaks).map(tr.mapping, tr.doc).find(), trying } : { ...old, trying };
         },
       },
       props: {
@@ -150,11 +162,15 @@ function pageMarks(live: Live) {
             const sign = mineHtml(live.data.signed!.sender);
             list.push(Decoration.widget(at, () => { const t = document.createElement("template"); t.innerHTML = sign; return t.content.firstElementChild as HTMLElement; }, { side: -1, key: `mine${sign.length}`, ignoreSelection: true }));
           }
-          state.doc.forEach((p, at) => {
+          for (const p of photosIn(state, live.data)) list.push(Decoration.node(p.pos, p.pos + 1, { style: photoStyle(p.place) }));
+          const all = (state.doc.toJSON().content ?? []) as Node[], gone = leftOut(all, live.data);
+          state.doc.forEach((p, at, i) => {
+            if (gone.has(all[i])) return void list.push(Decoration.node(at, at + p.nodeSize, { class: "doc-gone" }));
+            if (gone.size && p.type.name === "table") p.forEach((r, off, k) => { if (gone.has(all[i].content![k])) list.push(Decoration.node(at + 1 + off, at + 1 + off + r.nodeSize, { class: "doc-gone" })); });
             if (p.type.name !== "paragraph" || !p.childCount) return;
             const nodes: (Node & { i: number })[] = [];
             const spots: [number, number][] = [];
-            p.forEach((n, off, i) => { nodes.push({ type: n.type.name, attrs: n.attrs, text: n.text, i }); spots.push([at + 1 + off, at + 1 + off + n.nodeSize]); });
+            p.forEach((n, off, k) => { nodes.push({ type: n.type.name, attrs: n.attrs, text: n.text, i: k }); spots.push([at + 1 + off, at + 1 + off + n.nodeSize]); });
             const kept = new Set(dropEmptyLines(nodes, live.data).map((n) => (n as { i?: number }).i));
             nodes.forEach((n, k) => {
               if (kept.has(n.i) || (n.type === "field" && !c.recipient && String(n.attrs?.key).startsWith("recipient."))) return;

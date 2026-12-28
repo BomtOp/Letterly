@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Copy, Download, Ellipsis, FileType2, Printer, Share, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { Pages } from "./page-view";
+import { useWarmPdf } from "./warm-pdf";
 import { HistoryPanel, type Version } from "../editor/history-panel";
 import { CopiesTable } from "../editor/copies";
 import { SignedCopies, type SignedCopy } from "./signed-copies";
@@ -27,6 +28,7 @@ export function Viewer({ id, data, links, status, can, owner, steps, events, ver
   id: string; data: DocumentData; links: Record<string, string>; status: Status; can: Abilities; owner: string; steps: Step[]; events: Event[]; versions: Version[]; mine: boolean; signs: { list: SignedCopy[]; canAdd: boolean };
 }) {
   const router = useRouter();
+  useWarmPdf(id);
   const canShare = useCanShare();
   const [note, setNote] = useState("");
   const [ask, setAsk] = useState<"back" | "issue" | "withdraw" | null>(null);

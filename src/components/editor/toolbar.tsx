@@ -2,20 +2,20 @@
 import { useRef } from "react";
 import { useEditorState, type Editor } from "@tiptap/react";
 import { NodeSelection } from "@tiptap/pm/state";
-import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, ChevronDown, Columns2, Columns3, Image as Photo, Italic, List, ListOrdered, Merge, Plus, Redo2, Rows3, Signature, Split, SquareDashed, Table as TableIcon, Trash2, Underline, Undo2, FileText } from "lucide-react";
+import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, ChevronDown, Columns3, Image as Photo, Italic, List, ListOrdered, Merge, Plus, Redo2, Rows3, Signature, Split, SquareDashed, Table as TableIcon, Trash2, Underline, Undo2, FileText } from "lucide-react";
 import { Tip } from "../ui/bits";
 import { Menu, MenuItem, MenuLine } from "../ui/menu";
 import { BUILT_IN } from "@/engine/fields";
 import type { TemplateField } from "@/engine/types";
 import { cn } from "@/lib/utils";
 
-const B = ({ label, on, children, ...p }: { label: string; on?: boolean } & React.ComponentProps<"button">) => (
+export const B = ({ label, on, children, ...p }: { label: string; on?: boolean } & React.ComponentProps<"button">) => (
   <Tip label={label}><button type="button" aria-label={label} aria-pressed={on} onMouseDown={(e) => e.preventDefault()} className={cn("grid size-8.5 shrink-0 place-items-center rounded-[9px] text-ink-soft transition-colors duration-75 hover:bg-sand-soft disabled:opacity-35 [&_svg]:size-[18px]", on && "bg-sand text-ink shadow-[inset_0_0_0_2px_var(--ink)] hover:bg-sand")} {...p}>{children}</button></Tip>
 );
-const Line = () => <span className="mx-1 h-5 w-px shrink-0 bg-line" />;
-const drop = "flex h-8.5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[9px] px-2.5 text-sm font-semibold hover:bg-sand-soft [&_svg]:size-4";
+export const Line = () => <span className="mx-1 h-5 w-px shrink-0 bg-line" />;
+export const drop = "flex h-8.5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[9px] px-2.5 text-sm font-semibold hover:bg-sand-soft [&_svg]:size-4";
 
-export function Toolbar({ editor, fields, onPhoto, onSign }: { editor: Editor | null; fields: TemplateField[]; onPhoto?: (files: File[]) => void; onSign?: () => void }) {
+export function Toolbar({ editor, fields, onPhoto, onSign, onAlign }: { /** Lines up the chosen photograph. */ onAlign?: (a: "left" | "center" | "right") => void; editor: Editor | null; fields: TemplateField[]; onPhoto?: (files: File[]) => void; onSign?: () => void }) {
   const file = useRef<HTMLInputElement>(null);
   const s = useEditorState({
     editor,
@@ -24,8 +24,6 @@ export function Toolbar({ editor, fields, onPhoto, onSign }: { editor: Editor | 
       ul: e.isActive("bulletList"), ol: e.isActive("orderedList"), table: e.isActive("table"), undo: e.can().undo(), redo: e.can().redo(),
       align: (["left", "center", "right"] as const).find((a) => e.isActive({ textAlign: a })) ?? "justify",
       block: e.state.selection instanceof NodeSelection && !e.state.selection.node.isInline ? e.state.selection.node.type.name : "", signs: e.getAttributes("signatures").align as string | undefined,
-      photoSize: (e.getAttributes("photo").size as string | undefined) ?? "full",
-      photoCaption: (e.getAttributes("photo").caption as string | undefined) ?? "",
       canMerge: e.can().mergeCells(),
       canSplit: e.can().splitCell(),
     },
@@ -43,7 +41,7 @@ export function Toolbar({ editor, fields, onPhoto, onSign }: { editor: Editor | 
       </Menu><Line />
       <B label="Bold" on={s.bold} onClick={() => c().toggleBold().run()}><Bold /></B><B label="Italic" on={s.italic} onClick={() => c().toggleItalic().run()}><Italic /></B><B label="Underline" on={s.underline} onClick={() => c().toggleUnderline().run()}><Underline /></B><Line />
       <Menu align="start" trigger={<button aria-label="Alignment" className={cn(drop, "px-2")}><Align className="!size-[18px]" /><ChevronDown /></button>}>
-        {([["left", "Left", AlignLeft], ["center", "Centre", AlignCenter], ["right", "Right", AlignRight], ["justify", "Justified", AlignJustify]] as const).map(([v, label, I]) => <MenuItem key={v} onSelect={() => (v === "justify" ? c().unsetTextAlign() : c().setTextAlign(v)).run()}><I />{label}</MenuItem>)}
+        {([["left", "Left", AlignLeft], ["center", "Centre", AlignCenter], ["right", "Right", AlignRight], ["justify", "Justified", AlignJustify]] as const).map(([v, label, I]) => <MenuItem key={v} onSelect={() => s.block === "photo" ? onAlign?.(v === "justify" ? "center" : v) : (v === "justify" ? c().unsetTextAlign() : c().setTextAlign(v)).run()}><I />{label}</MenuItem>)}
       </Menu>
       <B label="Bulleted list" on={s.ul} onClick={() => c().toggleBulletList().run()}><List /></B><B label="Numbered list" on={s.ol} onClick={() => c().toggleOrderedList().run()}><ListOrdered /></B><Line />
       <Menu align="start" trigger={<button className={drop}><Plus />Insert</button>}>
@@ -72,14 +70,10 @@ export function Toolbar({ editor, fields, onPhoto, onSign }: { editor: Editor | 
         <MenuLine />
         <MenuItem danger onSelect={() => c().deleteRow().run()}><Trash2 />Delete row</MenuItem><MenuItem danger onSelect={() => c().deleteColumn().run()}><Trash2 />Delete column</MenuItem><MenuItem danger onSelect={() => c().deleteTable().run()}><Trash2 />Delete table</MenuItem>
       </Menu></>}
-      {s.block === "photo" && <><Line />
-        <B label={s.photoSize === "half" ? "Make it full width" : "Half width, two side by side"} on={s.photoSize === "half"} onClick={() => c().updateAttributes("photo", { size: s.photoSize === "half" ? "full" : "half" }).run()}><Columns2 /></B>
-        <input aria-label="Caption" value={s.photoCaption} maxLength={200} placeholder="Write a caption" onChange={(e) => editor.commands.updateAttributes("photo", { caption: e.target.value })} className="ml-1 h-8.5 w-56 shrink-0 rounded-[9px] border-2 border-ink px-2.5 text-sm outline-none placeholder:text-mute focus:bg-sand-soft" />
-      </>}
       {s.block === "signatures" && <><Line /><Menu align="start" trigger={<button className={drop}><Signature />Place<ChevronDown /></button>}>
         {([["left", "On the left"], ["center", "In the centre"], ["right", "On the right"], ["spread", "Across the page"]] as const).map(([v, l]) => <MenuItem key={v} onSelect={() => c().updateAttributes("signatures", { align: v }).run()}>{l}</MenuItem>)}
       </Menu></>}
-      {s.block && <B label="Remove" onClick={() => c().deleteSelection().run()}><Trash2 /></B>}
+      {s.block && s.block !== "photo" && <B label="Remove" onClick={() => c().deleteSelection().run()}><Trash2 /></B>}
       <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={(e) => { onPhoto?.([...(e.target.files ?? [])]); e.target.value = ""; }} />
     </div>
   );

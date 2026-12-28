@@ -81,11 +81,22 @@ const pasteRows = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
   document.execCommand("insertText", false, `${before.trim() && !/\n\s*\n$/.test(before) ? "\n\n" : ""}${text}${after.trim() ? "\n\n" : ""}`);
 };
 
+/** Enter in a list starts the next item, and Enter on an empty one ends the list. */
+const carryOn = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+  const el = e.currentTarget, at = el.selectionStart;
+  if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || at !== el.selectionEnd) return;
+  const from = el.value.lastIndexOf("\n", at - 1) + 1, m = /^([-•]|(\d+)[.)]) (.*)$/.exec(el.value.slice(from, at));
+  if (!m) return;
+  e.preventDefault();
+  if (!m[3].trim()) { el.setSelectionRange(from, at); document.execCommand("insertText", false, "\n"); }
+  else document.execCommand("insertText", false, `\n${m[2] ? `${+m[2] + 1}. ` : `${m[1]} `}`);
+};
+
 export function FieldInput({ f, value, onChange, ai, bad }: { f: TemplateField; value: string; onChange: (v: string) => void; ai: boolean; bad?: boolean }) {
   return (
     <Field label={f.label} optional={!f.required} hint={f.type === "text" || f.type === "textarea" ? undefined : f.hint} error={bad ? "This is needed before you submit." : undefined}
       action={ai && f.type === "textarea" ? <Polish text={value} onDone={onChange} /> : undefined}>
-      {(p) => f.type === "textarea" ? <Textarea {...p} data-field={f.key} value={value} onChange={(e) => onChange(e.target.value)} onPaste={pasteRows} placeholder={f.hint} rows={4} maxLength={12000} className="field-sizing-content max-h-80" />
+      {(p) => f.type === "textarea" ? <Textarea {...p} data-field={f.key} value={value} onChange={(e) => onChange(e.target.value)} onPaste={pasteRows} onKeyDown={carryOn} placeholder={f.hint} rows={4} maxLength={12000} className="field-sizing-content max-h-80" />
         : f.type === "select" ? <Select {...p} value={value} onChange={onChange} none={f.required ? undefined : "Leave blank"} options={(f.options ?? []).map((o) => ({ value: o, label: o }))} />
           : <Input {...p} data-field={f.key} type={TYPES[f.type]} min={f.type === "number" ? 0 : undefined} value={value} onChange={(e) => onChange(e.target.value)} placeholder={f.hint} maxLength={500} />}
     </Field>

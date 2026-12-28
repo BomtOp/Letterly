@@ -4,12 +4,12 @@ import { pageSize } from "@/engine/layout";
 import { buildPages, findBreaks } from "@/engine/paginate";
 import { chromeHtml, docVars, flowHtml, pageSpec } from "@/engine/render";
 import type { DocumentData } from "@/engine/types";
-import { brandUrl } from "@/lib/assets";
+import { brandUrl, small } from "@/lib/assets";
 import { cn } from "@/lib/utils";
 
 export const MM = 96 / 25.4;
 export type Links = Record<string, string>;
-export const urlOf = (links: Links = {}) => (path: string) => links[path] ?? brandUrl(path);
+export const urlOf = (links: Links = {}, w: 640 | 1920 = 1920) => (path: string) => links[path] ?? small(brandUrl(path), w);
 
 /** Load the one typeface a document uses, if it isn't Times. */
 export async function loadFont(key: DocumentData["layout"]["font"]) {
@@ -24,7 +24,7 @@ export function Thumb({ data, links, className }: { data: DocumentData; links?: 
   const [scale, setScale] = useState(0);
   const { w, h } = pageSize(data.layout);
   const spec = pageSpec(data.layout);
-  const url = urlOf(links);
+  const url = urlOf(links, 640);
   useLayoutEffect(() => {
     const el = box.current!;
     const fit = () => setScale(el.clientWidth / (w * MM));

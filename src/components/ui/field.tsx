@@ -16,7 +16,7 @@ export function Field({ label, hint, error, optional, children, className, actio
   const id = useId();
   const under = error ?? hint;
   return (
-    <div className={cn("grid gap-1.5", className)}>
+    <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-1.5", className)}>
       <div className="flex min-h-5 items-center justify-between gap-2">
         <label htmlFor={id} className="text-sm font-bold">{label}{optional && <span className="font-normal text-mute"> (optional)</span>}</label>
         {action}

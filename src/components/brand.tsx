@@ -9,7 +9,7 @@ import { Button } from "./ui/button";
 import { Menu, MenuItem } from "./ui/menu";
 import type { DocumentData } from "@/engine/types";
 import { archiveAsset, clearBackground, makeCurrent } from "@/lib/actions/library";
-import { brandUrl } from "@/lib/assets";
+import { brandUrl, small } from "@/lib/assets";
 import type { Asset, College } from "@/lib/context";
 import { isOffice, type Role } from "@/lib/words";
 
@@ -17,7 +17,7 @@ const run = async (go: Promise<{ ok: boolean; error?: string }>, said: string) =
 const Tile = ({ a, title, inUse, onUpload, may, wide, current }: { a?: Asset; title: string; inUse?: boolean; onUpload?: () => void; may: boolean; wide?: boolean; current?: boolean }) => (
   <li className={wide ? "col-span-full" : ""}>
     <div className={`relative grid place-items-center rounded-[14px] ${a ? "" : "bg-sunk"} ${wide ? "min-h-30 bg-white p-5" : "aspect-[5/4] p-3"}`}>
-      {a ? <img src={brandUrl(a.path)} alt={`${title} logo`} loading="lazy" className={`object-contain ${wide ? "max-h-24 w-full" : "max-h-full max-w-full"}`} /> : may && onUpload ? <Button size="sm" onClick={onUpload}><Upload />Upload</Button> : <span className="text-sm text-mute">No logo yet</span>}
+      {a ? <img src={small(brandUrl(a.path), 640)} alt={`${title} logo`} loading="lazy" className={`object-contain ${wide ? "max-h-24 w-full" : "max-h-full max-w-full"}`} /> : may && onUpload ? <Button size="sm" onClick={onUpload}><Upload />Upload</Button> : <span className="text-sm text-mute">No logo yet</span>}
       {a && may && <div className="absolute right-1.5 top-1.5"><Menu trigger={<Button size="icon-sm" variant="ghost" aria-label={`More for ${title}`}><Ellipsis /></Button>}>
         {onUpload && <MenuItem onSelect={onUpload}><Upload />Replace</MenuItem>}
         {current && !inUse && <MenuItem onSelect={() => run(makeCurrent({ id: a.id }), "Now in use")}><Check />Use this one</MenuItem>}

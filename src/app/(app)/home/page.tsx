@@ -15,23 +15,18 @@ import { ago } from "@/lib/utils";
 import { isMember, isOffice, STATUSES, type Status } from "@/lib/words";
 
 export const metadata: Metadata = { title: "Home" };
-const FOR: Record<string, string[]> = {
-  member: ["club-letterhead", "event-permission", "college-letterhead", "club-letter"],
-  student: ["leave-letter", "on-duty-request", "bonafide-request", "permission-letter"], club_head: ["event-proposal", "event-permission", "sponsorship-request", "event-report"],
-  faculty: ["on-duty-request", "event-report", "meeting-notice", "department-letter"], hod: ["official-circular", "meeting-notice", "department-letter", "bonafide-certificate"],
-};
 
 export default async function Home() {
   const me = await requireMe();
   const s = await db();
-  const [c, templates, { data: mine }, { data: reviews }, { data: statuses }] = await Promise.all([
+  const [c, templates, { data: mine }, { data: reviews }, { data: statuses }, { data: used }] = await Promise.all([
     getCollege(), getTemplates(), s.from("documents").select("id, title, status, category, updated_at, ref_no, signed_copies(id)").eq("owner_id", me.id).order("updated_at", { ascending: false }).limit(6),
     s.rpc("my_reviews"), s.from("documents").select("status").eq("owner_id", me.id),
+    s.from("documents").select("template_id").eq("owner_id", me.id).order("created_at", { ascending: false }).limit(40),
   ]);
   const can = templates.filter((t) => t.allowed_roles.includes(me.role));
-  const { data: used } = await s.from("documents").select("template_id").eq("owner_id", me.id).order("created_at", { ascending: false }).limit(40);
   const recent = [...new Set((used ?? []).map((u) => u.template_id))].flatMap((id) => can.find((t) => t.id === id) ?? []);
-  const picks = [...new Set([...recent, ...(FOR[me.role] ?? FOR.hod).flatMap((slug) => can.find((t) => t.slug === slug) ?? []), ...can])].slice(0, 4);
+  const picks = [...new Set([...can.filter((t) => t.pinned), ...recent, ...can])].slice(0, 4);
   const count = (x: Status) => (statuses ?? []).filter((d) => d.status === x).length;
   const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" }).format(new Date()));
   const first = me.full_name.replace(/^(dr|prof|mr|mrs|ms|sri|smt)\.?\s+/i, "").split(" ")[0];

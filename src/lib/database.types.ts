@@ -361,14 +361,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "active": boolean,"club_id": string | null,"created_at": string,"department_id": string | null,"designation": string,"email": string,"full_name": string,"id": string,"phone": string,"role": Database["public"]['Enums']["app_role"],"roll_no": string,"signature_asset_id": string | null,"year_section": string
+                    "active": boolean,"club_id": string | null,"created_at": string,"department_id": string | null,"designation": string,"email": string,"full_name": string,"id": string,"phone": string,"role": Database["public"]['Enums']["app_role"],"roll_no": string,"signature_asset_id": string | null,"welcomed": boolean,"year_section": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"club_id"?: string | null,"created_at"?: string,"department_id"?: string | null,"designation"?: string,"email": string,"full_name"?: string,"id": string,"phone"?: string,"role"?: Database["public"]['Enums']["app_role"],"roll_no"?: string,"signature_asset_id"?: string | null,"year_section"?: string
+                    "active"?: boolean,"club_id"?: string | null,"created_at"?: string,"department_id"?: string | null,"designation"?: string,"email": string,"full_name"?: string,"id": string,"phone"?: string,"role"?: Database["public"]['Enums']["app_role"],"roll_no"?: string,"signature_asset_id"?: string | null,"welcomed"?: boolean,"year_section"?: string
                   }
                   Update: {
-                    "active"?: boolean,"club_id"?: string | null,"created_at"?: string,"department_id"?: string | null,"designation"?: string,"email"?: string,"full_name"?: string,"id"?: string,"phone"?: string,"role"?: Database["public"]['Enums']["app_role"],"roll_no"?: string,"signature_asset_id"?: string | null,"year_section"?: string
+                    "active"?: boolean,"club_id"?: string | null,"created_at"?: string,"department_id"?: string | null,"designation"?: string,"email"?: string,"full_name"?: string,"id"?: string,"phone"?: string,"role"?: Database["public"]['Enums']["app_role"],"roll_no"?: string,"signature_asset_id"?: string | null,"welcomed"?: boolean,"year_section"?: string
                   }
                   Relationships: [
                     {
@@ -419,14 +419,14 @@ isOneToOne: false
                   ]
                 },"templates": {
                   Row: {
-                    "allowed_roles": (Database["public"]['Enums']["app_role"])[],"archived": boolean,"category": Database["public"]['Enums']["doc_category"],"chain_id": string | null,"club_id": string | null,"collection": Database["public"]['Enums']["template_collection"],"content": NonNullable<Json>,"created_at": string,"created_by": string | null,"department_id": string | null,"description": string,"fields": NonNullable<Json>,"id": string,"layout": NonNullable<Json>,"letterhead_id": string | null,"name": string,"needs_recipient": boolean,"slug": string | null,"updated_at": string
+                    "allowed_roles": (Database["public"]['Enums']["app_role"])[],"archived": boolean,"category": Database["public"]['Enums']["doc_category"],"chain_id": string | null,"club_id": string | null,"collection": Database["public"]['Enums']["template_collection"],"content": NonNullable<Json>,"created_at": string,"created_by": string | null,"department_id": string | null,"description": string,"fields": NonNullable<Json>,"id": string,"layout": NonNullable<Json>,"letterhead_id": string | null,"name": string,"needs_recipient": boolean,"pinned": number | null,"slug": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "allowed_roles"?: (Database["public"]['Enums']["app_role"])[],"archived"?: boolean,"category": Database["public"]['Enums']["doc_category"],"chain_id"?: string | null,"club_id"?: string | null,"collection": Database["public"]['Enums']["template_collection"],"content": NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"department_id"?: string | null,"description"?: string,"fields"?: NonNullable<Json>,"id"?: string,"layout"?: NonNullable<Json>,"letterhead_id"?: string | null,"name": string,"needs_recipient"?: boolean,"slug"?: string | null,"updated_at"?: string
+                    "allowed_roles"?: (Database["public"]['Enums']["app_role"])[],"archived"?: boolean,"category": Database["public"]['Enums']["doc_category"],"chain_id"?: string | null,"club_id"?: string | null,"collection": Database["public"]['Enums']["template_collection"],"content": NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"department_id"?: string | null,"description"?: string,"fields"?: NonNullable<Json>,"id"?: string,"layout"?: NonNullable<Json>,"letterhead_id"?: string | null,"name": string,"needs_recipient"?: boolean,"pinned"?: number | null,"slug"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "allowed_roles"?: (Database["public"]['Enums']["app_role"])[],"archived"?: boolean,"category"?: Database["public"]['Enums']["doc_category"],"chain_id"?: string | null,"club_id"?: string | null,"collection"?: Database["public"]['Enums']["template_collection"],"content"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"department_id"?: string | null,"description"?: string,"fields"?: NonNullable<Json>,"id"?: string,"layout"?: NonNullable<Json>,"letterhead_id"?: string | null,"name"?: string,"needs_recipient"?: boolean,"slug"?: string | null,"updated_at"?: string
+                    "allowed_roles"?: (Database["public"]['Enums']["app_role"])[],"archived"?: boolean,"category"?: Database["public"]['Enums']["doc_category"],"chain_id"?: string | null,"club_id"?: string | null,"collection"?: Database["public"]['Enums']["template_collection"],"content"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"department_id"?: string | null,"description"?: string,"fields"?: NonNullable<Json>,"id"?: string,"layout"?: NonNullable<Json>,"letterhead_id"?: string | null,"name"?: string,"needs_recipient"?: boolean,"pinned"?: number | null,"slug"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {

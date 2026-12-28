@@ -103,7 +103,8 @@
 .ProseMirror-selectednode.chip, .chip.ProseMirror-selectednode { background: var(--chip); box-shadow: 0 0 0 1.5px var(--ink); }
 .ProseMirror { outline: none; }
 .ProseMirror .doc-signs, .ProseMirror .doc-photo { cursor: pointer; border-radius: 4px; }
-.ProseMirror .ProseMirror-selectednode.doc-signs, .ProseMirror .ProseMirror-selectednode.doc-photo { outline: 2px solid var(--ink); outline-offset: 4px; }
+.ProseMirror .doc-photo:hover:not(.ProseMirror-selectednode) img { outline: 2px solid var(--lead); }
+.ProseMirror .ProseMirror-selectednode.doc-signs { outline: 2px solid var(--ink); outline-offset: 4px; }
 .ProseMirror .doc-break { position: relative; }
 .ProseMirror .doc-break::after { content: ""; position: absolute; inset: -5px 0; border-top: 1.5px dashed var(--mute); top: 0; cursor: pointer; }
 .ProseMirror .doc-break::before { content: "Page break"; position: absolute; z-index: 1; left: 50%; top: 0; translate: -50% -50%; padding: 0 9px; background: #fff; border: 2px solid var(--ink); border-radius: 99px; color: var(--ink); font: 700 11px/17px var(--font-sans); white-space: nowrap; }
@@ -119,7 +120,6 @@
 .chip-block > :last-child { margin-bottom: 0 !important; }
 .ProseMirror p:has(.chip-block) > :is(.ProseMirror-separator, .ProseMirror-trailingBreak) { position: absolute !important; }
 .ProseMirror p:has(.chip-block) > .ProseMirror-trailingBreak { display: none; }
-.ProseMirror p:has(.chip-block[data-gone]) { display: none; }
 .ProseMirror .doc-gone { display: none; }
 .ProseMirror .signs-none { height: 0; color: var(--mute); font: 500 13px/1 var(--font-sans); }
 .ProseMirror tr.doc-spacer td { border: 0; padding: 0; }
@@ -134,6 +134,14 @@
 .tints > :nth-child(5n) { --tint: #fff; }
 
 /* The small people */
+/* Shown while a page is on its way. */
+.waiting { animation: arrive 200ms 120ms ease-out both; }
+#main > :not(.waiting) { animation: arrive 160ms ease-out; }
+.bone { background: color-mix(in srgb, var(--ink) 9%, transparent); animation: breathe 1.3s ease-in-out infinite alternate; }
+@keyframes arrive { from { opacity: 0; } }
+@keyframes breathe { to { opacity: 0.5; } }
+/* Cards further down aren't drawn until they are near. */
+.tints > * { content-visibility: auto; contain-intrinsic-size: auto 260px; overflow-clip-margin: 12px; }
 .fig-eyes { transform-origin: 50px 50px; animation: blink 4.6s infinite; }
 @keyframes blink { 0%, 95%, 100% { transform: none; } 97.5% { transform: scaleY(0.1); } }
 .fig-wave { transform-origin: 67px 82px; animation: wave 1.5s 350ms var(--ease-out-quick) both; }

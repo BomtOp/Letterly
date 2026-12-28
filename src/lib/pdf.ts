@@ -30,6 +30,9 @@ async function newPage(): Promise<Page> {
   }
 }
 
+/** Start the browser ahead of time. It is most of the wait for a first PDF. */
+export async function warmUp(): Promise<void> { await (await newPage()).close(); }
+
 export async function htmlToPdf(html: string, size: { w: number; h: number }): Promise<Buffer> {
   const page = await newPage();
   try {

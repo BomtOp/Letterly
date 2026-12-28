@@ -16,6 +16,7 @@ export function findBreaks(flow: HTMLElement, spec: PageSpec): Break[] {
   const collect = (el: Element) => {
     for (const c of Array.from(el.children) as HTMLElement[]) {
       if (c.classList.contains(SKIP) || c.classList.contains(SPACER)) continue;
+      if (!c.getClientRects().length) continue; // Hidden: it has no place on the page, and would be measured from the wrong corner.
       const wrap = c.classList.contains("tableWrapper");
       const answer = c.tagName === "P" ? c.querySelector(":scope > .chip-block, :scope > * > .chip-block") : null; // A long answer in the editor.
       if (answer) collect(answer);
@@ -71,7 +72,10 @@ export function findBreaks(flow: HTMLElement, spec: PageSpec): Break[] {
       if (top <= start + 1) break; // Taller than a whole page and can't be split: let it run.
       // A heading stays with what it introduces.
       let j = i;
-      while (j > 0 && /^H[12]$/.test(units[j - 1].tagName) && box(units[j - 1]).top > start + 1) j--;
+      // Photographs side by side move together.
+      while (j > 0 && u.classList.contains("doc-photo") && units[j - 1].classList.contains("doc-photo") && Math.abs(box(units[j - 1]).top - top) < 1) j--;
+      const leads = (a: HTMLElement, b: HTMLElement) => /^H[12]$/.test(a.tagName) || (a.tagName === "TR" && b.tagName === "TR" && a.parentElement === b.parentElement && a.firstElementChild?.tagName === "TH" && (j < 2 || units[j - 2].parentElement !== a.parentElement));
+      while (j > 0 && leads(units[j - 1], units[j]) && box(units[j - 1]).top > start + 1) j--;
       const y = box(units[j]).top;
       breaks.push({ unit: units[j], y });
       start = y;
@@ -105,6 +109,13 @@ export function buildPages(root: HTMLElement, flowMarkup: string, chrome: string
       let cut: Element | null = part.lastElementChild;
       while (cut && !/^(P)$/.test(cut.tagName)) cut = cut.lastElementChild;
       cut?.classList.add(getComputedStyle(b.unit).textAlign === "justify" ? "cut" : "cut-left");
+    }
+    // A table carried over keeps its column widths, and leaves nothing behind if none of its rows stayed.
+    const table = b.unit.closest("table"), kept = table ? part.querySelectorAll("table") : null, above = kept?.[kept.length - 1];
+    if (table && above && b.unit.tagName === "TR") {
+      const cols = above.querySelector("colgroup");
+      if (cols && !table.querySelector("colgroup")) table.prepend(cols.cloneNode(true));
+      if (!above.querySelector("tr")) above.remove();
     }
     if (list && flow.contains(list)) {
       const lists = part.querySelectorAll("ol");

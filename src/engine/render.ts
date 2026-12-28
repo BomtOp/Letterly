@@ -1,6 +1,7 @@
 import { FONTS, pageSize, placeMarks, textHeight, textTop } from "./layout";
 import { resolveField } from "./fields";
 import { parseMarkup } from "./markup";
+import { caption, photoStyle, placePhotos } from "./photos";
 import type { DocumentData, Layout, Node } from "./types";
 
 export type AssetUrl = (path: string) => string;
@@ -68,15 +69,44 @@ export function dropEmptyLines(nodes: Node[], d: DocumentData): Node[] {
   return kept.flatMap((line, i) => (i ? [{ type: "hardBreak" }, ...line] : line));
 }
 
+/** True when every blank in here is a question that may be skipped, and was. */
+function skipped(n: Node, d: DocumentData): boolean {
+  let some = false, all = true;
+  const walk = (x: Node) => {
+    if (x.type === "field") {
+      const f = d.fields.find((y) => y.key === x.attrs?.key);
+      if (f) { some = true; if (f.required || (d.values[f.key] ?? "").trim()) all = false; }
+    }
+    x.content?.forEach(walk);
+  };
+  walk(n);
+  return some && all;
+}
+/** What the page leaves out because nobody answered it: the sentence or table row, and a heading with nothing left under it. */
+export function leftOut(nodes: Node[], d: DocumentData): Set<Node> {
+  const out = new Set<Node>();
+  nodes.forEach((n, i) => {
+    if (n.type === "table") { n.content?.forEach((r) => { if (skipped(r, d)) out.add(r); }); return; }
+    if (n.type !== "paragraph" || !skipped(n, d)) return;
+    out.add(n);
+    const after = nodes[i + 1], head = nodes[i - 1];
+    const leads = head?.type === "heading" && head.content?.at(-1)?.text?.trimEnd().endsWith(":"); // "The students are:" says nothing alone.
+    if (head?.type === "heading" && (leads || !after || ["heading", "table", "horizontalRule", "pageBreak", "signatures"].includes(after.type))) out.add(head);
+  });
+  return out;
+}
+
 /** A paragraph holding one long answer becomes as many paragraphs and lists as the writer typed. */
 export function expand(nodes: Node[], d: DocumentData): Node[] {
+  const gone = leftOut(nodes, d);
   return nodes.flatMap((n) => {
+    if (gone.has(n)) return [];
+    if (n.type === "table" && n.content?.some((r) => gone.has(r))) { const content = n.content.filter((r) => !gone.has(r)); return content.length ? [{ ...n, content }] : []; }
     const only = n.type === "paragraph" && n.content?.length === 1 && n.content[0].type === "field" ? n.content[0] : null;
     const f = only && d.fields.find((x) => x.key === only.attrs?.key && x.type === "textarea");
     if (!f) return [n];
     const value = (d.values[f.key] ?? "").trim();
-    // An optional answer left empty takes no room. A required one shows as a blank to fill in by hand.
-    if (!value) return f.required ? [n] : [];
+    if (!value) return [n]; // A blank to fill in by hand.
     return parseMarkup(value.replace(/\{\{|\}\}/g, ""), [], true).content.filter((b) => ["paragraph", "bulletList", "orderedList", "heading", "table"].includes(b.type));
   });
 }
@@ -125,13 +155,6 @@ function render(n: Node, d: DocumentData, url: AssetUrl): string {
     case "horizontalRule": return "<hr>";
     case "pageBreak": return `<div class="doc-break"></div>`;
     case "signatures": return signaturesHtml(d, String(n.attrs?.align ?? "left"));
-    case "photo": {
-      const f = d.files[String(n.attrs?.id)];
-      if (!f) return "";
-      const half = n.attrs?.size === "half" ? ` data-size="half"` : "";
-      const cap = typeof n.attrs?.caption === "string" && n.attrs.caption.trim() ? `<span class="doc-photo-cap">${esc(n.attrs.caption.trim())}</span>` : "";
-      return `<div class="doc-photo"${half}><img src="${esc(url(f.path))}" alt="${esc(n.attrs?.alt)}" width="${f.w}" height="${f.h}">${cap}</div>`;
-    }
     default: return "";
   }
 }
@@ -181,8 +204,15 @@ export function marksSpace(l: Layout, d: Pick<DocumentData, "context">): string 
 /** Some blocks on their own, for the editor. */
 export const blocksHtml = (nodes: Node[], d: DocumentData, url: AssetUrl) => nodes.map((n) => render(n, d, url)).join("");
 
-export const flowHtml = (d: DocumentData, url: AssetUrl) =>
-  marksSpace(d.layout, d) + expand(d.content.content ?? [], d).map((n) => render(n, d, url)).join("");
+/** The picture and its caption. Its size comes from the row it stands in. */
+export function photoInside(a: Record<string, unknown> | undefined, d: Pick<DocumentData, "files">, url: AssetUrl): string {
+  const f = d.files[String(a?.id)], cap = caption(a);
+  return f ? `<img src="${esc(url(f.path))}" alt="${esc(a?.alt)}">${cap ? `<span class="doc-photo-cap">${esc(cap)}</span>` : ""}` : "";
+}
+export function flowHtml(d: DocumentData, url: AssetUrl): string {
+  const nodes = expand(d.content.content ?? [], d), photos = placePhotos(nodes, d);
+  return marksSpace(d.layout, d) + nodes.map((n, i) => { const p = photos.get(i); return p ? `<div class="doc-photo" style="${photoStyle(p)}">${photoInside(n.attrs, d, url)}</div>` : render(n, d, url); }).join("");
+}
 
 /** Everything on a page that isn't the text: letterhead, border, watermark and footer. */
 export function chromeHtml(l: Layout, d: Pick<DocumentData, "context" | "watermark">, url: AssetUrl, page: number, pages: number): string {

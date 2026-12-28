@@ -10,6 +10,16 @@ export type College = {
 };
 export const assetRef = (a: Asset | undefined): AssetRef | null => (a ? { id: a.id, name: a.name, path: a.path, w: a.width, h: a.height } : null);
 
+const shelves = new WeakMap<Asset[], NonNullable<Context["assets"]>>();
+/** Every logo by its id. The same object each time, so a page of many templates sends it once. */
+function byId(assets: Asset[]) {
+  const had = shelves.get(assets);
+  if (had) return had;
+  const made = Object.fromEntries(assets.map((a) => [a.id, assetRef(a)]));
+  shelves.set(assets, made);
+  return made;
+}
+
 /** The same answer the database gives when a document is saved (build_context), worked out early so the page never waits. */
 export function contextFor(c: College, me: Profile, layout: Layout, pick: { department_id?: string | null; club_id?: string | null; club2_id?: string | null; recipient?: Person | null; recipient_to?: string; people?: Person[] }): Context {
   const asset = (id: string | null | undefined) => assetRef(c.assets.find((a) => a.id === id));
@@ -32,6 +42,6 @@ export function contextFor(c: College, me: Profile, layout: Layout, pick: { depa
       const p = pick.people?.find((x) => x.id === s.person_id);
       return p ? [{ person_id: p.id, name: p.name, line: p.designation }] : [];
     }),
-    assets: Object.fromEntries(c.assets.map((a) => [a.id, assetRef(a)])),
+    assets: byId(c.assets),
   };
 }
