@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { useInView, useMotionValueEvent, useScroll } from "motion/react";
 import { Thumb } from "../doc/page-view";
+import { MakerBand } from "./maker";
 import { Figure } from "../figure";
 import { Squiggle } from "../squiggle";
 import { StatusTag } from "../status";
@@ -10,6 +11,7 @@ import { Button } from "../ui/button";
 import { Field, Input } from "../ui/field";
 import { parseMarkup } from "@/engine/markup";
 import type { Context, DocumentData, Layout, TemplateField } from "@/engine/types";
+import type { Maker } from "@/lib/maker";
 import { cn } from "@/lib/utils";
 
 const FIELDS: TemplateField[] = [{ key: "event", label: "What are you planning?", type: "text", required: true }, { key: "venue", label: "Where?", type: "text", required: true }, { key: "on", label: "Which day?", type: "date", required: true }];
@@ -45,7 +47,7 @@ const STEPS = [
   { title: "Signed, and ready to print.", text: "Send it for approval here, or print it and have it signed by hand." },
 ];
 
-export function Front({ college, context, layout, date, shelf, door }: { college: string; context: Context; layout: Layout; date: string; shelf: { name: string; data: DocumentData }[]; door: { href: string; label: string } }) {
+export function Front({ college, context, layout, date, shelf, maker, door }: { college: string; context: Context; layout: Layout; date: string; shelf: { name: string; data: DocumentData }[]; maker: Maker | null; door: { href: string; label: string } }) {
   const soon = new Date(Date.parse(date) + 14 * 864e5).toISOString().slice(0, 10);
   const [v, setV] = useState({ event: "Code Sprint", venue: "Seminar Hall 2", on: soon });
   const letter = useMemo(() => (values: typeof v, signed: boolean): DocumentData => ({
@@ -60,13 +62,15 @@ export function Front({ college, context, layout, date, shelf, door }: { college
         <Squiggle className="mt-5 w-32 text-trouble sm:w-44" />
         <div className="mt-6 grid justify-items-start gap-7">
           <p className="max-w-[40ch] text-[clamp(1.125rem,1.7vw,1.375rem)] font-medium leading-snug text-mute">Letters, permissions and event reports{college && ` for ${college}`}, on the official letterhead and ready to sign.</p>
-          <Button asChild variant="lead" size="lg"><Link href={door.href}>{door.label}</Link></Button>
+          <div className="flex flex-wrap items-center gap-x-7 gap-y-5"><Button asChild variant="lead" size="lg"><Link href={door.href}>{door.label}</Link></Button>
+            {maker && <a href="#maker" className="tape !rotate-2 !bg-ready !text-[clamp(1.25rem,2vw,1.6rem)] transition-transform duration-200 ease-out-quick hover:!-rotate-1 hover:scale-105">Built by {maker.name}</a>}</div>
         </div>
       </section>
 
       <div aria-hidden className="mx-auto -mb-1 mt-12 flex max-w-[1180px] items-end justify-around px-3 lg:-mt-32 lg:justify-end lg:gap-9 lg:px-12">
         <Figure who="club" className="w-[20vw] max-w-27" /><Figure who="student" holding className="w-[20vw] max-w-27" /><Figure who="hod" className="w-[20vw] max-w-27" /><Figure who="principal" wave className="w-[20vw] max-w-27" />
       </div>
+      {maker && <MakerBand maker={maker} />}
       <div className="overflow-hidden border-y-[3px] border-ink bg-lead">
         <section className="grid grid-cols-[minmax(0,1fr)] items-start gap-9 pt-10 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-16 lg:pt-20">
           <div className="panel grid gap-4 p-6 lg:sticky lg:top-28">

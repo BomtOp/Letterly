@@ -1,13 +1,16 @@
 import Link from "next/link";
 import { Wordmark } from "@/components/wordmark";
+import { MadeBy } from "@/components/made-by";
+import { getMaker } from "@/lib/maker";
 import { Figure } from "@/components/figure";
 
-export default function AuthLayout({ children }: { children: React.ReactNode }) {
+export default async function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <main className="flex flex-col px-6 py-7 sm:px-12">
         <Link href="/" className="w-fit rounded-md"><Wordmark /></Link>
         <div className="my-auto w-full max-w-[380px] self-center py-12">{children}</div>
+        <MadeBy maker={await getMaker()} />
       </main>
       <aside aria-hidden className="halftone relative hidden place-items-center overflow-hidden border-l-[3px] border-ink bg-sand lg:grid">
         <div className="absolute inset-x-0 bottom-0 h-[24%] border-t-[3px] border-ink bg-lead" />

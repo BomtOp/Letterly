@@ -3,11 +3,13 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Files, House, Landmark, LayoutTemplate, LogOut, Menu as MenuIcon, PenLine, Settings, Shapes, Stamp, UserRound } from "lucide-react";
+import { MadeBy } from "./made-by";
 import { WarmLink } from "./warm-link";
 import { Wordmark } from "./wordmark";
 import { Button } from "./ui/button";
 import { Avatar } from "./ui/bits";
 import { Menu, MenuItem, MenuLine } from "./ui/menu";
+import type { Maker } from "@/lib/maker";
 import { signOut } from "@/lib/actions/account";
 import { cn } from "@/lib/utils";
 import { ROLES, isMember, isOffice, type Role } from "@/lib/words";
@@ -24,7 +26,7 @@ const LINKS = [
 type Who = { name: string; role: Role };
 const Count = ({ n }: { n: number }) => n ? <span className="tnum ml-auto grid h-5 min-w-5 place-items-center rounded-full border-2 border-ink bg-trouble px-1 text-xs font-extrabold text-ink" aria-label={`${n} waiting for you`}>{n > 99 ? "99+" : n}</span> : null;
 
-export function Shell({ me, waiting, college, children }: { me: Who; waiting: number; college: string; children: React.ReactNode }) {
+export function Shell({ me, waiting, college, maker, children }: { me: Who; waiting: number; college: string; maker: Maker | null; children: React.ReactNode }) {
   const path = usePathname(), router = useRouter();
   // A page fetched early can be older than a letter that was just being written.
   useEffect(() => { const again = () => router.refresh(); addEventListener("letter-saved", again); return () => removeEventListener("letter-saved", again); }, [router]);
@@ -67,7 +69,7 @@ export function Shell({ me, waiting, college, children }: { me: Who; waiting: nu
         </Menu>
       </header>
 
-      <main id="main" className="mx-auto w-full max-w-[1120px] px-5 pb-32 pt-8 sm:px-8 lg:pb-20 lg:pt-11">{children}</main>
+      <main id="main" className="mx-auto w-full max-w-[1120px] px-5 pb-32 pt-8 sm:px-8 lg:pb-20 lg:pt-11">{children}<MadeBy maker={maker} className="mx-auto mt-16 justify-center text-center" /></main>
 
       <nav aria-label="Main" className="panel fixed inset-x-3 bottom-[max(0.9rem,env(safe-area-inset-bottom))] z-30 grid grid-cols-5 gap-0.5 p-1.5 lg:hidden">
         {[links[0], links[1], null, links[2], links[3]].map((l) => l ? (
