@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useWarmPdf } from "../doc/warm-pdf";
 import { WarmLink } from "../warm-link";
-import { ArrowLeft, ArrowRight, BookmarkPlus, Check, ChevronDown, CloudOff, Download, Ellipsis, Eye, History, ImagePlus, LayoutGrid, Link2, LoaderCircle, PanelsTopLeft, Printer, Send, Share, Sparkles, SpellCheck, TextCursorInput, Trash2, TriangleAlert, FileText, FileType2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, CloudOff, Download, Ellipsis, Eye, History, ImagePlus, LayoutGrid, Link2, Link2Off, LoaderCircle, PanelsTopLeft, Printer, Send, Share, Sparkles, SpellCheck, TextCursorInput, Trash2, TriangleAlert, FileText, FileType2 } from "lucide-react";
 import { toast } from "sonner";
 import { NodeSelection } from "@tiptap/pm/state";
 import { useCanvas } from "./canvas";
@@ -29,11 +29,10 @@ import { addMark, mergeLayout } from "@/engine/layout";
 import { copyFields, copyValues } from "@/engine/copies";
 import { asked, missing, resolveField, spoken, unnamed } from "@/engine/fields";
 import { nextSpots, photoSize, spotOf, textWidth } from "@/engine/photos";
-import { fieldKeys, parseMarkup } from "@/engine/markup";
+import { fieldKeys } from "@/engine/markup";
 import { preflightCheck } from "@/engine/preflight";
 import { autoArrangePhotos } from "@/engine/collage";
-import { clearOfflineDraft, saveOfflineDraft } from "@/lib/offline";
-import { loadSnippets } from "./snippets";
+import { clearOfflineDraft, loadOfflineDraft, saveOfflineDraft } from "@/lib/offline";
 import type { Copies, DocContent, DocumentData, Layout, TemplateField, Values } from "@/engine/types";
 import { fetchFile, sharePdf, useCanShare } from "@/lib/share";
 import { shrink } from "@/lib/shrink";
@@ -43,14 +42,14 @@ import { cn } from "@/lib/utils";
 import { isMember, isOffice } from "@/lib/words";
 
 type Props = {
-  id: string; initial: DocumentData; signature?: string; links: Record<string, string>; college: College; people: Person[]; photos: Record<string, string>; me: Profile; ai: boolean; needsRecipient: boolean; canDelete: boolean;
+  id: string; /** When it was last saved. */ savedAt: string; initial: DocumentData; signature?: string; links: Record<string, string>; college: College; people: Person[]; photos: Record<string, string>; me: Profile; ai: boolean; needsRecipient: boolean; canDelete: boolean;
   start: { recipient_id: string | null; recipient_to: string; club_id: string | null; club2_id: string | null; department_id: string | null; letterhead_id: string | null }; versions: Version[]; signs: { list: SignedCopy[]; canAdd: boolean }; changes?: { who: string; text: string }; unstaffed?: string | null;
 };
 type Patch = Omit<Parameters<typeof saveDocument>[0], "id">;
 const TABS = [{ id: "fill", label: "Fill in", icon: TextCursorInput }, { id: "page", label: "Page", icon: FileText }, { id: "write", label: "AI help", icon: Sparkles }, { id: "layout", label: "Layout", icon: PanelsTopLeft }, { id: "history", label: "History", icon: History }] as const;
 type Tab = (typeof TABS)[number]["id"];
 
-export function DocumentEditor({ id, initial, signature, links: firstLinks, college, people, photos, me, ai, needsRecipient, canDelete, start, versions, signs, changes, unstaffed }: Props) {
+export function DocumentEditor({ id, savedAt, initial, signature, links: firstLinks, college, people, photos, me, ai, needsRecipient, canDelete, start, versions, signs, changes, unstaffed }: Props) {
   const router = useRouter();
   const [title, setTitle] = useState(initial.title);
   const [content, setContent] = useState<DocContent>(initial.content);
@@ -96,9 +95,9 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
         return true;
       }
       patch.current = { ...sending, ...patch.current };
-      setState("failed"); toast.error(r.error, { id: "save" });
+      setState("failed"); void saveOfflineDraft(id, patch.current); toast.error(r.error, { id: "save" });
       return false;
-    }, () => { patch.current = { ...sending, ...patch.current }; setState("failed"); return false; });
+    }, () => { patch.current = { ...sending, ...patch.current }; setState("failed"); void saveOfflineDraft(id, patch.current); return false; });
     const sent = going.current;
     const ok = await sent;
     if (going.current === sent) going.current = null;
@@ -106,11 +105,18 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
   }, [id]);
   const change = useCallback((p: Patch) => {
     patch.current = { ...patch.current, ...p };
-    void saveOfflineDraft(id, patch.current as Record<string, unknown>);
     setState("saving");
     clearTimeout(timer.current);
     timer.current = setTimeout(() => void flush(), 800);
-  }, [flush, id]);
+  }, [flush]);
+  // Changes that never reached the server the last time this was open here.
+  useEffect(() => {
+    void loadOfflineDraft(id).then((kept) => {
+      if (!kept) return;
+      if (kept.at < Date.parse(savedAt)) return void clearOfflineDraft(id); // It has been saved from somewhere else since.
+      toast("Changes you made here last time weren't saved.", { id: "kept", duration: Infinity, action: { label: "Put them back", onClick: () => void saveDocument({ ...(kept.patch as Patch), id }).then(async (r) => { if (!r.ok) return void toast.error(r.error); await clearOfflineDraft(id); location.reload(); }) }, cancel: { label: "Discard", onClick: () => void clearOfflineDraft(id) } });
+    });
+  }, [id, savedAt]);
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => { if (Object.keys(patch.current).length || going.current) { void flush(); e.preventDefault(); } };
     const back = () => void flush();
@@ -254,30 +260,26 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
         <span role="status" className="hidden items-center gap-1.5 text-sm text-mute sm:flex">{saved}</span>
         <div className="ml-auto flex items-center gap-2">
           <ThemeButton className="max-sm:hidden" /><Menu trigger={<Button variant="ghost" size="icon" aria-label="More" busy={busy === "docx" || busy === "print"}>{busy === "docx" || busy === "print" ? null : <Ellipsis />}</Button>}>
-            <MenuItem onSelect={() => setProofMode((v) => !v)}><Eye />{proofMode ? "Exit print proof" : "Print proof mode"}</MenuItem>
+            <MenuItem onSelect={() => setProofMode((v) => !v)}><Eye />{proofMode ? "Show the blanks again" : "See it as it prints"}</MenuItem>
             <MenuItem onSelect={async () => {
               if (!(await flush())) return;
               const r = await fetch(`/api/documents/${id}/proof`, { method: "POST" });
               const j = await r.json().catch(() => null);
               if (!r.ok || !j?.url) { toast.error(j?.error || "Couldn't create proof link."); return; }
-              await navigator.clipboard?.writeText(j.url).catch(() => {});
-              toast("Read-only proof link copied (valid 7 days)");
-            }}><Link2 />Copy read-only proof link</MenuItem>
+              const copied = await navigator.clipboard.writeText(j.url).then(() => true, () => false);
+              toast(copied ? "Link copied. Anyone who has it can read this letter for up to 7 days." : j.url, copied ? undefined : { duration: 20000 });
+            }}><Link2 />Copy a link to read it</MenuItem>
+            <MenuItem onSelect={async () => {
+              const r = await fetch(`/api/documents/${id}/proof`, { method: "DELETE" });
+              if (!r.ok) { toast.error("The link couldn't be turned off. Try again."); return; }
+              toast((await r.json()).off ? "The link is off. Nobody can read this letter with it now." : "This letter has no link to turn off.");
+            }}><Link2Off />Turn the link off</MenuItem>
             {Object.keys(files).length > 1 && <MenuItem onSelect={() => {
               if (!editor) return;
               const arranged = autoArrangePhotos(content, files);
               editor.commands.setContent(arranged, { emitUpdate: true });
               toast("Arranged photos into a clean layout");
             }}><LayoutGrid />Auto-arrange photos</MenuItem>}
-            <MenuLine />
-            {loadSnippets().slice(0, 4).map((s) => (
-              <MenuItem key={s.id} onSelect={() => {
-                if (!editor) return;
-                const nodes = parseMarkup(s.body, initial.fields, true).content;
-                editor.chain().focus().insertContent(nodes).run();
-                toast(`Inserted "${s.title}"`);
-              }}><BookmarkPlus />{s.title}</MenuItem>
-            ))}
             <MenuLine />
             {canShare && <MenuItem onSelect={async () => { if (await flush()) await sharePdf(id); }}><Share />Share the PDF</MenuItem>}
             <MenuItem onSelect={() => tryDownload("print")}><Printer />Open to print</MenuItem>

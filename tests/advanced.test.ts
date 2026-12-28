@@ -6,8 +6,11 @@ import { autoArrangePhotos } from "@/engine/collage";
 import { qrSvg } from "@/engine/qr";
 import { mergeLayout } from "@/engine/layout";
 import { parseMarkup } from "@/engine/markup";
+import { sealed, sealId, sealOf } from "@/lib/proof";
 import type { DocumentData } from "@/engine/types";
 
+process.env.SUPABASE_SECRET_KEY ||= "only for tests";
+const ID = "0f8fad5b-d9cb-469f-a165-70867728950e";
 const sampleDoc = (body: string, extra?: Partial<DocumentData>): DocumentData => ({
   title: "Test",
   content: parseMarkup(body, [], true),
@@ -79,10 +82,24 @@ describe("advanced features", () => {
     expect(out.content[2].attrs?.size).toBe("full");
   });
 
-  it("qrSvg generates valid offline SVG markup", () => {
-    const svg = qrSvg("https://letterly-five-tawny.vercel.app/verify/SMEC%2FCSE%2F2026%2F001");
-    expect(svg.startsWith("<svg ")).toBe(true);
-    expect(svg.endsWith("</svg>")).toBe(true);
-    expect(svg).toContain("<path d=");
+  it("autoArrangePhotos lets go of a size or place set by hand, which would win over the layout", () => {
+    const files = { a: { path: "a", w: 600, h: 900 }, b: { path: "b", w: 600, h: 900 } };
+    const out = autoArrangePhotos({ type: "doc", content: ["a", "b"].map((id) => ({ type: "photo", attrs: { id, alt: "", width: 72, at: { page: 1, x: 5, y: 5, z: 0 } } })) }, files);
+    expect(out.content.map((n) => n.attrs)).toEqual([{ id: "a", alt: "", size: "half" }, { id: "b", alt: "", size: "half" }]);
+  });
+
+  it("puts a whole seal address in the QR code, and refuses one too long to fit", () => {
+    const url = `https://letterly-five-tawny.vercel.app/verify/${sealOf(ID, "SMEC/CSE/2026/0001")}`;
+    expect(url.length).toBeLessThan(107);
+    expect(qrSvg(url)).toMatch(/^<svg .*<path d=.*<\/svg>$/);
+    expect(() => qrSvg("x".repeat(135))).toThrow();
+  });
+  it("only accepts seals letterly made, for that letter and number", () => {
+    const code = sealOf(ID, "A/1");
+    expect(sealId(code)).toBe(ID);
+    expect(sealed(code, ID, "A/1")).toBe(true);
+    expect(sealed(code, ID, "A/2")).toBe(false);
+    expect(sealed(`${code.slice(0, 30)}${code[30] === "A" ? "B" : "A"}${code.slice(31)}`, ID, "A/1")).toBe(false);
+    for (const bad of ["", "A/1", "A%2F1", code.slice(1), `${code}A`]) expect(sealId(bad)).toBeNull();
   });
 });

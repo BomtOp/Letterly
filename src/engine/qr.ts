@@ -48,7 +48,8 @@ const VERSIONS: [number, number, number, number, number[]][] = [
 
 export function qrSvg(text: string): string {
   const bytes = new TextEncoder().encode(text);
-  const v = VERSIONS.find(([, , cap]) => bytes.length + 2 <= cap) ?? VERSIONS[VERSIONS.length - 1];
+  const v = VERSIONS.find(([, , cap]) => bytes.length + 2 <= cap);
+  if (!v) throw new Error("Too long for a QR code"); // Cut short, it would scan as a wrong address.
   const [, size, dataCap, ecLen, align] = v;
 
   const bits: number[] = [];

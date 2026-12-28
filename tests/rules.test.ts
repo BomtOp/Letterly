@@ -216,6 +216,16 @@ describe.skipIf(!local)("who may do what", () => {
     expect((await as.student.from("memories").select("fact")).data).toEqual([{ fact: "Likes short letters." }]);
     ok(await as.student.from("memories").delete().eq("id", mine).select("id"));
   });
+  it("lets only the writer share a link to a letter, and turn it off", async () => {
+    const id = ok(await as.student.from("documents").insert({ template_id: template, title: "Shared", content: { type: "doc", content: [] } } as never).select("id").single())!.id;
+    for (const who of ["mate", "hod", "root"]) expect((await as[who].from("proof_links").insert({ document_id: id })).error).not.toBeNull();
+    const { key } = ok(await as.student.from("proof_links").insert({ document_id: id }).select("key").single())!;
+    expect(key).toMatch(/^[0-9a-f]{32}$/);
+    expect((await as.student.from("proof_links").update({ expires_at: "2099-01-01" }).eq("document_id", id)).error).not.toBeNull();
+    for (const who of ["mate", "hod", "root"]) { expect((await as[who].from("proof_links").select("key")).data).toEqual([]); await as[who].from("proof_links").delete().eq("document_id", id); }
+    ok(await as.student.from("proof_links").delete().eq("document_id", id).select("key"));
+    expect((await admin.from("proof_links").select("key").eq("document_id", id)).data).toEqual([]);
+  });
   it("shuts out a closed account straight away", async () => {
     expect((await as.boss.from("documents").select("id")).data).toEqual([]);
   });

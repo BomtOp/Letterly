@@ -1,29 +1,17 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { env } from "./env";
 
-const SECRET = () => process.env.SUPABASE_SECRET_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "letterly-proof-dev";
+const sign = (id: string, ref: string) => createHmac("sha256", env.secret).update(`verify:${id}:${ref}`).digest().subarray(0, 16);
 
-/** Signs a 7-day read-only proof link token for a document ID without requiring a DB migration. */
-export function signProofToken(id: string, ttlDays = 7): string {
-  const exp = Math.floor(Date.now() / 1000) + ttlDays * 86400;
-  const payload = Buffer.from(JSON.stringify({ id, exp })).toString("base64url");
-  const sig = createHmac("sha256", SECRET()).update(payload).digest("base64url");
-  return `${payload}.${sig}`;
+/** The code in a QR seal: which letter it is, and proof that letterly made it. 43 characters, because a longer address needs a QR code too fine to scan at this size. */
+export function sealOf(id: string, ref: string): string {
+  return Buffer.concat([Buffer.from(id.replace(/-/g, ""), "hex"), sign(id, ref)]).toString("base64url");
 }
-
-export function verifyProofToken(token: string): { id: string; exp: number } | null {
-  const parts = token.split(".");
-  if (parts.length !== 2) return null;
-  const [payload, sig] = parts;
-  const expected = createHmac("sha256", SECRET()).update(payload).digest("base64url");
-  const a = Buffer.from(sig), b = Buffer.from(expected);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
-  try {
-    const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { id?: unknown; exp?: unknown };
-    if (typeof parsed.id !== "string" || typeof parsed.exp !== "number") return null;
-    if (parsed.exp < Math.floor(Date.now() / 1000)) return null;
-    return { id: parsed.id, exp: parsed.exp };
-  } catch {
-    return null;
-  }
+/** The letter a seal names. Nothing about it may be shown until `sealed` agrees. */
+export function sealId(code: string): string | null {
+  const b = Buffer.from(code, "base64url");
+  if (b.length !== 32 || b.toString("base64url") !== code) return null;
+  return b.toString("hex", 0, 16).replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
 }
+export const sealed = (code: string, id: string, ref: string) => timingSafeEqual(Buffer.from(code, "base64url").subarray(16), sign(id, ref));
