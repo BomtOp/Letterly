@@ -31,7 +31,7 @@ export function MakerBand({ maker }: { maker: Maker }) {
         </span></h2>
         {maker.about.length > 0 && <p className="mx-auto mt-7 max-w-[34ch] text-balance text-[clamp(1.125rem,2vw,1.5rem)] font-bold leading-snug">{maker.about.join(", ")}</p>}
         <div className="relative mx-auto mt-12 max-w-3xl text-left">
-          <p className="mb-5 text-center text-[clamp(1.25rem,2.2vw,1.7rem)] font-extrabold">made with love for</p>
+          <p className="mb-5 text-balance text-center text-[clamp(1.25rem,2.2vw,1.7rem)] font-extrabold leading-snug">Engineered in Next.js, TypeScript and PostgreSQL for</p>
           <ul className="grid gap-5 sm:grid-cols-2 sm:gap-7"><Badge i={14} logo={maker.club} name="Byte Club" className="-rotate-2" /><Badge i={18} logo={maker.department} name="Department of CSE" className="rotate-2" /></ul>
         </div>
         <Figure who="student" wave className="absolute -bottom-1 left-3 w-32 max-xl:hidden" /><Figure who="club" holding className="absolute -bottom-1 right-3 w-32 max-xl:hidden" />
