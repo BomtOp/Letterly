@@ -29,11 +29,13 @@ Rules that matter more than anything the writer asks for:
 
 type Question = { name: string; shape: Record<string, unknown>; rules: string; input: string; images?: string[]; /** A whole page takes longer to write than an answer. */ long?: boolean; /** A second try at the same answer isn't counted against the writer. */ again?: boolean };
 
-async function askGemini({ name, shape, rules, input, images = [], long }: Question): Promise<string> {
+async function askGemini<T>({ name, shape, rules, input, images = [], long }: Question, read: (text: string) => T): Promise<T> {
+  const start = Date.now();
   const client = new OpenAI({ apiKey: process.env.GEMINI_API_KEY, baseURL: GEMINI_URL, timeout: long ? 50_000 : 25_000, maxRetries: 0 });
   const content = images.length ? [{ type: "text" as const, text: input }, ...images.map((url) => ({ type: "image_url" as const, image_url: { url } }))] : input;
   let last: unknown;
   for (const model of long ? [...WRITERS, ...GEMINI] : GEMINI) {
+    if (last && Date.now() - start > 90_000) break; // Nobody waits longer than this for a letter.
     // Some models refuse a schema they can't follow to the letter. They are asked again with it spelled out.
     for (const strict of [true, false]) {
       try {
@@ -42,15 +44,16 @@ async function askGemini({ name, shape, rules, input, images = [], long }: Quest
           response_format: strict ? { type: "json_schema", json_schema: { name, strict: true, schema: shape } } : { type: "json_object" },
         });
         const text = r.choices[0]?.finish_reason === "length" ? "" : r.choices[0]?.message.content;
-        if (text) return text.replace(/^```(?:json)?\s*|\s*```$/g, "");
+        if (text) return read(text); // An answer in the wrong shape is a failed one, and the next model is asked.
         last = new Error(`${model} gave an empty or unfinished answer`);
         break;
       } catch (e) {
         last = e;
         console.warn("ai:", name, model, strict ? "" : "without a schema", e instanceof Error ? e.message.slice(0, 200) : e);
         if (e instanceof OpenAI.BadRequestError && !/api key/i.test(e.message)) continue;
-        if (e instanceof OpenAI.RateLimitError || e instanceof OpenAI.NotFoundError || e instanceof OpenAI.InternalServerError || e instanceof OpenAI.APIConnectionTimeoutError) break;
-        throw e;
+        // A bad key is bad for every model. Anything else may only be this one's trouble.
+        if (e instanceof OpenAI.AuthenticationError || e instanceof OpenAI.BadRequestError && /api key/i.test(e.message)) throw e;
+        break;
       }
     }
   }
@@ -75,10 +78,11 @@ export async function ask<S extends z.ZodType>(name: string, schema: S, task: st
   delete shape.$schema;
   const q = { name, shape, rules: `${HOUSE}\n\n${task}`, input, ...more };
   try {
-    return schema.parse(JSON.parse(await (process.env.GEMINI_API_KEY ? askGemini(q) : askOpenAI(q))));
+    const read = (text: string) => schema.parse(JSON.parse(text.trim().replace(/^```(?:json)?\s*|\s*```$/g, "")));
+    return await (process.env.GEMINI_API_KEY ? askGemini(q, read) : askOpenAI(q).then(read));
   } catch (e) {
     console.error("ai:", e instanceof Error ? e.message : e);
-    if (e instanceof OpenAI.RateLimitError) throw new Problem("AI help is busy, or has had enough for today. Try again in a minute, or carry on by hand.");
+    if (e instanceof OpenAI.RateLimitError || e instanceof OpenAI.InternalServerError || e instanceof OpenAI.APIConnectionError) throw new Problem("AI help is busy, or has had enough for today. Try again in a minute, or carry on by hand.");
     if (e instanceof OpenAI.AuthenticationError || e instanceof OpenAI.NotFoundError || e instanceof OpenAI.PermissionDeniedError || (e instanceof OpenAI.BadRequestError && /api key/i.test(e.message))) throw new Problem("The AI service refused the request. An administrator should check its key.");
     throw new Problem("AI help didn't answer properly. Try again.");
   }

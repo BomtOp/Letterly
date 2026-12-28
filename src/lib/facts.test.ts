@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { clock, longDate } from "@/engine/fields";
 import { parseMarkup, toMarkup } from "@/engine/markup";
 import { TEMPLATES } from "../../supabase/templates";
 import { checkPage, dates, sums, tidyPage, worthAsking } from "./facts";
@@ -52,7 +53,7 @@ describe("sums", () => {
     expect(r.markup).toBe(s); expect(r.notes[0]).toContain("5,000");
   });
   it("doesn't touch tables that aren't bills, or ones with discounts", () => {
-    for (const s of ["| Team | Members | Score |\n| A | 3 | 40 |\n| Total | 3 | 90 |", "| Item | Amount |\n| Hall | 5000 |\n| Mic | 1000 |\n| Discount | 500 |\n| Total | 5500 |", "| Item | Cost |\n| Hall | free |\n| Mic | 1000 |\n| Food | 500 |\n| Total | 9000 |"]) expect(sums(s, "").markup).toBe(s);
+    for (const s of ["| Team | Members | Score |\n| A | 3 | 40 |\n| Total | 3 | 90 |", "| Item | Amount |\n| Hall | 5000 |\n| Mic | 1000 |\n| Discount | 500 |\n| Total | 5500 |", "| Item | Cost |\n| Hall | to be told |\n| Mic | 1000 |\n| Food | 500 |\n| Total | 9000 |"]) expect(sums(s, "").markup).toBe(s);
   });
 });
 
@@ -117,4 +118,51 @@ describe("every template in the library", () => {
 });
 it("stays quick on very long and very odd text", () => {
   for (const s of ["| Asha Verma | 22AB1A0501 | 21/08/2026 | 4,500 |\n".repeat(1500), "21, 22 and ".repeat(5000), "{{".repeat(20000), "[Aa".repeat(20000), "1".repeat(60000), "A. ".repeat(20000)]) { const t = Date.now(); checkPage(s, { source: s, today, keys: [] }); expect(Date.now() - t).toBeLessThan(1000); }
+});
+
+describe("the many ways people write", () => {
+  it.each([
+    ["Rs. 1,50,000 is needed", "1.5 lakh"], ["Rs. 25,000 is needed", "25k"], ["Rs. 2,00,00,000", "2 crore"], ["Rs. 5,000", "Rs5000"], ["125 students", "one hundred and twenty-five students"], ["2000 people", "two thousand people"], ["for 3 days", "mudu rojulu"],
+    ["85% attendance", "34 of 40 came"], ["The other 8 were absent.", "72 of the 80 came"], ["for 3 days", "22 to 24 January 2027"], ["Call 98765 43210", "9876543210"], ["22AB1A0501", "22ab1a0501"], ["IV semester, the 5th edition", "4th sem, 5th edition"],
+    ["from 12:00 PM", "at noon"], ["till 12:00 AM", "midnight"], ["at 2:30 PM", "half past two"], ["at 5:00 PM", "1700 hrs"], ["at 5:00 PM", "5 o'clock"], ["10:00 AM to 1:00 PM and 2:00 PM to 4:00 PM", "10-1 and 2-4"],
+    ["on 11 January 2027", "after two weeks"], ["on 15 March 2027", "in two months"], ["31 March 2027 to 01 April 2027", "Mar 31 to 1st apr 2027"], ["21 January 2027 to 23 January 2027", "Jan 21 to 23-1-2027"], ["See [Annexure] and World War XX", ""],
+  ])("%s, from: %s", (page, source) => { expect(look(page, source).notes).toEqual([]); });
+  it.each([["at 4:00 AM", "4 pm"], ["at 4:00 AM", "10 to 4"], ["Call 9876543211", "9876543210"], ["the 6th edition", "5th edition"], ["on 01 June 2027", "next friday"], ["on 24 January 2027", "Friday, 1 January 2027 for 3 days"]])("%s is caught, from: %s", (page, source) => { expect(look(page, source).notes[0]).toMatch(/^Not in what you gave me/); });
+  it.each([["[signature]", "[signatures:left]"], ["[Signatures: Right]", "[signatures:right]"], ["{{{sender.name}}} {sender.phone} {{sender_name}}", "{{sender.name}} {{sender.phone}} {{sender.name}}"], ["<b>Hello</b><br>there", "Hello there"], ["+ one\n* two", "- one\n- two"]])("%s is tidied", (a, b) => { expect(tidyPage(a, [])).toBe(b); });
+});
+
+describe("bills that are right in their own way", () => {
+  it.each([
+    ["days beside the quantity", "| Item | Quantity | Days | Rate | Amount |\n| Room | 2 | 3 | 500 | 3000 |\n| Bus | 1 | 2 | 4000 | 8000 |\n| Total |  |  |  | 11000 |"],
+    ["two subtotals", "| Item | Amount |\n| A | 100 |\n| B | 200 |\n| Sub total | 300 |\n| C | 300 |\n| D | 400 |\n| Sub total | 700 |\n| Grand total | 1000 |"],
+    ["CGST and SGST", "| Item | Amount |\n| A | 1000 |\n| B | 1000 |\n| CGST 9% | 180 |\n| SGST 9% | 180 |\n| Total | 2360 |"],
+    ["money in and out", "| Head | Income (Rs) | Expense (Rs) |\n| Fees | 5000 |  |\n| Food |  | 3000 |\n| Prize |  | 1000 |\n| Total | 5000 | 4000 |"],
+    ["part paid", "| Item | Amount |\n| A | 100 |\n| B | 200 |\n| Total | 300 |\n| Amount received | 100 |\n| Balance | 200 |"],
+  ])("%s", (_, s) => { expect(sums(s, "")).toEqual({ markup: s, notes: [] }); });
+  it("adds up both columns of an estimate", () => { expect(sums("| Item | Estimated cost | Actual cost |\n| A | 100 | 120 |\n| B | 200 | 210 |\n| Total | 310 | 340 |", "").markup).toContain("| Total | 300 | 330 |"); });
+});
+
+/** Made-up requests in many styles, each with a faithful letter and with one that has a single fact wrong. */
+it("never doubts a faithful letter, and nearly always catches a wrong fact", () => {
+  let seed = 7;
+  const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)], int = (a: number, b: number) => a + Math.floor(rnd() * (b - a + 1)), two = (n: number) => String(n).padStart(2, "0");
+  const DAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"], M = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  let tries = 0, missed = 0;
+  for (let i = 0; i < 400; i++) {
+    const days = int(1, 4), start = Date.parse(today) + int(3, 140) * 864e5, on = (n: number) => new Date(start + n * 864e5).toISOString().slice(0, 10), a = on(0), z = on(days - 1);
+    const say = (x: string) => { const [y, m, d] = x.split("-").map(Number); return pick([`${d} ${M[m - 1]}`, `${d}/${m}/${y}`, `${d}-${m}-${y}`, `${M[m - 1].slice(0, 3)} ${d}`, `${d}th ${M[m - 1].slice(0, 3).toLowerCase()} ${y}`, `${DAY[new Date(x).getUTCDay()]}, ${d} ${M[m - 1]} ${y}`, x]); };
+    const from = int(8, 11), till = int(13, 17), min = pick(["00", "15", "30", "45"]), people = int(12, 480);
+    const hours = pick([`${from} to ${till - 12}.${min}`, `${from}am - ${till - 12}:${min}pm`, `${two(from)}:00 to ${till}:${min}`, `from ${from} AM till ${till - 12}:${min} P.M.`]);
+    const items = Array.from({ length: int(2, 5) }, (_, k) => ({ n: ["Kits", "Food", "Prizes", "Banners", "Travel"][k], q: int(2, 300), u: int(5, 1500) })), gst = rnd() < 0.5;
+    const money = pick([(n: number) => n.toLocaleString("en-IN"), (n: number) => String(n), (n: number) => `Rs. ${n.toLocaleString("en-IN")}`]);
+    const source = `letter kavali for a workshop ${days > 1 ? pick([`from ${say(a)} to ${say(z)}`, `${days} days from ${say(a)}`]) : `on ${say(a)}`}, ${hours}, ${people} students. ${items.map((x) => `${x.q} ${x.n.toLowerCase()} at ${pick(["Rs ", "", "Rs."])}${x.u}${pick([" each", "/- each", ""])}`).join(", ")}${gst ? ", 18% gst" : ""}`;
+    const sub = items.reduce((s, x) => s + x.q * x.u, 0), tax = Math.round(sub * 18) / 100, all = gst ? Math.round((sub + tax) * 100) / 100 : sub;
+    const write = (o: { a?: string; people?: number; from?: string } = {}) => `**Date:** {{date}}\n\n**Subject:** Request for permission\n\nWe request permission for a workshop ${days > 1 ? `for ${days} days, from **${longDate(o.a ?? a)}** to ${longDate(z)}` : `on ${longDate(o.a ?? a)}`}, ${clock(o.from ?? `${two(from)}:00`)} to ${clock(`${till}:${min}`)}, for ${o.people ?? people} students. The cost is ${money(all)}.\n\n| S.No | Item | Quantity | Rate | Amount |\n${items.map((x, k) => `| ${k + 1} | ${x.n} | ${x.q} | ${money(x.u)} | ${money(x.q * x.u)} |`).join("\n")}\n${gst ? `|  | Subtotal |  |  | ${money(sub)} |\n|  | GST 18% |  |  | ${money(tax)} |\n` : ""}|  | Total |  |  | ${money(all)} |\n\n{{sender.name}}`;
+    const good = write(), r = look(good, source);
+    expect(r.notes, source).toEqual([]);
+    expect(r.markup, source).toBe(good);
+    for (const bad of [write({ a: on(days + 20) }), write({ people: people + int(1000, 3000) }), write({ from: "07:20" })]) { tries++; if (!look(bad, source).notes.some((n) => /^Not in/.test(n))) missed++; }
+  }
+  expect(missed / tries).toBeLessThan(0.02);
 });
