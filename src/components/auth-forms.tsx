@@ -23,7 +23,7 @@ function useForm<T>(run: (f: FormData) => Promise<Result<T>>, then?: (d: T) => v
   };
 }
 const Problem = ({ children }: { children: string }) => children ? <p role="alert" className="rounded-control bg-danger/8 px-3.5 py-2.5 text-sm font-medium text-danger">{children}</p> : null;
-const Title = ({ children, under }: { children: string; under?: React.ReactNode }) => <div className="mb-7"><h1 className="text-[32px]">{children}</h1>{under && <p className="mt-2 text-mute">{under}</p>}</div>;
+const Title = ({ children, under }: { children: string; under?: React.ReactNode }) => <div className="mb-7"><h1 className="text-[44px]">{children}</h1>{under && <p className="mt-2 text-mute">{under}</p>}</div>;
 export function SignInForm({ next, note }: { next?: string; note?: string }) {
   const f = useForm((d) => signIn({ email: get(d, "email"), password: get(d, "password"), next }));
   return (

@@ -20,7 +20,7 @@ export function PictureBox({ file, onFile, hint }: { file: File | null; onFile: 
   const take = (f?: File) => { if (!f) return; setSrc((old) => { if (old) URL.revokeObjectURL(old); return URL.createObjectURL(f); }); onFile(f); };
   return (
     <button type="button" onClick={() => input.current?.click()} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files[0]); }}
-      className={cn("grid min-h-40 w-full place-items-center rounded-[14px] border-2 border-dashed border-line-strong bg-surface p-5 text-center hover:border-mute", over && "border-ink bg-sand-soft", file && "border-solid border-line")}>
+      className={cn("grid min-h-40 w-full place-items-center rounded-[16px] border-[2.5px] border-dashed border-ink bg-surface p-5 text-center hover:bg-sand-soft", over && "border-ink bg-sand-soft", file && "border-solid")}>
       {file && src ? <img src={src} alt="The picture you chose" onError={() => { setSrc(""); toast.error("That file isn't a picture we can read. Use a PNG, JPG or WebP."); }} className="max-h-40 max-w-full object-contain" /> : <span><ImageUp className="mx-auto mb-2 size-6 text-mute" /><b className="block font-semibold">Choose a picture, or drop it here</b><span className="text-sm text-mute">{hint}</span></span>}
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { take(e.target.files?.[0]); e.target.value = ""; }} />
     </button>

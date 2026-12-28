@@ -30,7 +30,7 @@ export function HistoryPanel({ id, versions, before, canRestore, links }: { id: 
     <>
       {canRestore && <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void save(); }}><Input aria-label="Name this version" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} placeholder="Name, if you like" /><Button type="submit" busy={busy && !look}>Save version</Button></form>}
       {versions.length ? <ol className="-mx-2 grid">{versions.map((v) => (
-        <li key={v.version}><button onClick={() => setLook(v)} className="w-full rounded-control px-2 py-2.5 text-left hover:bg-ground"><b className="block text-sm">{v.label || `Version ${v.version}`}</b><span className="text-[13px] text-mute">{dayTime(v.at)}{v.by && `, ${v.by}`}</span></button></li>
+        <li key={v.version}><button onClick={() => setLook(v)} className="w-full rounded-control px-2 py-2.5 text-left hover:bg-sand-soft"><b className="block text-sm">{v.label || `Version ${v.version}`}</b><span className="text-[13px] text-mute">{dayTime(v.at)}{v.by && `, ${v.by}`}</span></button></li>
       ))}</ol> : <p className="text-sm text-mute">Changes save by themselves. Save a version when you want a point to come back to. One is also kept each time you send this for approval.</p>}
       <Dialog wide open={!!look} onOpenChange={(o) => !o && setLook(null)} title={look?.label || `Version ${look?.version}`} description={look && `${dayTime(look.at)}${look.by && `, ${look.by}`}`}
         footer={canRestore && <><Button onClick={() => setLook(null)}>Close</Button><Button variant="solid" busy={busy} onClick={restore}>Go back to this version</Button></>}>

@@ -22,11 +22,11 @@ export function StartCard({ id, name, description, data, children }: { id: strin
   return (
     <div className="group relative">
       <button onClick={start} disabled={busy} className="block w-full text-left">
-        <span className="relative block aspect-[4/3.6] overflow-hidden rounded-[14px] border border-line bg-sunk px-[13%] pt-[9%] transition-colors duration-150 group-hover:border-line-strong">
-          <span className={cn("block origin-bottom outline-1 outline-ink/25 transition-[transform,outline-color,box-shadow] duration-200 ease-out-quick group-hover:-translate-y-1.5 group-hover:shadow-[4px_4px_0_var(--ink)] group-hover:outline-2 group-hover:outline-ink", wide && "mt-[16%]")}><Thumb data={data} /></span>
-          {busy && <span className="absolute inset-0 grid place-items-center bg-sunk/70"><LoaderCircle className="size-6 animate-spin" /></span>}
+        <span className="relative block aspect-[4/3.6] overflow-hidden rounded-[18px] border-[2.5px] border-ink bg-(--tint,var(--sand)) px-[13%] pt-[9%] shadow-press transition-transform duration-90 group-active:translate-1 group-active:shadow-none">
+          <span className={cn("block origin-bottom outline-2 outline-ink transition-transform duration-200 ease-out-quick group-hover:-translate-y-2 group-hover:-rotate-1", wide && "mt-[16%]")}><Thumb data={data} /></span>
+          {busy && <span className="absolute inset-0 grid place-items-center bg-surface/70"><LoaderCircle className="size-6 animate-spin" /></span>}
         </span>
-        <span className="mt-2.5 block pr-8 font-semibold leading-snug">{name}</span>
+        <span className="mt-3.5 block pr-8 font-bold leading-snug">{name}</span>
         {description && <span className="mt-0.5 line-clamp-2 block text-sm text-mute">{description}</span>}
       </button>
       {children}

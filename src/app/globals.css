@@ -3,29 +3,31 @@
 
 /*
  * letterly.
- * One rule holds the look together: ink outlines and solid shadows belong to the page you are writing and to the
- * one thing you should do next. Everything else stays quiet.
+ * Paper, ink and three loud colours, the same family as Cleo and Wayv. Things you can touch have an ink outline and a
+ * solid shadow, and they go down when you press them. The letters themselves are printed plainly and take none of this.
  */
 :root {
   --ink: #1b1830;
   --ink-soft: #35314f;
-  --mute: #625f78;
-  --ground: #f7f7f9;
+  --mute: #57516d;
+  --ground: #fff2da;
   --surface: #ffffff;
-  --sunk: #efeff3;
-  --line: #e6e5ec;
-  --line-strong: #cfcdd9;
+  --sunk: #fff6e4;
+  --line: #ebdfc3;
+  --line-strong: #cbbd98;
   --lead: #ff9330;
   --ready: #27a8ff;
   --trouble: #ff6fb1;
-  --sand: #ffe9bd;
-  --sand-soft: #fff6e0;
+  --sand: #ffd23f;
+  --sand-soft: #fff0bf;
+  --chip: #ffe9bd;
   --danger: #b4234a;
   color-scheme: light;
 }
 
 @theme inline {
   --font-sans: "Figtree Variable", system-ui, sans-serif;
+  --font-loud: Bangers, Impact, sans-serif;
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
   --color-mute: var(--mute);
@@ -55,12 +57,13 @@
   --color-input: var(--line-strong);
   --color-ring: var(--ink);
   --radius-tag: 8px;
-  --radius-control: 11px;
-  --radius-panel: 18px;
-  --radius-sheet: 22px;
-  --shadow-press: 0 3px 0 var(--ink);
+  --radius-control: 13px;
+  --radius-panel: 22px;
+  --radius-sheet: 26px;
+  --shadow-press: 4px 4px 0 var(--ink);
+  --shadow-card: 5px 5px 0 var(--ink);
   --shadow-page: 7px 7px 0 var(--ink);
-  --shadow-float: 0 1px 2px rgb(27 24 48 / 0.05), 0 12px 32px -8px rgb(27 24 48 / 0.16);
+  --shadow-float: 4px 4px 0 var(--ink);
   --ease-out-quick: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -68,28 +71,36 @@
   * { border-color: var(--line); }
   html { -webkit-text-size-adjust: 100%; scroll-padding-top: 5rem; }
   body { background: var(--ground); color: var(--ink); font-family: var(--font-sans); font-size: 15px; line-height: 1.5; font-weight: 450; -webkit-font-smoothing: antialiased; }
-  h1, h2, h3 { font-weight: 700; letter-spacing: -0.022em; line-height: 1.12; text-wrap: balance; }
-  h3 { letter-spacing: -0.012em; line-height: 1.3; }
+  h1, h2 { font-family: var(--font-loud); font-weight: 400; letter-spacing: 0.025em; line-height: 1.04; text-wrap: balance; }
+  h3 { font-weight: 750; letter-spacing: -0.012em; line-height: 1.3; text-wrap: balance; }
+  /* Headings inside a letter are the letter's own, exactly as they print. */
+  .doc-flow :is(h1, h2, h3) { font-family: inherit; font-weight: 700; letter-spacing: normal; }
   p { text-wrap: pretty; }
   button, [role="button"], summary, label[for] { cursor: pointer; }
   button:disabled { cursor: default; }
-  :focus-visible { outline: 2.5px solid var(--ink); outline-offset: 2px; border-radius: 6px; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 10px; }
   ::selection { background: var(--sand); }
   input::-webkit-calendar-picker-indicator { opacity: 0.55; cursor: pointer; }
 }
 
 @utility tnum { font-variant-numeric: tabular-nums; }
-@utility panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-panel); }
-/* The printed dots from the older projects, faint enough to be texture. */
-@utility dots { background-image: radial-gradient(var(--line-strong) 1.3px, transparent 1.6px); background-size: 18px 18px; }
-/* The page: the one object with an outline and a solid shadow. */
+@utility panel { background: var(--surface); border: 2.5px solid var(--ink); border-radius: var(--radius-panel); box-shadow: var(--shadow-card); }
+/* A small heading that keeps the reading face, for side panels and for titles people wrote themselves. */
+@utility quiet { font-family: var(--font-sans); font-weight: 750; letter-spacing: -0.012em; line-height: 1.3; }
+/* The taped-on label over each part of a page. */
+@utility tape { width: fit-content; padding: 5px 13px 4px; font-family: var(--font-loud); font-size: 21px; line-height: 1.1; letter-spacing: 0.03em; background: var(--sand); border: 2.5px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); rotate: -1.2deg; }
+/* White comic lettering with an ink edge. Only on a coloured ground. */
+@utility shout { color: #fff; -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; text-shadow: 4px 4px 0 var(--ink); }
+@utility halftone { background-image: radial-gradient(rgb(255 147 48 / 0.42) 3px, transparent 3.5px); background-size: 18px 18px; }
+@utility dots { background-image: radial-gradient(#ffdc8f 2px, transparent 2.4px); background-size: 18px 18px; }
+/* The page you are writing. */
 @utility paper { background: #fff; outline: 2px solid var(--ink); box-shadow: 9px 9px 0 var(--ink); }
 
 /* Fields inside the editor */
-.chip { border-radius: 3px; background: color-mix(in srgb, var(--sand) 42%, transparent); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--sand) 42%, transparent); cursor: pointer; white-space: pre-wrap; transition: background 120ms; }
-.chip:hover { background: var(--sand); }
-.chip[data-empty] { background: var(--sand); color: #6a4600; font-family: var(--font-sans); font-size: 0.86em; font-weight: 550; padding: 0 4px; }
-.ProseMirror-selectednode.chip, .chip.ProseMirror-selectednode { background: var(--sand); box-shadow: 0 0 0 1.5px var(--ink); }
+.chip { border-radius: 3px; background: color-mix(in srgb, var(--chip) 42%, transparent); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--chip) 42%, transparent); cursor: pointer; white-space: pre-wrap; transition: background 120ms; }
+.chip:hover { background: var(--chip); }
+.chip[data-empty] { background: var(--chip); color: #6a4600; font-family: var(--font-sans); font-size: 0.86em; font-weight: 550; padding: 0 4px; }
+.ProseMirror-selectednode.chip, .chip.ProseMirror-selectednode { background: var(--chip); box-shadow: 0 0 0 1.5px var(--ink); }
 .ProseMirror { outline: none; }
 .ProseMirror .doc-signs, .ProseMirror .doc-photo { cursor: pointer; border-radius: 4px; }
 .ProseMirror .ProseMirror-selectednode.doc-signs, .ProseMirror .ProseMirror-selectednode.doc-photo { outline: 2px solid var(--ink); outline-offset: 4px; }
@@ -97,7 +108,7 @@
 .ProseMirror .doc-break::after { content: ""; position: absolute; inset: -5px 0; border-top: 1.5px dashed var(--mute); top: 0; cursor: pointer; }
 .chip-block { display: block; }
 .chip.chip-block:not([data-empty]) { background: none; box-shadow: none; white-space: normal; }
-.chip-block > :not(.doc-spacer) { background: color-mix(in srgb, var(--sand) 26%, transparent); border-radius: 3px; }
+.chip-block > :not(.doc-spacer) { background: color-mix(in srgb, var(--chip) 26%, transparent); border-radius: 3px; }
 .chip-block > :last-child { margin-bottom: 0 !important; }
 .ProseMirror p:has(.chip-block) > :is(.ProseMirror-separator, .ProseMirror-trailingBreak) { position: absolute !important; }
 .ProseMirror p:has(.chip-block) > .ProseMirror-trailingBreak { display: none; }
@@ -107,6 +118,19 @@
 .ProseMirror tr.doc-spacer td { border: 0; padding: 0; }
 .ProseMirror .selectedCell { background: var(--sand-soft); }
 .measuring .doc-spacer { display: none !important; }
+
+/* Each template sits on a different colour, in an order that doesn't line up into stripes. */
+.tints > * { --tint: #ffd23f; }
+.tints > :nth-child(5n + 2) { --tint: #a8dbff; }
+.tints > :nth-child(5n + 3) { --tint: #ffb8d9; }
+.tints > :nth-child(5n + 4) { --tint: #ffb877; }
+.tints > :nth-child(5n) { --tint: #fff; }
+
+/* The small people */
+.fig-eyes { transform-origin: 50px 50px; animation: blink 4.6s infinite; }
+@keyframes blink { 0%, 95%, 100% { transform: none; } 97.5% { transform: scaleY(0.1); } }
+.fig-wave { transform-origin: 67px 82px; animation: wave 1.5s 350ms var(--ease-out-quick) both; }
+@keyframes wave { 0% { transform: none; } 30%, 60%, 100% { transform: rotate(-122deg); } 45%, 75% { transform: rotate(-96deg); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }

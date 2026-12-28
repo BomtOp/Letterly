@@ -47,14 +47,14 @@ export function PersonPicker({ people, value, onChange, photos, departments, id,
         <ChevronsUpDown className="size-4 shrink-0 text-mute" />
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="start" sideOffset={5} className="z-60 w-(--radix-popover-trigger-width) min-w-72 overflow-hidden rounded-[14px] border border-line bg-surface shadow-float duration-150 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-97">
+        <Popover.Content align="start" sideOffset={5} className="z-60 w-(--radix-popover-trigger-width) min-w-72 overflow-hidden rounded-[16px] border-2 border-ink bg-surface shadow-float duration-150 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-97">
           <Command>
             <Command.Input placeholder="Search by name or post" className="h-11 w-full border-b border-line bg-transparent px-4 text-[15px] outline-none placeholder:text-mute" />
             <Command.List className="max-h-72 overflow-y-auto p-1.5">
               <Command.Empty className="px-3 py-6 text-center text-sm text-mute">{people.length ? "Nobody by that name." : "The directory is empty. An administrator can add people to it."}</Command.Empty>
-              {none && <Command.Item value={none} onSelect={() => { onChange(null); setOpen(false); }} className="cursor-pointer rounded-[9px] px-3 py-2 text-mute data-[selected=true]:bg-sunk">{none}</Command.Item>}
+              {none && <Command.Item value={none} onSelect={() => { onChange(null); setOpen(false); }} className="cursor-pointer rounded-[9px] px-3 py-2 text-mute data-[selected=true]:bg-sand-soft">{none}</Command.Item>}
               {people.map((p) => (
-                <Command.Item key={p.id} value={`${p.name} ${line(p)} ${p.id}`} onSelect={() => { onChange(p.id); setOpen(false); }} className="flex cursor-pointer items-center gap-2.5 rounded-[9px] px-2.5 py-2 data-[selected=true]:bg-sunk">
+                <Command.Item key={p.id} value={`${p.name} ${line(p)} ${p.id}`} onSelect={() => { onChange(p.id); setOpen(false); }} className="flex cursor-pointer items-center gap-2.5 rounded-[9px] px-2.5 py-2 data-[selected=true]:bg-sand-soft">
                   <Avatar name={p.name} src={photos[p.photo_asset_id ?? ""]} className="size-8 text-[11px]" /><span className="min-w-0 flex-1 leading-tight"><b className="block truncate text-sm">{p.name}</b><span className="block truncate text-[13px] text-mute">{line(p)}</span></span>
                   {p.id === value && <Check className="size-4" />}
                 </Command.Item>

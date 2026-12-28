@@ -32,14 +32,14 @@ export function LetterheadEditor({ id, start, college, people, me, date }: { id?
   };
   return (
     <div className="flex h-dvh flex-col bg-surface">
-      <header className="flex h-15 shrink-0 items-center gap-2 border-b border-line pl-2 pr-3 sm:gap-3 sm:pl-3">
+      <header className="flex h-16 shrink-0 items-center gap-2 border-b-[2.5px] border-ink bg-surface pl-2 pr-3 sm:gap-3 sm:pl-3">
         <Button asChild variant="ghost" size="icon"><Link href="/brand" aria-label="Back to brand"><ArrowLeft /></Link></Button>
         <input aria-label="Letterhead name" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} className="h-9 min-w-0 flex-1 truncate rounded-lg border border-transparent px-2 text-[17px] font-bold outline-none hover:border-line focus:border-ink lg:max-w-md" />
         <Button variant="lead" className="ml-auto" busy={busy === "save"} disabled={!name.trim()} onClick={save}>Save letterhead</Button>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto lg:flex lg:overflow-hidden">
         <div className="dots min-w-0 flex-1 bg-sunk px-3 py-6 sm:px-9 sm:py-9 lg:overflow-y-auto"><Pages data={data} /></div>
-        <aside className="border-line lg:w-[23.5rem] lg:overflow-y-auto lg:border-l">
+        <aside className="border-ink bg-surface lg:w-[23.5rem] lg:overflow-y-auto lg:border-l-[2.5px]">
           <LayoutPanel layout={layout} onChange={setLayout} college={college} people={people} context={data.context} />
           <Section title="Use">
             <Toggle label="Standard for new documents" checked={standard} onChange={setStandard} disabled={start.is_default} />

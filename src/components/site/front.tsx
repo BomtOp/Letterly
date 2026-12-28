@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { useInView, useMotionValueEvent, useScroll } from "motion/react";
 import { Thumb } from "../doc/page-view";
 import { Figure } from "../figure";
+import { Squiggle } from "../squiggle";
 import { StatusTag } from "../status";
 import { Button } from "../ui/button";
 import { Field, Input } from "../ui/field";
@@ -54,18 +55,22 @@ export function Front({ college, context, layout, date, shelf, door }: { college
   const live = useMemo(() => letter(v, false), [letter, v]);
   return (
     <main className="[&_section]:mx-auto [&_section]:max-w-[1180px] [&_section]:px-5 sm:[&_section]:px-8">
-      <section className="pt-16 sm:pt-24">
-        <h1 className="max-w-[12ch] text-[clamp(3rem,8.4vw,6.75rem)] font-extrabold leading-[0.96] tracking-[-0.045em]">Every document. Effortlessly.</h1>
-        <div className="mt-7 flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
-          <p className="max-w-[40ch] text-[clamp(1.125rem,1.7vw,1.375rem)] leading-snug text-mute">Letters, permissions and event reports{college && ` for ${college}`}, on the official letterhead and ready to sign.</p>
+      <section className="pt-12 sm:pt-18">
+        <h1 className="max-w-[11ch] text-[clamp(4rem,12vw,9.5rem)] leading-[0.92]">Every document. Effortlessly.</h1>
+        <Squiggle className="mt-5 w-32 text-trouble sm:w-44" />
+        <div className="mt-6 grid justify-items-start gap-7">
+          <p className="max-w-[40ch] text-[clamp(1.125rem,1.7vw,1.375rem)] font-medium leading-snug text-mute">Letters, permissions and event reports{college && ` for ${college}`}, on the official letterhead and ready to sign.</p>
           <Button asChild variant="lead" size="lg"><Link href={door.href}>{door.label}</Link></Button>
         </div>
       </section>
 
-      <div className="dots mt-14 overflow-hidden border-y border-line bg-sunk sm:mt-20">
+      <div aria-hidden className="mx-auto -mb-1 mt-12 flex max-w-[1180px] items-end justify-around px-3 lg:-mt-32 lg:justify-end lg:gap-9 lg:px-12">
+        <Figure who="club" className="w-[20vw] max-w-27" /><Figure who="student" holding className="w-[20vw] max-w-27" /><Figure who="hod" className="w-[20vw] max-w-27" /><Figure who="principal" wave className="w-[20vw] max-w-27" />
+      </div>
+      <div className="overflow-hidden border-y-[3px] border-ink bg-lead">
         <section className="grid grid-cols-[minmax(0,1fr)] items-start gap-9 pt-10 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-16 lg:pt-20">
-          <div className="grid gap-4 rounded-sheet border border-line bg-surface p-6 lg:sticky lg:top-28">
-            <h2 className="text-2xl">Try it. Type here.</h2>
+          <div className="panel grid gap-4 p-6 lg:sticky lg:top-28">
+            <h2 className="text-[34px]">Try it. Type here.</h2>
             <Field label={FIELDS[0].label}>{(p) => <Input {...p} value={v.event} maxLength={60} onChange={(e) => setV({ ...v, event: e.target.value })} />}</Field>
             <Field label={FIELDS[1].label}>{(p) => <Input {...p} value={v.venue} maxLength={60} onChange={(e) => setV({ ...v, venue: e.target.value })} />}</Field>
             <Field label={FIELDS[2].label}>{(p) => <Input {...p} type="date" value={v.on} onChange={(e) => setV({ ...v, on: e.target.value })} />}</Field>
@@ -78,15 +83,15 @@ export function Front({ college, context, layout, date, shelf, door }: { college
       <Handover />
 
       <section className="pb-24 pt-8 sm:pb-36">
-        <h2 className="max-w-[17ch] text-[clamp(2.25rem,5vw,4rem)] font-extrabold leading-[1.02] tracking-[-0.04em]">The letters you write most are already here.</h2>
-        <ul className="mt-12 grid grid-cols-2 gap-x-5 gap-y-9 sm:gap-x-8 lg:grid-cols-4">{shelf.map((t) => (
-          <li key={t.name}><div className="grid aspect-[1/1.18] place-items-center rounded-[18px] bg-ground p-[11%]"><Thumb data={t.data} className="outline-1 outline-ink/20" /></div><p className="mt-3 font-semibold">{t.name}</p></li>
+        <h2 className="max-w-[17ch] text-[clamp(2.8rem,6vw,5rem)] leading-[1]">The letters you write most are already here.</h2>
+        <ul className="mt-12 tints grid grid-cols-2 gap-x-5 gap-y-9 sm:gap-x-8 lg:grid-cols-4">{shelf.map((t) => (
+          <li key={t.name}><div className="grid aspect-[1/1.18] place-items-center rounded-[22px] border-[2.5px] border-ink bg-(--tint) p-[11%] shadow-card"><Thumb data={t.data} className="outline-2 outline-ink" /></div><p className="mt-4 font-bold">{t.name}</p></li>
         ))}</ul>
       </section>
 
-      <div className="border-t border-line bg-sand-soft"><section className="flex flex-wrap items-center justify-between gap-10 py-20 sm:py-28">
-        <div><h2 className="max-w-[14ch] text-[clamp(2.25rem,5vw,4rem)] font-extrabold leading-[1.02] tracking-[-0.04em]">What do you need to write?</h2><Button asChild variant="lead" size="lg" className="mt-9"><Link href={door.href}>{door.label}</Link></Button></div>
-        <div aria-hidden className="flex items-end gap-5"><Figure who="club" className="w-22 sm:w-28" /><Figure who="student" holding className="w-26 sm:w-34" /></div>
+      <div className="halftone border-t-[3px] border-ink bg-sand"><section className="flex flex-wrap items-end justify-between gap-x-10 pt-20 sm:pt-24">
+        <div className="pb-16 sm:pb-24"><h2 className="shout max-w-[12ch] text-[clamp(2.8rem,6vw,5rem)] leading-[1]">What do you need to write?</h2><Button asChild variant="lead" size="lg" className="mt-9"><Link href={door.href}>{door.label}</Link></Button></div>
+        <div aria-hidden className="flex items-end gap-5"><Figure who="club" wave className="-mb-1 w-28 sm:w-36" /><Figure who="student" holding className="-mb-1 w-28 sm:w-36" /></div>
       </section></div>
     </main>
   );
@@ -104,7 +109,7 @@ function Assemble({ data }: { data: DocumentData }) {
         <section className="grid h-full content-center items-center gap-6 max-lg:grid-rows-[auto_minmax(0,1fr)] max-lg:content-start max-lg:pt-8 lg:grid-cols-2 lg:gap-16">
           <ol className="grid">{STEPS.map((s, i) => (
             <li key={s.title} aria-current={i === step ? "step" : undefined} className={cn("col-start-1 row-start-1 transition-[opacity,translate] duration-500 ease-out-quick", i === step ? "opacity-100" : i < step ? "-translate-y-5 opacity-0 duration-200" : "translate-y-5 opacity-0 duration-200")}>
-              <h2 className="max-w-[13ch] text-[clamp(2.1rem,5vw,4rem)] font-extrabold leading-[1.02] tracking-[-0.04em]">{s.title}</h2><p className="mt-4 max-w-[38ch] text-[clamp(1.0625rem,1.5vw,1.25rem)] leading-snug text-mute">{s.text}</p>
+              <h2 className="max-w-[13ch] text-[clamp(2.6rem,6vw,5rem)] leading-[1]">{s.title}</h2><p className="mt-4 max-w-[38ch] text-[clamp(1.0625rem,1.5vw,1.25rem)] font-medium leading-snug text-mute">{s.text}</p>
             </li>
           ))}</ol>
           <div aria-hidden className="assemble mx-auto w-full max-w-[min(27rem,calc((100dvh-9rem)/1.414))] pr-2 max-lg:max-w-[21rem]" data-step={step}><Thumb data={data} className="shadow-page outline-2 outline-ink" /></div>
@@ -121,9 +126,9 @@ function Handover() {
   const people = [{ who: "student", role: "You write it", status: "submitted" }, { who: "hod", role: "Your HOD reads it", status: "under_review" }, { who: "principal", role: "The Principal signs it off", status: "approved" }] as const;
   return (
     <section className="py-24 sm:py-36">
-      <h2 className="max-w-[16ch] text-[clamp(2.25rem,5vw,4rem)] font-extrabold leading-[1.02] tracking-[-0.04em]">No more chasing people for signatures.</h2>
-      <p className="mt-5 max-w-[46ch] text-[clamp(1.0625rem,1.5vw,1.25rem)] leading-snug text-mute">Each reviewer gets it in turn, says yes or says what to change, and you can always see who has it.</p>
-      <div ref={box} data-seen={seen} className="handover relative mt-16 grid grid-cols-3 border-b-2 border-ink">
+      <h2 className="max-w-[16ch] text-[clamp(2.8rem,6vw,5rem)] leading-[1]">No more chasing people for signatures.</h2>
+      <p className="mt-5 max-w-[46ch] text-[clamp(1.0625rem,1.5vw,1.25rem)] font-medium leading-snug text-mute">Each reviewer gets it in turn, says yes or says what to change, and you can always see who has it.</p>
+      <div ref={box} data-seen={seen} className="handover relative mt-16 grid grid-cols-3 border-b-[3px] border-ink">
         {people.map((p) => <div key={p.who} className="grid justify-items-center"><Figure who={p.who} className="w-[min(8.5rem,24vw)]" /></div>)}
         <div aria-hidden className="handover-sheet absolute bottom-[12%] left-0 w-1/3"><svg viewBox="0 0 48 60" className="mx-auto w-[min(3.4rem,10vw)] translate-x-[110%]" stroke="#1b1830" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"><path d="M5 5h38v50H5z" fill="#1b1830" transform="translate(3 3)" /><path d="M5 5h38v50H5z" fill="#fff" /><path d="M13 16h22M13 25h22M13 34h12" /></svg></div>
       </div>

@@ -17,17 +17,17 @@ function Hair({ look: { hair, hc } }: { look: Look }) {
   return <path d="M18 40c-9-3-9-15-1-18-3-11 9-18 17-13 5-10 21-11 27-2 10-5 22 2 20 13 10 4 9 17 1 20-6-9-13-9-18-7-6-6-14-5-18-1-10-5-20-3-28 8z" fill={hc} />;
 }
 
-export function Figure({ who, holding, className }: { who: keyof typeof LOOKS; holding?: boolean; className?: string }) {
+export function Figure({ who, holding, wave, className }: { who: keyof typeof LOOKS; holding?: boolean; wave?: boolean; className?: string }) {
   const p: Look = LOOKS[who];
   const legs = p.legs ?? "#3B3355";
   return (
     <svg viewBox="0 -14 100 146" className={className} aria-hidden stroke={INK} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" overflow="visible">
       {[42, 58].map((x) => <g key={x}><rect x={x - 6} y="101" width="12" height="20" rx="3" fill={legs} /><path d={`M${x - 8} 126c0-8 16-8 16 0z`} fill={INK} /></g>)}
-      {[33, 67].map((x) => <g key={x} transform={holding ? `rotate(${x < 50 ? -42 : 42} ${x} 82)` : undefined}><rect x={x - 5} y="78" width="10" height="25" rx="5" fill={p.top} /><circle cx={x} cy="104" r="5.5" fill={p.skin} /></g>)}
+      {[33, 67].map((x) => <g key={x} className={wave && x > 50 ? "fig-wave" : undefined} transform={holding ? `rotate(${x < 50 ? -42 : 42} ${x} 82)` : undefined}><rect x={x - 5} y="78" width="10" height="25" rx="5" fill={p.top} /><circle cx={x} cy="104" r="5.5" fill={p.skin} /></g>)}
       <path d="M37 74h26l6 32H31z" fill={p.top} /><path d="M43 74l7 12 7-12" fill="none" strokeWidth="2.4" />
       <circle cx="18" cy="50" r="6" fill={p.skin} /><circle cx="82" cy="50" r="6" fill={p.skin} /><rect x="18" y="12" width="64" height="63" rx="29" fill={p.skin} />
       <g stroke="none"><circle cx="31" cy="60" r="5.5" fill="#FF6FB1" opacity=".75" /><circle cx="69" cy="60" r="5.5" fill="#FF6FB1" opacity=".75" />
-        <g fill={INK}><ellipse cx="38" cy="50" rx="4.2" ry="6" /><ellipse cx="62" cy="50" rx="4.2" ry="6" /><circle cx="39.5" cy="47.5" r="1.7" fill="#fff" /><circle cx="63.5" cy="47.5" r="1.7" fill="#fff" /></g></g>
+        <g className="fig-eyes" fill={INK}><ellipse cx="38" cy="50" rx="4.2" ry="6" /><ellipse cx="62" cy="50" rx="4.2" ry="6" /><circle cx="39.5" cy="47.5" r="1.7" fill="#fff" /><circle cx="63.5" cy="47.5" r="1.7" fill="#fff" /></g></g>
       <path d="M43 60q7 9 14 0z" fill="#fff" /><Hair look={p} />
       {p.glasses && <g fill="none" strokeWidth="2.6"><circle cx="38" cy="50" r="10" /><circle cx="62" cy="50" r="10" /><path d="M48 50h4" /></g>}
       {holding && <g transform="translate(35 84)"><rect width="30" height="36" rx="2" fill="#fff" /><path d="M6 9h18M6 16h18M6 23h11" strokeWidth="2.2" /></g>}

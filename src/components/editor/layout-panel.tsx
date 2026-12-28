@@ -36,8 +36,8 @@ export function LayoutPanel({ layout, onChange, college, people, letterheadId, o
   const signers = layout.signatures;
   const signer = (s: Layout["signatures"][number]) => s.person_id === "sender" ? "The writer" : s.role ? `${s.label || ROLES[s.role as keyof typeof ROLES]} (whoever approves as ${ROLES[s.role as keyof typeof ROLES] ?? s.role})` : people.find((p) => p.id === s.person_id)?.name ?? "Someone no longer listed";
   const swap = <T,>(list: T[], i: number) => { const n = [...list]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; return n; };
-  const item = "flex min-h-11 items-center gap-2.5 rounded-control border border-line py-1.5 pl-3 pr-1.5 text-sm font-semibold";
-  const tiny = "grid size-7.5 shrink-0 place-items-center rounded-lg text-mute hover:bg-sunk hover:text-ink [&_svg]:size-4";
+  const item = "flex min-h-11 items-center gap-2.5 rounded-control border-2 border-ink py-1.5 pl-3 pr-1.5 text-sm font-semibold";
+  const tiny = "grid size-7.5 shrink-0 place-items-center rounded-lg text-mute hover:bg-sand-soft hover:text-ink [&_svg]:size-4";
   return (
     <>
       <Section title="Letterhead">

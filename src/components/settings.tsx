@@ -63,7 +63,7 @@ function Units({ college }: { college: College }) {
   };
   const list = (kind: "departments" | "clubs", title: string, rows: Unit[]) => (
     <section className="panel overflow-hidden">
-      <div className="flex items-center justify-between border-b border-line px-5 py-3.5"><h2 className="text-lg">{title}</h2><Button size="sm" onClick={() => setEdit({ kind, name: "", code: "" })}><Plus />Add</Button></div>
+      <div className="flex items-center justify-between border-b border-line px-5 py-3.5"><h2 className="text-[25px]">{title}</h2><Button size="sm" onClick={() => setEdit({ kind, name: "", code: "" })}><Plus />Add</Button></div>
       {rows.length ? <ul className="divide-y divide-line">{rows.map((u) => <li key={u.id} className="flex items-center gap-3 py-2 pl-5 pr-3"><span className="min-w-0 flex-1 truncate font-semibold">{u.name}</span><span className="text-sm text-mute">{u.code}</span><Button size="icon-sm" variant="ghost" aria-label={`Edit ${u.name}`} onClick={() => setEdit({ kind, id: u.id, name: u.name, code: u.code, department_id: u.department_id })}><PenLine /></Button></li>)}</ul> : <p className="px-5 py-6 text-mute">None yet.</p>}
     </section>
   );
@@ -107,7 +107,7 @@ function Routes({ chains, accounts }: { chains: Chain[]; accounts: Profile[] }) 
         {edit && <div className="grid gap-4">
           <Field label="Name">{(p) => <Input {...p} value={edit.name} maxLength={120} onChange={(e) => setEdit({ ...edit, name: e.target.value })} placeholder="HOD, then Principal" />}</Field>
           <ol className="grid gap-3">{edit.steps.map((s, i) => (
-            <li key={i} className="grid gap-3 rounded-[14px] border border-line p-3.5">
+            <li key={i} className="grid gap-3 rounded-[16px] border-2 border-ink p-3.5">
               <div className="flex items-center gap-1.5"><span className="tnum grid size-7 shrink-0 place-items-center rounded-full bg-sunk text-sm font-bold">{i + 1}</span><Input aria-label={`Name of step ${i + 1}`} value={s.name} maxLength={80} onChange={(e) => step(i, { name: e.target.value })} />
                 <Button size="icon-sm" variant="ghost" disabled={!i} aria-label="Move up" onClick={() => setEdit({ ...edit, steps: edit.steps.map((x, k) => (k === i - 1 ? edit.steps[i] : k === i ? edit.steps[i - 1] : x)) })}><ArrowUp /></Button><Button size="icon-sm" variant="ghost" aria-label="Remove step" onClick={() => setEdit({ ...edit, steps: edit.steps.filter((_, k) => k !== i) })}><X /></Button></div>
               <div className="grid gap-3 sm:grid-cols-2">

@@ -127,10 +127,10 @@ export function useCanvas({ data, links, content, onChange, onPick, onLayout }: 
           </div>
         </div>
       </div>
-      <div className="absolute bottom-4 right-5 flex items-center rounded-control border border-line bg-surface p-0.5 text-sm font-semibold shadow-float max-lg:hidden">
-        <button aria-label="Zoom out" onClick={() => step(-0.1)} className="grid size-8 place-items-center rounded-lg hover:bg-sunk"><Minus className="size-4" /></button>
-        <button onClick={() => setZoom(null)} title="Fit to the window" className="tnum h-8 w-13 rounded-lg hover:bg-sunk">{Math.round(scale * 100)}%</button>
-        <button aria-label="Zoom in" onClick={() => step(0.1)} className="grid size-8 place-items-center rounded-lg hover:bg-sunk"><Plus className="size-4" /></button>
+      <div className="absolute bottom-4 right-5 flex items-center rounded-control border-2 border-ink bg-surface p-0.5 text-sm font-semibold shadow-float max-lg:hidden">
+        <button aria-label="Zoom out" onClick={() => step(-0.1)} className="grid size-8 place-items-center rounded-lg hover:bg-sand-soft"><Minus className="size-4" /></button>
+        <button onClick={() => setZoom(null)} title="Fit to the window" className="tnum h-8 w-13 rounded-lg hover:bg-sand-soft">{Math.round(scale * 100)}%</button>
+        <button aria-label="Zoom in" onClick={() => step(0.1)} className="grid size-8 place-items-center rounded-lg hover:bg-sand-soft"><Plus className="size-4" /></button>
         <span className="tnum border-l border-line px-3 text-mute">{count} {count === 1 ? "page" : "pages"}</span>
       </div>
     </div>
