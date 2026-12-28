@@ -35,7 +35,7 @@ export function AskBox({ start = "", autoFocus }: { start?: string; autoFocus?: 
   const [leaving, setLeaving] = useState(false);
   const { busy, run } = useAsk();
   const on = !!busy || leaving, short = about.trim().length < 8;
-  const go = () => { if (!short && !on) void run("start", () => startFromDescription({ description: about }), (d) => { setLeaving(true); router.push(`/documents/${d}`); }); };
+  const go = () => { if (!short && !on) void run("start", () => startFromDescription({ description: about }), (d) => { setLeaving(true); toast("Your draft is ready. Check the dates, then fill in what's left."); router.push(`/documents/${d}`); }); };
   return (
     <form className="panel !bg-field-say p-5 sm:p-6" onSubmit={(e) => { e.preventDefault(); go(); }}>
       <label htmlFor={id} className="flex items-center gap-2 font-loud text-[26px] tracking-[0.025em]"><Sparkles aria-hidden className="size-5" />Say what you need</label>
