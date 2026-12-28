@@ -4,10 +4,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Files, House, Landmark, LayoutTemplate, LogOut, Menu as MenuIcon, PenLine, Search, Settings, Shapes, Stamp, UserRound } from "lucide-react";
 import { Jump } from "./jump";
-import { Seal } from "./seal";
 import { Backers } from "./backers";
 import { ThemeButton } from "./theme";
-import { MadeBy } from "./made-by";
 import { WarmLink } from "./warm-link";
 import { Wordmark } from "./wordmark";
 import { Button } from "./ui/button";
@@ -65,7 +63,7 @@ export function Shell({ me, waiting, college: short, maker, ai, children }: { ai
             </WarmLink>
           ))}</div>)}
         </nav>
-        <div className="mx-1 mb-3 mt-auto flex items-center gap-2 pt-4"><Seal maker={maker} className="w-20 -rotate-6" /><Backers of={maker} plain className="h-10 gap-1.5" /></div>
+        <div className="mx-1 mb-3 mt-auto flex items-center gap-2 pt-4"><Backers of={maker} plain className="h-10 gap-1.5" /></div>
         <Menu align="start" trigger={
           <button className="flex items-center gap-3 rounded-control p-2 text-left transition-colors hover:bg-sand-soft">
             <Avatar name={me.name} className="size-9" /><span className="min-w-0 leading-tight"><b className="block truncate text-sm">{me.name}</b><span className="block truncate text-[13px] text-mute">{ROLES[me.role]}{short && !isMember(me.role) && `, ${short}`}</span></span>
@@ -77,7 +75,7 @@ export function Shell({ me, waiting, college: short, maker, ai, children }: { ai
         <div className="flex items-center"><Button variant="ghost" size="icon" aria-label="Search" onClick={() => setSeek(true)}><Search /></Button><ThemeButton /></div>
       </header>
 
-      <main id="main" className="mx-auto w-full max-w-[1120px] px-5 pb-32 pt-8 sm:px-8 lg:pb-20 lg:pt-11">{children}<MadeBy maker={maker} className="mx-auto mt-16 justify-center text-center" /></main>
+      <main id="main" className="mx-auto w-full max-w-[1120px] px-5 pb-32 pt-8 sm:px-8 lg:pb-20 lg:pt-11">{children}</main>
 
       <nav aria-label="Main" className="panel fixed inset-x-3 bottom-[max(0.9rem,env(safe-area-inset-bottom))] z-30 grid grid-cols-5 gap-0.5 p-1.5 lg:hidden">
         {bar.map((l) => l ? (
