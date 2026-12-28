@@ -258,11 +258,14 @@ export function checkPage(page: string, o: { source: string; /** The part of it 
   const base = [...new Set([...numbers(source).map((n) => n.v), ...inWords(source), ...spans, ...columns.map((c) => c.length)])].slice(0, 250);
   const shares = [...source.matchAll(/(?<![\d.])(\d{1,3}(?:\.\d{1,3})?)\s{0,3}(?:%|per ?cent)/gi)].map((x) => +x[1]).filter((x) => x > 0 && x < 100);
   const added = new Set<number>(base.slice(0, 120).flatMap((b) => shares.map((x) => b * x / 100)));
-  for (const c of columns) { let s = 0; for (const v of c) { s += v; added.add(Math.round(s * 100) / 100); for (const p of shares) { added.add(Math.round(s * p) / 100); added.add(Math.round(s * (100 + p)) / 100); } } }
+  // The first figure is no sum yet, so it has to come from somewhere itself.
+  for (const c of columns) { let s = 0; for (const [i, v] of c.entries()) { s += v; if (i) added.add(Math.round(s * 100) / 100); for (const p of shares) { added.add(Math.round(s * p) / 100); added.add(Math.round(s * (100 + p)) / 100); } } }
   const few = base.length <= 12, pairs = base.length <= 120 ? base : [], year = +today.slice(0, 4);
   const holds = (n: number) => n <= 1 || Math.abs(n - year) <= 1 || base.some((b) => near(b, n)) || [...added].some((a) => near(a, n, 0.51))
     || pairs.some((a) => pairs.some((b) => near(a * b, n) || (few && (near(a + b, n) || near((a + b) / 2, n) || near(a - b, n))) || (b > 0 && a <= b && near(a / b * 100, n, 0.51))));
-  const strayNumbers = lines.flatMap((l) => numbers(l.replace(/^\s*\d+[.)]\s/, "").replace(/(?<!\d)([6-9]\d{4})[\s-](\d{5})(?!\d)/g, "$1$2"))).filter((n) => !holds(n.v) && !(n.v > 1e7 && all.includes(String(n.v)))).map((n) => n.word);
+  // "80 members for 3 days at 90 each" is worked out from everything in front of it.
+  const worked = (n: number, by: number[]) => by.length > 2 && by.length < 6 && by.every(holds) && [by, by.slice(1)].some((f) => f.length > 2 && near(f.reduce((a, b) => a * b, 1), n));
+  const strayNumbers = lines.flatMap((l) => numbers(l.replace(/^\s*\d+[.)]\s/, "").replace(/(?<!\d)([6-9]\d{4})[\s-](\d{5})(?!\d)/g, "$1$2")).filter((n, i, line) => !holds(n.v) && !worked(n.v, line.filter((_, j) => j !== i).map((x) => x.v)))).filter((n) => !(n.v > 1e7 && all.includes(String(n.v)))).map((n) => n.word);
   const flat = source.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ");
   const strayPeople = people(body).filter((p) => !p.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(" ").filter((w) => w.length > 2).every((w) => flat.includes(w)));
 
