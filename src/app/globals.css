@@ -93,8 +93,12 @@
 .ProseMirror { outline: none; }
 .ProseMirror .doc-signs, .ProseMirror .doc-photo { cursor: pointer; border-radius: 4px; }
 .ProseMirror .ProseMirror-selectednode.doc-signs, .ProseMirror .ProseMirror-selectednode.doc-photo { outline: 2px solid var(--ink); outline-offset: 4px; }
-.ProseMirror .doc-break { position: relative; }
-.ProseMirror .doc-break::after { content: ""; position: absolute; inset: -5px 0; border-top: 1.5px dashed var(--mute); top: 0; cursor: pointer; }
+.ProseMirror .doc-break { position: relative; height: 18px; margin: 4px 0; cursor: pointer; }
+.ProseMirror .doc-break::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1.5px dashed var(--line-strong); }
+.ProseMirror .doc-break::before { content: "Page break"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1; background: var(--surface); padding: 0 8px; font: 600 10.5px/16px var(--font-sans); color: var(--mute); border: 1px solid var(--line); border-radius: 999px; }
+.ProseMirror .ProseMirror-selectednode.doc-break::before { border-color: var(--ink); color: var(--ink); background: var(--sand-soft); }
+.ProseMirror .column-resize-handle { position: absolute; right: -2px; top: 0; bottom: 0; width: 4px; background: var(--ready); cursor: col-resize; z-index: 20; }
+.ProseMirror.resize-cursor { cursor: col-resize; }
 .chip-block { display: block; }
 .chip.chip-block:not([data-empty]) { background: none; box-shadow: none; white-space: normal; }
 .chip-block > :not(.doc-spacer) { background: color-mix(in srgb, var(--sand) 26%, transparent); border-radius: 3px; }

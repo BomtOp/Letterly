@@ -50,6 +50,28 @@ const fill = action(z.object({ id: z.uuid(), description: describe }), async (p,
 });
 export async function fillBlanks(i: Parameters<typeof fill>[0]) { return fill(i); }
 
+const poster = action(z.instanceof(FormData), async (form, me) => {
+  const id = z.uuid().parse(form.get("id"));
+  const file = form.get("poster");
+  if (!(file instanceof File) || !file.size) throw new Problem("Choose an event poster image first.");
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Problem("Use a PNG, JPEG or WebP image for the poster.");
+  if (file.size > 4_500_000) throw new Problem("The poster image is too large.");
+  const notes = String(form.get("notes") ?? "").trim().slice(0, 4000);
+  const d = await draft(id, me.id);
+  const fields = d.fields as unknown as TemplateField[];
+  if (!fields.length) throw new Problem("This template has no blanks to fill.");
+  const dataUrl = `data:${file.type};base64,${Buffer.from(await file.arrayBuffer()).toString("base64")}`;
+  const got = await ask(
+    "answers",
+    answers,
+    `${FILL}\nRead all event details carefully from the attached event poster image (title, date, time, venue, speaker, qualifications, organiser, theme) together with any extra notes from the writer.`,
+    `Today is ${today()}. Document: ${d.title} (${CATEGORIES[d.category]}).\nBlanks:\n${questions(fields)}${notes ? `\n\nExtra notes:\n${wrap(notes)}` : ""}`,
+    dataUrl,
+  );
+  return { values: sound(got, fields), missing: got.missing.slice(0, 12) };
+});
+export async function fillFromPoster(f: FormData) { return poster(f); }
+
 const markupHelp = `Write in this plain markup: a blank line between paragraphs; one line break for a new line in an address; **bold**; "## Heading"; "- item" lists; "1. item" lists; "| a | b |" tables; "[signatures:left]" for the signature space.`;
 const write = action(z.object({ id: z.uuid(), description: describe, content: z.unknown() }), async (p, me) => {
   const d = await draft(p.id, me.id);

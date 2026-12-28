@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Download } from "lucide-react";
 import { DocumentFilters } from "@/components/doc/filters";
 import { DocRow } from "@/components/doc/rows";
 import { RowMenu } from "@/components/doc/row-menu";
@@ -32,9 +33,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const filtered = Object.entries(q).some(([k, v]) => v && k !== "page");
   const last = Math.max(1, Math.ceil((count ?? 0) / SIZE));
   const to = (n: number) => `/documents?${new URLSearchParams({ ...Object.fromEntries(Object.entries(q).filter((e): e is [string, string] => !!e[1])), page: String(n) })}`;
+  const exportHref = `/api/documents/register?${new URLSearchParams(Object.fromEntries(Object.entries(q).filter((e): e is [string, string] => !!e[1] && e[0] !== "page")))}`;
   return (
     <>
-      <Head title="Documents" />
+      <Head title="Documents">
+        <Button asChild size="sm"><a href={exportHref} download><Download />Export register (CSV)</a></Button>
+      </Head>
       <DocumentFilters value={{ q: q.q ?? "", status: q.status ?? "", category: q.category ?? "", club: q.club ?? "", department: q.department ?? "", whose: q.whose ?? "" }} clubs={c.clubs} departments={c.departments} />
       <div className="panel overflow-hidden">
         {data?.length ? <ul className="divide-y divide-line">{data.map((d) => (

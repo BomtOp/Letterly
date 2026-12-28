@@ -2,7 +2,7 @@
 
 Every document. Effortlessly.
 
-A private writing desk for one college: letters, permissions, circulars, certificates and event reports, on the official letterhead, as PDF or Word. It is built for a small group. Nobody can sign up; the administrator adds each person.
+A clean writing desk for everyone—personal letters, proposals, circulars, certificates, and event reports, on custom or official letterheads, exported as PDF or Word. Anyone can create an account (with email or Google/Microsoft SSO) and start writing right away.
 
 ## Run it on your computer
 

@@ -2,7 +2,7 @@
 import { useRef } from "react";
 import { useEditorState, type Editor } from "@tiptap/react";
 import { NodeSelection } from "@tiptap/pm/state";
-import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, ChevronDown, Columns3, Image as Photo, Italic, List, ListOrdered, Plus, Redo2, Rows3, Signature, SquareDashed, Table as TableIcon, Trash2, Underline, Undo2, FileText } from "lucide-react";
+import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Captions, ChevronDown, Columns2, Columns3, Image as Photo, Italic, List, ListOrdered, Merge, Plus, Redo2, Rows3, Signature, Split, SquareDashed, Table as TableIcon, Trash2, Underline, Undo2, FileText } from "lucide-react";
 import { Tip } from "../ui/bits";
 import { Menu, MenuItem, MenuLine } from "../ui/menu";
 import { BUILT_IN } from "@/engine/fields";
@@ -15,7 +15,7 @@ const B = ({ label, on, children, ...p }: { label: string; on?: boolean } & Reac
 const Line = () => <span className="mx-1 h-5 w-px shrink-0 bg-line" />;
 const drop = "flex h-8.5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[9px] px-2.5 text-sm font-semibold hover:bg-sunk [&_svg]:size-4";
 
-export function Toolbar({ editor, fields, onPhoto }: { editor: Editor | null; fields: TemplateField[]; onPhoto?: (files: File[]) => void }) {
+export function Toolbar({ editor, fields, onPhoto, onSigns }: { editor: Editor | null; fields: TemplateField[]; onPhoto?: (files: File[]) => void; onSigns?: () => void }) {
   const file = useRef<HTMLInputElement>(null);
   const s = useEditorState({
     editor,
@@ -24,6 +24,10 @@ export function Toolbar({ editor, fields, onPhoto }: { editor: Editor | null; fi
       ul: e.isActive("bulletList"), ol: e.isActive("orderedList"), table: e.isActive("table"), undo: e.can().undo(), redo: e.can().redo(),
       align: (["left", "center", "right"] as const).find((a) => e.isActive({ textAlign: a })) ?? "justify",
       block: e.state.selection instanceof NodeSelection && !e.state.selection.node.isInline ? e.state.selection.node.type.name : "", signs: e.getAttributes("signatures").align as string | undefined,
+      photoSize: (e.getAttributes("photo").size as string | undefined) ?? "full",
+      photoCaption: (e.getAttributes("photo").caption as string | undefined) ?? "",
+      canMerge: e.can().mergeCells(),
+      canSplit: e.can().splitCell(),
     },
   });
   if (!editor || !s) return <div className="h-12 border-b border-line bg-surface" />;
@@ -46,7 +50,7 @@ export function Toolbar({ editor, fields, onPhoto }: { editor: Editor | null; fi
         <MenuItem onSelect={() => c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><TableIcon />Table</MenuItem>
         {onPhoto && <MenuItem onSelect={() => file.current?.click()}><Photo />Photographs</MenuItem>}
         <MenuItem onSelect={() => c().insertContent([{ type: "pageBreak" }, { type: "paragraph" }]).run()}><FileText />Page break</MenuItem>
-        <MenuItem onSelect={() => c().insertContent({ type: "signatures", attrs: { align: "left" } }).run()}><Signature />Signatures</MenuItem>
+        <MenuItem onSelect={() => { onSigns?.(); c().insertContent({ type: "signatures", attrs: { align: "left" } }).run(); }}><Signature />Signatures</MenuItem>
       </Menu>
       <Menu align="start" trigger={<button className={drop}><SquareDashed />Blank</button>}>
         <div className="max-h-80 overflow-y-auto">
@@ -56,9 +60,21 @@ export function Toolbar({ editor, fields, onPhoto }: { editor: Editor | null; fi
         </div>
       </Menu>
       {s.table && <><Line /><Menu align="start" trigger={<button className={drop}><TableIcon />Table<ChevronDown /></button>}>
-        <MenuItem onSelect={() => c().addRowAfter().run()}><Rows3 />Add a row below</MenuItem><MenuItem onSelect={() => c().addColumnAfter().run()}><Columns3 />Add a column to the right</MenuItem><MenuItem onSelect={() => c().toggleHeaderRow().run()}><Bold />Bold first row</MenuItem><MenuLine />
+        <MenuItem onSelect={() => c().addRowBefore().run()}><Rows3 />Add a row above</MenuItem>
+        <MenuItem onSelect={() => c().addRowAfter().run()}><Rows3 />Add a row below</MenuItem>
+        <MenuItem onSelect={() => c().addColumnBefore().run()}><Columns3 />Add a column to the left</MenuItem>
+        <MenuItem onSelect={() => c().addColumnAfter().run()}><Columns3 />Add a column to the right</MenuItem>
+        <MenuItem onSelect={() => c().toggleHeaderRow().run()}><Bold />Bold first row</MenuItem>
+        {(s.canMerge || s.canSplit) && <MenuLine />}
+        {s.canMerge && <MenuItem onSelect={() => c().mergeCells().run()}><Merge />Merge cells</MenuItem>}
+        {s.canSplit && <MenuItem onSelect={() => c().splitCell().run()}><Split />Split cell</MenuItem>}
+        <MenuLine />
         <MenuItem danger onSelect={() => c().deleteRow().run()}><Trash2 />Delete row</MenuItem><MenuItem danger onSelect={() => c().deleteColumn().run()}><Trash2 />Delete column</MenuItem><MenuItem danger onSelect={() => c().deleteTable().run()}><Trash2 />Delete table</MenuItem>
       </Menu></>}
+      {s.block === "photo" && <><Line />
+        <B label={s.photoSize === "half" ? "Full width photo" : "Side-by-side (2-up) photo"} on={s.photoSize === "half"} onClick={() => c().updateAttributes("photo", { size: s.photoSize === "half" ? "full" : "half" }).run()}><Columns2 /></B>
+        <B label="Edit caption" on={!!s.photoCaption} onClick={() => { const next = window.prompt("Photo caption (leave blank to remove):", s.photoCaption); if (next !== null) c().updateAttributes("photo", { caption: next.trim().slice(0, 200) }).run(); }}><Captions /></B>
+      </>}
       {s.block === "signatures" && <><Line /><Menu align="start" trigger={<button className={drop}><Signature />Place<ChevronDown /></button>}>
         {([["left", "On the left"], ["center", "In the centre"], ["right", "On the right"], ["spread", "Across the page"]] as const).map(([v, l]) => <MenuItem key={v} onSelect={() => c().updateAttributes("signatures", { align: v }).run()}>{l}</MenuItem>)}
       </Menu></>}

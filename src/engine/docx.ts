@@ -58,18 +58,28 @@ export async function toDocx(d: DocumentData, image: (path: string) => Promise<B
       case "table": {
         const rows = n.content ?? [];
         const cols = Math.max(1, ...rows.map((r) => (r.content ?? []).reduce((s, c) => s + (Number(c.attrs?.colspan) || 1), 0)));
-        const each = Math.floor(twip(width) / cols);
+        const rawW = (rows[0]?.content ?? []).flatMap((c) => Array.isArray(c.attrs?.colwidth) ? (c.attrs!.colwidth as number[]) : []);
+        const sumW = rawW.length === cols ? rawW.reduce((s, x) => s + x, 0) : 0;
+        const colWidths = sumW > 0 ? rawW.map((x) => Math.max(400, Math.round((x / sumW) * twip(width)))) : Array(cols).fill(Math.floor(twip(width) / cols));
         return [new Table({
-          width: { size: twip(width), type: WidthType.DXA }, columnWidths: Array(cols).fill(each),
-          rows: rows.map((r) => new TableRow({
-            cantSplit: true,
-            children: (r.content ?? []).map((c) => new TableCell({
-              columnSpan: Number(c.attrs?.colspan) || 1, rowSpan: Number(c.attrs?.rowspan) || 1,
-              width: { size: each * (Number(c.attrs?.colspan) || 1), type: WidthType.DXA },
-              margins: { top: 80, bottom: 80, left: 110, right: 110 },
-              children: (c.content ?? []).flatMap((x) => block(x, { inCell: true, bold: c.type === "tableHeader" })),
-            })),
-          })),
+          width: { size: twip(width), type: WidthType.DXA }, columnWidths: colWidths,
+          rows: rows.map((r) => {
+            let colIdx = 0;
+            return new TableRow({
+              cantSplit: true,
+              children: (r.content ?? []).map((c) => {
+                const cs = Number(c.attrs?.colspan) || 1;
+                const cellW = colWidths.slice(colIdx, colIdx + cs).reduce((s, x) => s + x, 0) || Math.floor(twip(width) / cols);
+                colIdx += cs;
+                return new TableCell({
+                  columnSpan: cs, rowSpan: Number(c.attrs?.rowspan) || 1,
+                  width: { size: cellW, type: WidthType.DXA },
+                  margins: { top: 80, bottom: 80, left: 110, right: 110 },
+                  children: (c.content ?? []).flatMap((x) => block(x, { inCell: true, bold: c.type === "tableHeader" })),
+                });
+              }),
+            });
+          }),
         }), new Paragraph({ spacing: { after: Math.round(after / 2) } })];
       }
       case "horizontalRule":
@@ -79,8 +89,14 @@ export async function toDocx(d: DocumentData, image: (path: string) => Promise<B
         const f = d.files[String(n.attrs?.id)];
         const data = photos.get(String(n.attrs?.id));
         if (!f || !data) return [];
-        const k = Math.min(width / f.w, 116 / f.h);
-        return [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: twip(5) }, children: [new ImageRun({ type: "jpg", data, transformation: { width: px(f.w * k), height: px(f.h * k) } })] })];
+        const maxW = n.attrs?.size === "half" ? width * 0.48 : width;
+        const maxH = n.attrs?.size === "half" ? 86 : 116;
+        const k = Math.min(maxW / f.w, maxH / f.h);
+        const cap = typeof n.attrs?.caption === "string" && n.attrs.caption.trim() ? n.attrs.caption.trim() : "";
+        return [
+          new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: cap ? twip(1.5) : twip(5) }, children: [new ImageRun({ type: "jpg", data, transformation: { width: px(f.w * k), height: px(f.h * k) } })] }),
+          ...(cap ? [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: twip(5) }, children: [new TextRun({ text: cap, italics: true, size: Math.round(l.size * 1.7) })] })] : []),
+        ];
       }
       case "signatures": {
         const people = d.context.signatories ?? [];

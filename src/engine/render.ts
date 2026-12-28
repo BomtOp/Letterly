@@ -1,6 +1,7 @@
 import { FONTS, pageSize, placeMarks, textHeight, textTop } from "./layout";
 import { resolveField } from "./fields";
 import { parseMarkup } from "./markup";
+import { qrSvg } from "./qr";
 import type { DocumentData, Layout, Node } from "./types";
 
 export type AssetUrl = (path: string) => string;
@@ -16,16 +17,36 @@ const span = (n: Node, k: string) => {
   return Number.isInteger(v) && v > 1 && v < 30 ? ` ${k.toLowerCase()}="${v}"` : "";
 };
 
+const letters = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+/** What only comes after an address at the top, so a name above it doesn't close the letter. */
+const OPENING = /^\W*(to|sub|subject|respected|dear)\b/i;
+const textOf = (n: Node): string => n.type === "hardBreak" ? "\n" : n.text ?? (n.content ?? []).map(textOf).join("");
+/** The start of the last line holding nothing but the writer's name, for a name typed by hand. */
+function typedName(nodes: Node[], name: string): Node | null {
+  let found: Node | null = null, line: Node[] = [];
+  for (const n of [...nodes, { type: "hardBreak" }]) {
+    if (n.type !== "hardBreak") { line.push(n); continue; }
+    if (line.length && line.every((c) => c.type === "text") && letters(line.map((c) => c.text).join("")) === name) found = line[0];
+    line = [];
+  }
+  return found;
+}
+
 /** The writer's name in the closing lines, where their signature goes: the last one that starts a line of its own. */
 export function signSpot(d: DocumentData): Node | null {
   if (!d.layout.sign || !d.signed?.sender) return null;
   const blocks = d.content.content;
   // A letter with a space for the writer among its signatures is signed there instead.
   if (blocks.some((n) => n.type === "signatures") && d.context.signatories?.some((s) => s.person_id === "sender")) return null;
+  const name = letters(d.context.sender?.name ?? "");
+  let closing = true;
   for (const n of [...blocks].reverse()) {
     if (n.type !== "paragraph") continue;
     const at = (n.content ?? []).findLastIndex((c, i, all) => c.type === "field" && c.attrs?.key === "sender.name" && (!i || all[i - 1].type === "hardBreak"));
     if (at >= 0) return n.content![at];
+    const typed = name && closing ? typedName(n.content ?? [], name) : null;
+    if (typed) return typed;
+    if (OPENING.test(textOf(n))) closing = false;
   }
   return null;
 }
@@ -65,8 +86,10 @@ export function expand(nodes: Node[], d: DocumentData): Node[] {
 function render(n: Node, d: DocumentData, url: AssetUrl): string {
   const kids = () => (n.content ?? []).map((c) => render(c, d, url)).join("");
   switch (n.type) {
-    case "text":
-      return (n.marks ?? []).reduce((s, m) => (Object.hasOwn(TAG, m.type) ? `<${TAG[m.type]}>${s}</${TAG[m.type]}>` : s), esc(n.text));
+    case "text": {
+      const text = (n.marks ?? []).reduce((s, m) => (Object.hasOwn(TAG, m.type) ? `<${TAG[m.type]}>${s}</${TAG[m.type]}>` : s), esc(n.text));
+      return d.signed?.sender && n === signSpot(d) ? mineHtml(d.signed.sender) + text : text;
+    }
     case "field": {
       const r = resolveField(String(n.attrs?.key ?? ""), d);
       const html = r.text ? esc(r.text).replace(/\n/g, "<br>") : `<span class="doc-blank">${"_".repeat(16)}</span>`;
@@ -79,7 +102,13 @@ function render(n: Node, d: DocumentData, url: AssetUrl): string {
     case "bulletList": return `<ul>${kids()}</ul>`;
     case "orderedList": return `<ol>${kids()}</ol>`;
     case "listItem": return `<li>${kids()}</li>`;
-    case "table": return `<table><tbody>${kids()}</tbody></table>`;
+    case "table": {
+      const first = n.content?.[0]?.content ?? [];
+      const widths = first.flatMap((c) => Array.isArray(c.attrs?.colwidth) ? (c.attrs!.colwidth as number[]) : []);
+      const total = widths.reduce((s, w) => s + w, 0);
+      const colgroup = widths.length && total > 0 ? `<colgroup>${widths.map((w) => `<col style="width:${((w / total) * 100).toFixed(2)}%">`).join("")}</colgroup>` : "";
+      return `<table>${colgroup}<tbody>${kids()}</tbody></table>`;
+    }
     case "tableRow": return `<tr>${kids()}</tr>`;
     case "tableCell": return `<td${span(n, "colspan")}${span(n, "rowspan")}>${kids()}</td>`;
     case "tableHeader": return `<th${span(n, "colspan")}${span(n, "rowspan")}>${kids()}</th>`;
@@ -89,7 +118,9 @@ function render(n: Node, d: DocumentData, url: AssetUrl): string {
     case "photo": {
       const f = d.files[String(n.attrs?.id)];
       if (!f) return "";
-      return `<div class="doc-photo"><img src="${esc(url(f.path))}" alt="${esc(n.attrs?.alt)}" width="${f.w}" height="${f.h}"></div>`;
+      const half = n.attrs?.size === "half" ? ` data-size="half"` : "";
+      const cap = typeof n.attrs?.caption === "string" && n.attrs.caption.trim() ? `<span class="doc-photo-cap">${esc(n.attrs.caption.trim())}</span>` : "";
+      return `<div class="doc-photo"${half}><img src="${esc(url(f.path))}" alt="${esc(n.attrs?.alt)}" width="${f.w}" height="${f.h}">${cap}</div>`;
     }
     default: return "";
   }
@@ -143,13 +174,16 @@ export const blocksHtml = (nodes: Node[], d: DocumentData, url: AssetUrl) => nod
 export const flowHtml = (d: DocumentData, url: AssetUrl) =>
   marksSpace(d.layout, d) + expand(d.content.content ?? [], d).map((n) => render(n, d, url)).join("");
 
-/** Everything on a page that isn't the text: letterhead, border and footer. */
-export function chromeHtml(l: Layout, d: Pick<DocumentData, "context">, url: AssetUrl, page: number, pages: number): string {
+/** Everything on a page that isn't the text: letterhead, border, watermark, QR and footer. */
+export function chromeHtml(l: Layout, d: Pick<DocumentData, "context" | "watermark" | "verifyUrl" | "ref">, url: AssetUrl, page: number, pages: number): string {
   const { context: c } = d;
   let out = "";
   if (l.frame.show) {
     const i = l.frame.inset;
     out += `<div class="doc-frame" style="top:${i.top}mm;right:${i.right}mm;bottom:${i.bottom}mm;left:${i.left}mm"></div>`;
+  }
+  if (d.watermark) {
+    out += `<div class="doc-watermark" aria-hidden="true"><span>${esc(d.watermark)}</span></div>`;
   }
   if (page === 0 || !l.header.firstPageOnly) {
     const at = `top:${l.header.top}mm;left:${l.header.left}mm;width:${l.header.width}mm`;
@@ -162,6 +196,11 @@ export function chromeHtml(l: Layout, d: Pick<DocumentData, "context">, url: Ass
     }
   }
   if (page === 0) out += marksHtml(l, d, url);
+  if (page === 0 && d.verifyUrl) {
+    const right = l.frame.show ? l.frame.inset.right + 2 : l.margins.right;
+    const bottom = l.footer.show ? l.footer.bottom + 5 : 10;
+    out += `<div class="doc-qr" style="right:${right}mm;bottom:${bottom}mm">${qrSvg(d.verifyUrl)}<span>Scan to verify${d.ref ? `<br>${esc(d.ref)}` : ""}</span></div>`;
+  }
   if (l.footer.show) {
     const text = l.footer.text || c.institution?.name || "";
     const side = l.frame.show ? Math.max(l.frame.inset.left, l.frame.inset.right) + 1.5 : l.margins.left;

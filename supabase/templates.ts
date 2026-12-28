@@ -344,6 +344,132 @@ You are requested to attend the {{meeting}} on **{{on}}** at **{{at}}** in **{{v
 
 [page]`,
   },
+  {
+    slug: "expert-talk-report", name: "Expert talk post-event report",
+    description: "Structured report for an expert talk or guest lecture: description, major areas addressed, outcomes, speaker summary table and photos.",
+    category: "event_report", collection: "event", chain: "report", recipient: false, roles: STAFF_AND_CLUBS,
+    layout: { marks: [], signatures: [{ role: "faculty", label: "Sign of Organizing Faculty" }, { role: "hod", label: "Sign of HOD" }, { role: "management", label: "Approved by Director" }] },
+    fields: [
+      t("event", "Name of the event", "An Expert Talk on \"Future Ready Life Skills\""),
+      day("on", "Event date"), time("at", "Time"), t("venue", "Venue", "Auditorium, Block name"),
+      t("speaker", "Keynote speaker", "Speaker's full name and title"),
+      t("qualifications", "Qualifications", "Degrees, designation and organisation"),
+      t("participants", "Participants", "Students and Faculty Members"),
+      long("description", "Event description", "Objective of the session, introduction of the speaker and key highlights."),
+      long("topics", "Major areas addressed", "Start each line with - to make a bullet list of topics covered."),
+      long("outcomes", "Event outcome", "Overall achievement and bullet points (- item) of what participants gained."),
+      long("conclusion", "Conclusion", "Short closing summary of the session's impact."),
+      long("remarks", "Remarks or suggestions", "", false),
+    ],
+    body: `# ^ Post Event Report
+
+**Name of the Event:** {{event}}
+**Event Date:** {{on}}
+**Report Submitted:** {{date}}
+
+## Event Description:
+
+The **{{event}}** was successfully conducted on **{{on}}** at **{{at}}** at **{{venue}}**, {{institution.name}}.
+
+{{description}}
+
+## Major Areas Addressed During the Session:
+
+{{topics}}
+
+## Event Outcome:
+
+{{outcomes}}
+
+{{conclusion}}
+
+| Particulars | Details |
+| Name of the Event | {{event}} |
+| Date | {{on}} |
+| Time | {{at}} |
+| Venue | {{venue}} |
+| Keynote Speaker | {{speaker}} |
+| Qualifications | {{qualifications}} |
+| Institution | {{institution.name}} |
+| Participants | {{participants}} |
+
+---
+
+**Report Prepared by:**
+**{{sender.name}}**
+{{sender.designation}}
+{{club.name}}
+
+**Enclosures:** {{photos}} Photographs
+
+**Any remark/suggestion:**
+
+{{remarks}}
+
+[signatures:spread]
+
+[page]`,
+  },
+  {
+    slug: "recruitment-report", name: "Club recruitment post-event report",
+    description: "Structured report for club recruitment interviews: drive summary, domains evaluated, outcomes, recruitment statistics table and photos.",
+    category: "event_report", collection: "event", chain: "report", recipient: false, roles: STAFF_AND_CLUBS,
+    layout: { marks: [], signatures: [{ role: "faculty", label: "Sign of Organizing Faculty" }, { role: "hod", label: "Sign of HOD" }, { role: "management", label: "Approved by Director" }] },
+    fields: [
+      t("event", "Name of the event", "Club Recruitment Interviews 2026–27"),
+      t("tenure", "Academic tenure", "2026–27"),
+      t("dates", "Interview dates", "30 July 2026 & 31 July 2026"),
+      t("eligible", "Eligible students", "II Year & III Year B.Tech students"),
+      count("registered", "Total registrations received"),
+      count("selected", "Total members selected"),
+      long("description", "Event description", "Objective of the drive, interview process, and domains evaluated (start lines with - for bullets)."),
+      long("outcomes", "Event outcome", "How the drive fulfilled its objective and how newly recruited members will contribute (- item)."),
+      long("remarks", "Remarks or suggestions", "", false),
+    ],
+    body: `# ^ POST-EVENT REPORT
+
+**Name of the Event:** {{event}}
+**Event Date:** {{dates}}
+**Report Submitted:** {{date}}
+
+## Event Description:
+
+The **{{event}}** for the **{{tenure}}** tenure was successfully conducted on **{{dates}}** by **{{club.name}}**, {{institution.name}}. The recruitment process was open to **{{eligible}}**.
+
+A total of **{{registered}}** student registrations were received for the recruitment process. After careful evaluation of all candidates, **{{selected}}** students were selected to become members of **{{club.name}}** for the **{{tenure}}** tenure.
+
+{{description}}
+
+## Event Outcome:
+
+{{outcomes}}
+
+## Recruitment Statistics
+
+| Particulars | Details |
+| Eligible Students | {{eligible}} |
+| Interview Dates | {{dates}} |
+| Total Registrations Received | {{registered}} |
+| Total Members Selected | {{selected}} |
+
+---
+
+**Report Prepared By:**
+**{{sender.name}}**
+**{{club.name}}**
+
+Enclosures: {{photos}} Photographs
+
+**Any remark/suggestion:**
+
+{{remarks}}
+
+[signatures:spread]
+
+[page]
+
+^ **Glimpses of the Interview**`,
+  },
   ...(["Participation", "Appreciation"] as const).map((kind): Seed => ({
     slug: `certificate-of-${kind.toLowerCase()}`, name: `Certificate of ${kind.toLowerCase()}`,
     description: kind === "Participation" ? "For people who took part in an event." : "Thank a volunteer, judge or speaker.",
@@ -487,5 +613,184 @@ Start writing here.`,
     body: `**Date:** {{date}}
 
 Start writing here.`,
+  },
+  {
+    slug: "cover-letter", name: "Cover letter", description: "A clean, modern cover letter for a job or internship application.", category: "administrative", collection: "student", chain: "hod", recipient: false,
+    layout: { marks: [], header: { mode: "none" }, frame: { show: false } },
+    fields: [
+      t("hiring_manager", "Hiring manager or team", "Hiring Manager"),
+      t("company", "Company name"),
+      t("role", "Position applied for", "Software Engineering Intern"),
+      long("opening", "Opening paragraph", "Why you are excited about this role and company."),
+      long("experience", "Key experience and achievements", "Highlight 2–3 relevant projects, skills, or results."),
+      long("closing", "Closing paragraph", "Thank them and express interest in an interview."),
+    ],
+    body: `**{{sender.name}}**
+{{sender.email}} · {{sender.phone}}
+
+**Date:** {{date}}
+
+**To
+{{hiring_manager}}**
+{{company}}
+
+**Subject: Application for {{role}}**
+
+Dear {{hiring_manager}},
+
+{{opening}}
+
+{{experience}}
+
+{{closing}}
+
+Yours sincerely,
+
+**{{sender.name}}**`,
+  },
+  {
+    slug: "resignation-letter", name: "Resignation letter", description: "A polite, formal resignation letter with notice period and handover details.", category: "administrative", collection: "faculty", chain: "hod", recipient: false,
+    layout: { marks: [], header: { mode: "none" }, frame: { show: false } },
+    fields: [
+      t("manager", "Manager's name"),
+      t("company", "Organisation name"),
+      t("position", "Your current role"),
+      day("last_day", "Last working day"),
+      long("handover", "Transition & appreciation", "Thank the team and mention how you will help with handover."),
+    ],
+    body: `**Date:** {{date}}
+
+**To
+{{manager}}**
+{{company}}
+
+**Subject: Resignation from the position of {{position}}**
+
+Dear {{manager}},
+
+Please accept this letter as formal notification that I am resigning from my position as **{{position}}** at **{{company}}**, with my last working day being **{{last_day}}**.
+
+{{handover}}
+
+Yours sincerely,
+
+**{{sender.name}}**
+{{sender.email}}`,
+  },
+  {
+    slug: "formal-request", name: "Personal formal letter", description: "A general-purpose formal letter for banks, landlords, offices, or personal requests.", category: "administrative", collection: "student", chain: "hod", recipient: false,
+    layout: { marks: [], header: { mode: "none" }, frame: { show: false } },
+    fields: [
+      t("to_name", "Recipient name or title", "The Branch Manager"),
+      t("to_org", "Organisation / address"),
+      t("subject", "Subject"),
+      long("body", "Letter body", "State your request or message clearly."),
+    ],
+    body: `**Date:** {{date}}
+
+**To
+{{to_name}}**
+{{to_org}}
+
+**Subject: {{subject}}**
+
+Dear Sir/Madam,
+
+{{body}}
+
+Thanking you.
+
+Yours faithfully,
+
+**{{sender.name}}**
+{{sender.phone}}
+{{sender.email}}`,
+  },
+  {
+    slug: "recommendation-letter", name: "Letter of recommendation", description: "Endorse a colleague, student, or teammate for a job, scholarship, or programme.", category: "administrative", collection: "faculty", chain: "hod", recipient: false,
+    layout: { marks: [] },
+    fields: [
+      t("candidate", "Candidate's full name"),
+      t("opportunity", "Role, university, or programme"),
+      t("capacity", "How you know them", "as their project mentor for two years"),
+      long("strengths", "Strengths and examples", "Specific projects, achievements, and personal qualities."),
+    ],
+    body: `# ^ Letter of Recommendation
+
+**Date:** {{date}}
+
+**To Whom It May Concern,**
+
+I am pleased to recommend **{{candidate}}** for **{{opportunity}}**. I have known {{candidate}} {{capacity}}, and have consistently been impressed by their dedication and capability.
+
+{{strengths}}
+
+I strongly recommend **{{candidate}}** and am confident they will make a meaningful contribution. Please feel free to contact me if you need any further information.
+
+Yours sincerely,
+
+**{{sender.name}}**
+{{sender.designation}}
+{{sender.email}}`,
+  },
+  {
+    slug: "meeting-minutes", name: "Meeting minutes", description: "Clean record of attendees, discussion points, decisions, and action items.", category: "administrative", collection: "department", chain: "hod", recipient: false,
+    layout: { marks: [] },
+    fields: [
+      t("meeting", "Meeting title"),
+      day("on", "Meeting date"),
+      t("location", "Location or link", "Conference Room / Google Meet"),
+      t("attendees", "Attendees", "Comma-separated names"),
+      long("discussion", "Key discussion points", "Use - for bullet points."),
+      long("actions", "Action items & owners", "Who is doing what, and by when."),
+    ],
+    body: `# ^ Minutes of Meeting
+
+| Field | Details |
+| Meeting | {{meeting}} |
+| Date | {{on}} |
+| Location | {{location}} |
+| Attendees | {{attendees}} |
+
+## Key Discussion Points
+
+{{discussion}}
+
+## Action Items
+
+{{actions}}
+
+**Recorded by:** {{sender.name}} on {{date}}`,
+  },
+  {
+    slug: "simple-invoice", name: "Simple invoice / receipt", description: "A clean, printable invoice or payment receipt for freelancers and personal work.", category: "administrative", collection: "student", chain: "hod", recipient: false,
+    layout: { marks: [], header: { mode: "none" }, frame: { show: false } },
+    fields: [
+      t("invoice_no", "Invoice / receipt number", "INV-2026-001"),
+      t("client", "Bill to (client name & address)"),
+      day("due", "Due date"),
+      long("items", "Line items", "List services or items and amounts (or edit the table directly)."),
+      t("total", "Total amount", "₹15,000"),
+      t("payment", "Payment details", "UPI ID / Bank account details"),
+    ],
+    body: `# INVOICE
+
+**From:** {{sender.name}} ({{sender.email}})
+**Invoice No.:** {{invoice_no}}
+**Date:** {{date}}
+**Due Date:** {{due}}
+
+**Bill To:**
+{{client}}
+
+## Summary of Services
+
+{{items}}
+
+**Total Due: {{total}}**
+
+**Payment Details:** {{payment}}
+
+Thank you for your business.`,
   },
 ];

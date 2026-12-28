@@ -1,15 +1,16 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useEditorState, type Editor } from "@tiptap/react";
 import { toast } from "sonner";
-import { Sparkles } from "lucide-react";
+import { ImagePlus, Sparkles } from "lucide-react";
 import { Section } from "./layout-panel";
 import { Button } from "../ui/button";
 import { Field, Input, Textarea } from "../ui/field";
 import { plain } from "@/engine/clean";
 import { parseMarkup, toMarkup } from "@/engine/markup";
 import type { Node, TemplateField, Values } from "@/engine/types";
-import { editText, fillBlanks, suggestSubjects, writeLetter } from "@/lib/actions/ai";
+import { editText, fillBlanks, fillFromPoster, suggestSubjects, writeLetter } from "@/lib/actions/ai";
+import { shrink } from "@/lib/shrink";
 
 export function WritePanel({ id, editor, fields, onValues, ready }: { id: string; editor: Editor | null; fields: TemplateField[]; onValues: (v: Values) => void; ready: boolean }) {
   const [about, setAbout] = useState("");
@@ -17,6 +18,7 @@ export function WritePanel({ id, editor, fields, onValues, ready }: { id: string
   const [busy, setBusy] = useState("");
   const [asks, setAsks] = useState<string[]>([]);
   const [subjects, setSubjects] = useState<string[]>([]);
+  const posterInput = useRef<HTMLInputElement>(null);
   const picked = useEditorState({ editor, selector: ({ editor: e }) => (e ? !e.state.selection.empty && e.state.doc.textBetween(e.state.selection.from, e.state.selection.to, " ").trim().length > 1 : false) });
   if (!ready) return (
     <div className="p-6"><Sparkles className="mb-3 size-6 text-mute" /><h3 className="text-lg">AI writing is off</h3><p className="mt-1.5 text-mute">It needs an OpenAI key, which whoever runs letterly adds on the server. Everything else works without it.</p></div>
@@ -54,8 +56,23 @@ export function WritePanel({ id, editor, fields, onValues, ready }: { id: string
         <Textarea aria-label="Describe what you need" value={about} onChange={(e) => setAbout(e.target.value)} rows={5} maxLength={4000} placeholder="We're running a two-day web workshop on 21 and 22 August in Seminar Hall 2, about 60 students, 10 to 4. We need the projector and OD for volunteers." />
         <div className="flex flex-wrap gap-2">
           {fields.length > 0 && <Button variant="solid" size="sm" busy={busy === "fill"} disabled={!!busy || about.trim().length < 8} onClick={() => run("fill", () => fillBlanks({ id, description: about }), (d) => { onValues(d.values); setAsks(d.missing); const n = Object.keys(d.values).length; toast(n ? `Filled ${n} ${n === 1 ? "blank" : "blanks"}. Read them before you send it.` : "Nothing in that matched a blank."); })}>Fill in the blanks</Button>}
+          {fields.length > 0 && <Button size="sm" busy={busy === "poster"} disabled={!!busy} onClick={() => posterInput.current?.click()}><ImagePlus />Read from poster</Button>}
           <Button size="sm" busy={busy === "write"} disabled={!!busy || about.trim().length < 8} onClick={() => run("write", () => writeLetter({ id, description: about, content: json() }), (d) => { editor!.commands.setContent(d.content, { emitUpdate: true }); setAsks(d.missing); toast("Written. Check every fact before you send it.", { action: undo }); })}>Rewrite the whole letter</Button>
         </div>
+        <input ref={posterInput} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (!f) return;
+          const form = new FormData();
+          form.set("id", id);
+          form.set("poster", await shrink(f));
+          if (about.trim()) form.set("notes", about.trim());
+          void run("poster", () => fillFromPoster(form), (d) => {
+            onValues(d.values); setAsks(d.missing);
+            const n = Object.keys(d.values).length;
+            toast(n ? `Read ${n} ${n === 1 ? "detail" : "details"} from the poster.` : "Couldn't read any blanks from that poster.");
+          });
+        }} />
         {asks.length > 0 && <div className="rounded-control bg-sand-soft p-3.5 text-sm"><b>Still needed</b><ul className="mt-1 grid list-disc gap-0.5 pl-4">{asks.map((a) => <li key={a}>{a}</li>)}</ul></div>}
       </Section>
       <Section title="Selected text">

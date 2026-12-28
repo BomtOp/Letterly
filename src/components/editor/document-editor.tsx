@@ -2,14 +2,18 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Check, CloudOff, Download, Ellipsis, History, LoaderCircle, PanelsTopLeft, Printer, Send, Sparkles, TextCursorInput, Trash2, TriangleAlert, FileText, FileType2 } from "lucide-react";
+import { ArrowLeft, Check, CloudOff, Command as CmdIcon, Download, Ellipsis, History, LoaderCircle, PanelsTopLeft, Printer, Send, Sparkles, TextCursorInput, Trash2, TriangleAlert, FileText, FileType2 } from "lucide-react";
 import { toast } from "sonner";
 import { useCanvas } from "./canvas";
 import { Toolbar } from "./toolbar";
+import { FloatingMenus } from "./floating-menus";
+import { FieldPopover, type InlineField } from "./field-popover";
+import { CommandPalette } from "./command-palette";
 import { FieldInput, fieldsDone, PersonPicker } from "./fields-panel";
 import { LayoutPanel, Section } from "./layout-panel";
 import { WritePanel } from "./write-panel";
 import { HistoryPanel, type Version } from "./history-panel";
+import { CommentsPanel } from "./comments-panel";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, Input } from "../ui/field";
@@ -47,6 +51,9 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
   const [checked, setChecked] = useState(false);
   const [ask, setAsk] = useState<"send" | "delete" | null>(null);
   const [busy, setBusy] = useState("");
+  const [inlineField, setInlineField] = useState<InlineField | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const quickPhotoInput = useRef<HTMLInputElement>(null);
 
   const data = useMemo<DocumentData>(() => ({
     title, content, fields: initial.fields, values, layout, date, ref: null, files, signed: signature ? { sender: { image: signature, on: "" } } : undefined,
@@ -107,15 +114,44 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
     const next = { ...head, orientation: layout.orientation, signatures: layout.signatures, marks: layout.marks, size: layout.size };
     setLayout(next); setPick((o) => ({ ...o, letterhead_id })); change({ letterhead_id, layout: next });
   };
-  const onPick = useCallback((key: string) => {
+  const onPick = useCallback((key: string, rect?: DOMRect) => {
     if (key.startsWith("sender.") || key.startsWith("institution.")) { toast(key.startsWith("sender.") ? "That comes from your details." : "That comes from the college's settings.", key.startsWith("sender.") ? { action: { label: "Open", onClick: () => router.push("/account") } } : undefined); return; }
+    if (rect && (key === "date" || initial.fields.some((f) => f.key === key))) {
+      setInlineField({ key, rect: { top: rect.top, left: rect.left, bottom: rect.bottom } });
+      return;
+    }
     setTab("fill");
     requestAnimationFrame(() => {
       const el = document.querySelector<HTMLElement>(`[data-field="${CSS.escape(key)}"], [data-group="${CSS.escape(key.split(".")[0])}"] button`);
       el?.focus({ preventScroll: true }); el?.scrollIntoView({ block: "center", behavior: "smooth" });
     });
-  }, [router]);
-  const { editor, node: canvas } = useCanvas({ data, links, content: initial.content, onChange: (c) => { setContent(c); change({ content: c }); }, onPick, onLayout });
+  }, [router, initial.fields]);
+  const addPhotosRef = useRef<(list: File[]) => void>(() => {});
+  const { editor, node: canvas, pages: pageCount, fitOnePage } = useCanvas({ data, links, content: initial.content, onChange: (c) => { setContent(c); change({ content: c }); }, onPick, onLayout, onPhoto: (list) => addPhotosRef.current(list) });
+
+  const jumpNextBlank = useCallback(() => {
+    const empty = initial.fields.filter((f) => !values[f.key]?.trim());
+    const afterCurrent = inlineField ? empty.find((f) => f.key !== inlineField.key) : empty[0];
+    const target = afterCurrent ?? empty[0];
+    if (!target) {
+      setInlineField(null);
+      toast("All blanks are filled.");
+      return;
+    }
+    const chip = document.querySelector<HTMLElement>(`.ProseMirror .chip[data-key="${CSS.escape(target.key)}"]`);
+    if (chip) {
+      chip.scrollIntoView({ block: "center", behavior: "smooth" });
+      const rect = chip.getBoundingClientRect();
+      setInlineField({ key: target.key, rect: { top: rect.top, left: rect.left, bottom: rect.bottom } });
+    } else {
+      setInlineField(null);
+      setTab("fill");
+      requestAnimationFrame(() => {
+        const el = document.querySelector<HTMLElement>(`[data-field="${CSS.escape(target.key)}"]`);
+        el?.focus({ preventScroll: true }); el?.scrollIntoView({ block: "center", behavior: "smooth" });
+      });
+    }
+  }, [initial.fields, values, inlineField]);
 
   const left = missing(data, needsRecipient);
   const need = initial.fields.filter((f) => f.required).length + (needsRecipient ? 1 : 0);
@@ -167,6 +203,8 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
       editor?.commands.insertContentAt(at, { type: "photo", attrs: { id: p.id, alt: file.name.replace(/\.\w+$/, "") } });
     }
   };
+  addPhotosRef.current = (list) => { void addPhotos(list); };
+  const ensureSigns = () => { if (!layout.signatures.length) onLayout({ ...layout, signatures: [{ person_id: "sender" }] }); };
 
   const saved = state === "saved" ? <><Check className="size-4" />Saved</> : state === "saving" ? <><LoaderCircle className="size-4 animate-spin" />Saving</> : <button onClick={() => void flush()} className="flex items-center gap-1.5 font-semibold text-danger"><CloudOff className="size-4" />Not saved. Try again</button>;
   return (
@@ -176,7 +214,16 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
         <input aria-label="Document name" value={title} maxLength={200} onChange={(e) => { setTitle(e.target.value); if (e.target.value.trim()) change({ title: e.target.value }); }} onBlur={() => { if (!title.trim()) setTitle(initial.title); }}
           className="h-9 min-w-0 flex-1 truncate rounded-lg border border-transparent px-2 text-[17px] font-bold tracking-[-0.012em] outline-none hover:border-line focus:border-ink lg:max-w-md" />
         <span role="status" className="hidden items-center gap-1.5 text-sm text-mute sm:flex">{saved}</span>
+        {need > 0 && (
+          <button type="button" onClick={jumpNextBlank} title="Jump to next empty blank" className={cn("tnum hidden h-7.5 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition-colors md:flex", done >= need ? "border-line bg-sunk text-mute" : "border-ink/20 bg-sand-soft text-ink hover:bg-sand")}>
+            {done >= need ? <Check className="size-3.5" /> : <TextCursorInput className="size-3.5" />}
+            {done}/{need} blanks
+          </button>
+        )}
         <div className="ml-auto flex items-center gap-2">
+          <button type="button" onClick={() => setPaletteOpen(true)} title="Command palette (⌘K)" className="hidden h-8.5 items-center gap-1.5 rounded-control border border-line px-2.5 text-xs font-semibold text-mute hover:border-ink/30 hover:text-ink lg:flex">
+            <CmdIcon className="size-3.5" />K
+          </button>
           <Menu trigger={<Button variant="ghost" size="icon" aria-label="More" busy={busy === "docx" || busy === "print"}>{busy === "docx" || busy === "print" ? null : <Ellipsis />}</Button>}>
             <MenuItem onSelect={() => tryDownload("print")}><Printer />Open to print</MenuItem>
             <MenuItem onSelect={() => tryDownload("docx")}><FileType2 />Download for Word</MenuItem>
@@ -190,8 +237,38 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", tab !== "page" && "max-lg:hidden")}>
-          <Toolbar editor={editor} fields={initial.fields} onPhoto={addPhotos} />
+          <Toolbar editor={editor} fields={initial.fields} onPhoto={addPhotos} onSigns={ensureSigns} />
           {canvas}
+          <FloatingMenus editor={editor} fields={initial.fields} ai={ai} onPhoto={() => quickPhotoInput.current?.click()} onSigns={ensureSigns} />
+          <FieldPopover
+            active={inlineField}
+            fields={initial.fields}
+            values={values}
+            date={date}
+            ai={ai}
+            onValue={setValue}
+            onDate={(d) => { setDate(d); change({ date: d }); }}
+            onClose={() => setInlineField(null)}
+            onNext={jumpNextBlank}
+          />
+          <CommandPalette
+            open={paletteOpen}
+            onOpenChange={setPaletteOpen}
+            editor={editor}
+            fields={initial.fields}
+            pages={pageCount}
+            watermark={layout.watermark}
+            needReviewer={needReviewer}
+            onDownload={tryDownload}
+            onSend={trySend}
+            onFitOnePage={fitOnePage}
+            onToggleWatermark={() => onLayout({ ...layout, watermark: !layout.watermark })}
+            onPhoto={() => quickPhotoInput.current?.click()}
+            onSigns={ensureSigns}
+            onNextBlank={jumpNextBlank}
+            onTab={setTab}
+          />
+          <input ref={quickPhotoInput} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={(e) => { void addPhotos([...(e.target.files ?? [])]); e.target.value = ""; }} />
         </div>
         <aside className={cn("flex min-h-0 flex-col border-line max-lg:flex-1 lg:w-[23.5rem] lg:border-l", tab === "page" && "max-lg:hidden")}>
           <div role="tablist" aria-label="Document tools" className="hidden h-12 shrink-0 items-center gap-1 border-b border-line px-3 lg:flex">
@@ -216,7 +293,10 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
             </div>
             {tab === "layout" && <LayoutPanel layout={layout} onChange={onLayout} college={college} people={people} letterheadId={pick.letterhead_id} onLetterhead={onLetterhead} context={data.context} canDrag canSign={!!signature} />}
             <div hidden={tab !== "write"}><WritePanel id={id} editor={editor} fields={initial.fields} ready={ai} onValues={(v) => setValues((old) => { const next = { ...old, ...v }; change({ values: next }); return next; })} /></div>
-            {tab === "history" && <Section title="Versions"><HistoryPanel id={id} versions={versions} before={flush} canRestore /></Section>}
+            {tab === "history" && <>
+              <Section title="Comments"><CommentsPanel documentId={id} initial={[]} /></Section>
+              <Section title="Versions"><HistoryPanel id={id} versions={versions} before={flush} canRestore /></Section>
+            </>}
           </div>
         </aside>
         <nav aria-label="Document tools" className="grid shrink-0 grid-cols-5 border-t border-line pb-[env(safe-area-inset-bottom)] lg:hidden">

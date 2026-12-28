@@ -123,6 +123,13 @@ describe("the writer's signature", () => {
     expect(html).toMatch(/<p><span class="doc-mine"[^>]*><img[^>]*><\/span><strong>Asha<\/strong><br>Coordinator<\/p>$/);
     expect(flowHtml(make("**Prepared by:**\n{{sender.name}}"), url)).toMatch(/<br><span class="doc-mine"/);
   });
+  it("finds the name when it was typed by hand", () => {
+    const typed = "**Subject: Leave**\n\nYours sincerely,\n\n**Asha**\nIII Year";
+    expect(flowHtml(make(typed), url)).toMatch(/<p><span class="doc-mine"[^>]*><img[^>]*><\/span><strong>Asha<\/strong><br>III Year<\/p>$/);
+    expect(flowHtml(make("Yours sincerely,\nASHA,"), url)).toMatch(/<br><span class="doc-mine"/);
+    for (const other of ["Yours sincerely,\n\n**Ravi**", "Asha will attend.", "From\nAsha\n\nTo\nThe Principal\n\nThank you.", "**Asha**\n\n**Subject: Leave**\n\nThank you."]) expect(flowHtml(make(other), url)).not.toContain("doc-mine");
+    expect(flowHtml(make(`From\nAsha\n\n${typed}`), url).match(/doc-mine/g)).toHaveLength(1);
+  });
   it("stays off when it is switched off, missing, or has a space of its own", () => {
     expect(flowHtml(make(close, { layout: mergeLayout({ sign: false }) }), url)).not.toContain("doc-mine");
     expect(flowHtml(make(close, { signed: undefined }), url)).not.toContain("doc-mine");
@@ -184,5 +191,39 @@ describe("files", () => {
     const d = doc("x");
     d.context.letterhead = { id: "1", name: "L", path: "banner.png", w: 900, h: 100 };
     expect(chromeHtml(d.layout, d, url, 0, 2)).toContain("banner.png"); expect(chromeHtml(d.layout, d, url, 1, 2)).not.toContain("banner.png");
+  });
+  it("stamps a watermark on every page when set, and omits it otherwise", () => {
+    const d = doc("x");
+    expect(chromeHtml(d.layout, d, url, 0, 2)).not.toContain("doc-watermark");
+    d.watermark = "DRAFT";
+    expect(chromeHtml(d.layout, d, url, 0, 2)).toContain('<div class="doc-watermark" aria-hidden="true"><span>DRAFT</span></div>');
+    expect(chromeHtml(d.layout, d, url, 1, 2)).toContain("DRAFT");
+    expect(mergeLayout({ watermark: false }).watermark).toBe(false);
+    expect(mergeLayout({}).watermark).toBe(true);
+  });
+  it("renders half-width photos with captions and proportional table colwidths", () => {
+    const cleaned = cleanContent({
+      type: "doc",
+      content: [
+        {
+          type: "table",
+          content: [{
+            type: "tableRow",
+            content: [
+              { type: "tableHeader", attrs: { colwidth: [100] }, content: [{ type: "paragraph", content: [{ type: "text", text: "Particulars" }] }] },
+              { type: "tableHeader", attrs: { colwidth: [300] }, content: [{ type: "paragraph", content: [{ type: "text", text: "Details" }] }] },
+            ],
+          }],
+        },
+        { type: "photo", attrs: { id: "p1", alt: "Talk", size: "half", caption: "Keynote session" } },
+      ],
+    });
+    const d = doc("");
+    d.content = cleaned;
+    d.files = { p1: { path: "p1.jpg", w: 800, h: 600 } };
+    const html = flowHtml(d, url);
+    expect(html).toContain(`<col style="width:25.00%"><col style="width:75.00%">`);
+    expect(html).toContain(`data-size="half"`);
+    expect(html).toContain(`<span class="doc-photo-cap">Keynote session</span>`);
   });
 });
