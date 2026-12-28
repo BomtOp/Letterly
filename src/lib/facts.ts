@@ -106,12 +106,12 @@ const FREE = /^[*\s—–-]*(?:nil|free|na|n\/a|none|sponsored)?[*\s—–-]*$/i
 const label = (r: string[], till: number) => r.slice(0, till).join(" ").replace(/\*/g, "").trim();
 /** Works every bill in a page out again. A wrong answer of the AI's is put right. One the writer gave is left, and said. */
 export function sums(markup: string, source: string): { markup: string; notes: string[] } {
-  const lines = markup.split("\n"), notes: string[] = [], swaps: [string, string][] = [], given = new Set(numbers(source).map((n) => n.v));
+  const lines = markup.split("\n"), notes: string[] = [], swaps: [string, string][] = [], grands: number[] = [], given = new Set(numbers(source).map((n) => n.v));
   for (const t of tables(lines)) {
     const head = t.rows[0].map((h) => h.replace(/\*/g, "").toLowerCase()), wide = head.length;
     const amount = head.findLastIndex((h) => /amount|total|cost|price|expen|\brs\b|rupees|₹/.test(h) && !/unit|rate|each|per\b/.test(h));
     if (amount < 1 || t.rows.length < 3) continue;
-    const many = head.findIndex((h, i) => i < amount && /qty|quantit|\bnos?\b\.?$|number|units|count|persons|people/.test(h) && !/^s\.?\s*(?:l\.?\s*)?no/.test(h));
+    const many = head.findIndex((h, i) => i < amount && /qty|quantit|\bnos?\b\.?$|number|units|\bcount\b|persons|people/.test(h) && !/^s\.?\s*(?:l\.?\s*)?no/.test(h));
     const each = many < 0 ? -1 : head.findIndex((h, i) => i < amount && i !== many && /rate|price|each|per\b|cost/.test(h));
     // Rooms for 3 days at 500 is right in its own way, so a line is only worked out when nothing else is counted in it.
     const plainBill = !head.some((h) => /tax|gst|discount|off\b/.test(h)) && head.every((h, i) => i === many || i === each || i === amount || !i || /^s(?:l|r)?\.?\s*no/.test(h) || t.rows.slice(1).every((c) => cellNumber(c[i]) === null));
@@ -124,7 +124,7 @@ export function sums(markup: string, source: string): { markup: string; notes: s
       if (old >= 100) swaps.push([CELL.exec(was)![2], CELL.exec(now)![2]]);
       return right;
     };
-    let items = 0, count = 0, extra = 0, known = true, since = 0;
+    let items = 0, count = 0, grand = 0, extra = 0, known = true, since = 0;
     const others = head.flatMap((h, i) => (i && i !== amount && i !== each && i !== many && /amount|cost|expen|income|\brs\b|rupees|₹/.test(h) && !/unit|rate|each|per\b/.test(h) ? [i] : [])), beside = others.map(() => 0);
     let whole = true;
     for (let r = 1; r < t.rows.length; r++) {
@@ -138,7 +138,7 @@ export function sums(markup: string, source: string): { markup: string; notes: s
       if (less) { known = false; continue; }
       if (sum) {
         // A second subtotal may count from the one before, or from the top.
-        if (/sub/i.test(name)) { if (known && count > 1 && !near(v, items, 1)) put(r, items - since, name); since = items; } else if (known && count > 1) put(r, items + extra, name || "The total");
+        if (/sub/i.test(name)) { if (known && count > 1 && !near(v, items, 1)) put(r, items - since, name); since = items; } else if (known && count > 1) grand = put(r, items + extra, name || "The total");
         continue;
       }
       if (tax) { const p = /(\d+(?:\.\d+)?)\s*%/.exec(label(c, wide)); extra += p && known && count ? put(r, items * +p[1] / 100, name) : v; continue; }
@@ -147,7 +147,13 @@ export function sums(markup: string, source: string): { markup: string; notes: s
       count++;
     }
     t.rows.forEach((c, i) => { if (isRow(lines[t.from + i])) lines[t.from + i] = row(c); });
+    if (grand) grands.push(grand);
   }
+  // "Estimated budget" in a table of details is the total of the bill below it.
+  if (grands.length === 1) lines.forEach((l, i) => {
+    const c = isRow(l) ? cells(l) : [], v = cellNumber(c[1]);
+    if (c.length === 2 && v !== null && !given.has(v) && !near(v, grands[0], 1) && /^\**(?:(?:estimated|total|overall|expected|approximate)\s+)*(?:budget|costs?|expenditure|expenses?)\b/i.test(c[0])) lines[i] = row([c[0], written(c[1], grands[0])]);
+  });
   // The same sum may have been said in a sentence too.
   for (const [a, b] of swaps) for (let i = 0; i < lines.length; i++) if (!isRow(lines[i])) lines[i] = lines[i].replace(new RegExp(`(?<![\\d,.])(?:${a.replace(/[.]/g, "\\.")}|${value(a).toLocaleString("en-IN").replace(/[.]/g, "\\.")})(?![\\d]|,\\d|\\.\\d)`, "g"), b);
   return { markup: lines.join("\n"), notes };
@@ -161,6 +167,19 @@ const ALIAS: [RegExp, string][] = [
 ];
 const ALONE = /^\[(?:signatures:\w+|page|space|photo:\d+|table:[\d:, ]+)\]$/;
 const kind = (l: string) => (isRow(l) ? "row" : ALONE.test(l) || /^#{1,2} |^-{3,}$/.test(l) ? "alone" : /^- /.test(l) ? "bullet" : "text");
+/** Bold inside bold, or never closed, would leave its stars on the page. */
+function stars(l: string): string {
+  if (!l.includes("**")) return l;
+  const parts = l.split("**");
+  let deep = 0, out = parts[0];
+  for (let i = 1; i < parts.length; i++) {
+    const opens = !deep || /(?:^|\s)$/.test(parts[i - 1]) && /^\S/.test(parts[i]);
+    if (opens ? !deep++ : !--deep) out += "**";
+    out += parts[i];
+  }
+  const plain = (deep ? l : out).replace(/\*{4}/g, "");
+  return plain.split("**").length % 2 ? plain : plain.replace(/\*\*(?!.*\*\*)/, "");
+}
 /** An AI's page, put in the shape our markup needs: parts kept apart, blanks by their right names, and nothing left over from Markdown. */
 export function tidyPage(markup: string, keys: string[]): string {
   const src = (markup.includes("\n") ? markup : markup.replace(/\\n/g, "\n")).replace(/\r/g, "").replace(/^\s*```\w*\s*$/gm, "");
@@ -168,6 +187,7 @@ export function tidyPage(markup: string, keys: string[]): string {
     let l = raw.trim().replace(/^#{3,}\s+/, "## ").replace(/^[*•+]\s+/, "- ").replace(/<br\s*\/?>/gi, " ").replace(/<\/?(?:b|i|u|p|div|span|strong|em|center|h\d|ul|ol|li)(?:\s[^<>]*)?>/gi, "").replace(/__([^_]+)__/g, "**$1**")
       .replace(/(?<!\{)\{{3,5}\s*([\w.]+)\s*\}{3,5}/g, "{{$1}}").replace(/(?<!\{)\{([\w.]+)\}(?!\})/g, (x, k: string) => (isBuiltIn(k) || keys.includes(k) ? `{{${k}}}` : x))
       .replace(/^\[\s*signatures?\s*(?::\s*(left|center|right|spread)\s*)?\]$/i, (_, w: string | undefined) => `[signatures:${w?.toLowerCase() ?? "left"}]`).trim();
+    if (!/^\|/.test(l)) l = stars(l);
     if (/^\|/.test(l) && !/\|$/.test(l)) l += " |";
     if (/^\|[\s|:-]+\|$/.test(l) && /-/.test(l)) return [];
     // A directive on the end of a sentence would be printed as words.
