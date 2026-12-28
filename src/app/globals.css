@@ -106,6 +106,13 @@
 .ProseMirror .ProseMirror-selectednode.doc-signs, .ProseMirror .ProseMirror-selectednode.doc-photo { outline: 2px solid var(--ink); outline-offset: 4px; }
 .ProseMirror .doc-break { position: relative; }
 .ProseMirror .doc-break::after { content: ""; position: absolute; inset: -5px 0; border-top: 1.5px dashed var(--mute); top: 0; cursor: pointer; }
+.ProseMirror .doc-break::before { content: "Page break"; position: absolute; z-index: 1; left: 50%; top: 0; translate: -50% -50%; padding: 0 9px; background: #fff; border: 2px solid var(--ink); border-radius: 99px; color: var(--ink); font: 700 11px/17px var(--font-sans); white-space: nowrap; }
+.ProseMirror .ProseMirror-selectednode.doc-break::before { background: var(--sand); }
+/* Dragged columns are shares of the page's width, on screen as in print. */
+.ProseMirror table { width: 100% !important; min-width: 0 !important; }
+.ProseMirror :is(td, th) { position: relative; }
+.ProseMirror .column-resize-handle { position: absolute; right: -3px; top: 0; bottom: 0; width: 5px; background: var(--ready); cursor: col-resize; z-index: 20; }
+.ProseMirror.resize-cursor { cursor: col-resize; }
 .chip-block { display: block; }
 .chip.chip-block:not([data-empty]) { background: none; box-shadow: none; white-space: normal; }
 .chip-block > :not(.doc-spacer) { background: color-mix(in srgb, var(--chip) 26%, transparent); border-radius: 3px; }

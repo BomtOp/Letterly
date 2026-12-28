@@ -46,8 +46,13 @@ export const DOCUMENT_CSS = `
 .doc-mine img{height:14mm;max-width:52mm;object-fit:contain;object-position:left bottom;display:block}
 .doc-mine small,.doc-sign-space small{font:500 7.5pt/1.3 Figtree,sans-serif;color:#4a4562}
 .doc-sign b{display:block;font-weight:700}
-.doc-photo{margin:0 0 5mm;display:flex;justify-content:center}
+.doc-photo{margin:0 0 5mm;display:flex;flex-direction:column;align-items:center}
 .doc-photo img{display:block;max-width:100%;max-height:116mm;width:auto;height:auto;object-fit:contain}
+.doc-photo[data-size=half]{display:inline-flex;width:calc(50% - 2.2mm);vertical-align:top;margin:0 1mm 4mm}
+.doc-photo[data-size=half] img{max-height:86mm}
+.doc-photo-cap{margin-top:1.5mm;font-size:.85em;font-style:italic;color:#333;text-align:center}
 .doc-break{height:0;margin:0}
 .doc-blank{white-space:pre}
+.doc-watermark{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;user-select:none;overflow:hidden;z-index:2}
+.doc-watermark span{font:700 72pt/1 Arimo,Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:rgba(0,0,0,.07);transform:rotate(-35deg);white-space:nowrap}
 `;

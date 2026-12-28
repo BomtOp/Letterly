@@ -82,6 +82,19 @@ export function expand(nodes: Node[], d: DocumentData): Node[] {
 }
 
 /** Only the node types below can ever reach a page: stored content is data, never markup. */
+/** How wide each column is, as shares of the table, once somebody has dragged one. A column nobody touched splits what is left. */
+export function colShares(table: Node, l: Layout): number[] | null {
+  const cols = (table.content?.[0]?.content ?? []).flatMap((c) => {
+    const span = Number(c.attrs?.colspan) || 1, w = c.attrs?.colwidth;
+    return Array.from({ length: span }, (_, i) => (Array.isArray(w) && Number(w[i]) > 0 ? Number(w[i]) : 0));
+  });
+  if (!cols.some(Boolean)) return null;
+  const free = cols.filter((w) => !w).length, set = cols.reduce((s, w) => s + w, 0);
+  const text = ((pageSize(l).w - l.margins.left - l.margins.right) * 96) / 25.4;
+  const each = free ? Math.max(40, (text - set) / free) : 0;
+  return cols.map((w) => (w || each) / (set + each * free));
+}
+
 function render(n: Node, d: DocumentData, url: AssetUrl): string {
   const kids = () => (n.content ?? []).map((c) => render(c, d, url)).join("");
   switch (n.type) {
@@ -101,7 +114,11 @@ function render(n: Node, d: DocumentData, url: AssetUrl): string {
     case "bulletList": return `<ul>${kids()}</ul>`;
     case "orderedList": return `<ol>${kids()}</ol>`;
     case "listItem": return `<li>${kids()}</li>`;
-    case "table": return `<table><tbody>${kids()}</tbody></table>`;
+    case "table": {
+      const shares = colShares(n, d.layout);
+      const colgroup = shares ? `<colgroup>${shares.map((w) => `<col style="width:${(w * 100).toFixed(2)}%">`).join("")}</colgroup>` : "";
+      return `<table>${colgroup}<tbody>${kids()}</tbody></table>`;
+    }
     case "tableRow": return `<tr>${kids()}</tr>`;
     case "tableCell": return `<td${span(n, "colspan")}${span(n, "rowspan")}>${kids()}</td>`;
     case "tableHeader": return `<th${span(n, "colspan")}${span(n, "rowspan")}>${kids()}</th>`;
@@ -111,7 +128,9 @@ function render(n: Node, d: DocumentData, url: AssetUrl): string {
     case "photo": {
       const f = d.files[String(n.attrs?.id)];
       if (!f) return "";
-      return `<div class="doc-photo"><img src="${esc(url(f.path))}" alt="${esc(n.attrs?.alt)}" width="${f.w}" height="${f.h}"></div>`;
+      const half = n.attrs?.size === "half" ? ` data-size="half"` : "";
+      const cap = typeof n.attrs?.caption === "string" && n.attrs.caption.trim() ? `<span class="doc-photo-cap">${esc(n.attrs.caption.trim())}</span>` : "";
+      return `<div class="doc-photo"${half}><img src="${esc(url(f.path))}" alt="${esc(n.attrs?.alt)}" width="${f.w}" height="${f.h}">${cap}</div>`;
     }
     default: return "";
   }
@@ -165,13 +184,16 @@ export const blocksHtml = (nodes: Node[], d: DocumentData, url: AssetUrl) => nod
 export const flowHtml = (d: DocumentData, url: AssetUrl) =>
   marksSpace(d.layout, d) + expand(d.content.content ?? [], d).map((n) => render(n, d, url)).join("");
 
-/** Everything on a page that isn't the text: letterhead, border and footer. */
-export function chromeHtml(l: Layout, d: Pick<DocumentData, "context">, url: AssetUrl, page: number, pages: number): string {
+/** Everything on a page that isn't the text: letterhead, border, watermark and footer. */
+export function chromeHtml(l: Layout, d: Pick<DocumentData, "context" | "watermark">, url: AssetUrl, page: number, pages: number): string {
   const { context: c } = d;
   let out = "";
   if (l.frame.show) {
     const i = l.frame.inset;
     out += `<div class="doc-frame" style="top:${i.top}mm;right:${i.right}mm;bottom:${i.bottom}mm;left:${i.left}mm"></div>`;
+  }
+  if (d.watermark) {
+    out += `<div class="doc-watermark" aria-hidden="true"><span>${esc(d.watermark)}</span></div>`;
   }
   if (page === 0 || !l.header.firstPageOnly) {
     const at = `top:${l.header.top}mm;left:${l.header.left}mm;width:${l.header.width}mm`;

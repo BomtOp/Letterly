@@ -101,6 +101,7 @@ export function LayoutPanel({ layout, onChange, college, people, letterheadId, o
         <Segmented label="Direction" value={layout.orientation} onChange={(orientation) => set({ orientation })} options={[{ value: "portrait", label: "Upright" }, { value: "landscape", label: "Sideways" }]} />
         <div className="grid grid-cols-4 gap-2">{(["top", "right", "bottom", "left"] as const).map((k) => <Num key={k} label={{ top: "Top", right: "Right", bottom: "Bottom", left: "Left" }[k]} value={layout.margins[k]} min={5} max={100} onChange={(n) => set({ margins: { ...layout.margins, [k]: n } })} />)}</div>
         <Toggle label="Border round the page" checked={layout.frame.show} onChange={(show) => set({ frame: { ...layout.frame, show } })} />
+        <Toggle label="DRAFT across the PDF until it's approved" checked={layout.watermark} onChange={(watermark) => set({ watermark })} />
         <Toggle label="Footer" checked={layout.footer.show} onChange={(show) => set({ footer: { ...layout.footer, show } })} />
         {layout.footer.show && <>
           <Input aria-label="Footer text" value={layout.footer.text} maxLength={200} placeholder={college.institution.name || "Footer text"} onChange={(e) => set({ footer: { ...layout.footer, text: e.target.value } })} />
