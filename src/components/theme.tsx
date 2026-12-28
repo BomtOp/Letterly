@@ -7,14 +7,14 @@ import { cn } from "@/lib/utils";
 
 type Choice = "light" | "dark" | "device";
 const KEY = THEME_KEY, CHANGED = THEME_KEY;
-const choose = (c: Choice) => { try { if (c === "device") localStorage.removeItem(KEY); else localStorage.setItem(KEY, c); } catch { /* Private windows may not keep it. */ } dispatchEvent(new Event(CHANGED)); };
+const choose = (c: Choice) => { try { localStorage.setItem(KEY, c); } catch { /* Private windows may not keep it. */ } dispatchEvent(new Event(CHANGED)); };
 const watch = (again: () => void) => {
   const o = new MutationObserver(again);
   o.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   addEventListener(CHANGED, again);
   return () => { o.disconnect(); removeEventListener(CHANGED, again); };
 };
-const chosen = (): Choice => { try { const t = localStorage.getItem(KEY); return t === "light" || t === "dark" ? t : "device"; } catch { return "device"; } };
+const chosen = (): Choice => { try { const t = localStorage.getItem(KEY); return t === "dark" || t === "device" ? t : "light"; } catch { return "light"; } };
 
 /** One press between light and dark. It sits at the top of every page. */
 export function ThemeButton({ className }: { className?: string }) {
@@ -31,6 +31,6 @@ export function ThemeButton({ className }: { className?: string }) {
 
 /** The full choice, under Your details. */
 export function ThemeChoice() {
-  const value = useSyncExternalStore(watch, chosen, () => "device" as const);
+  const value = useSyncExternalStore(watch, chosen, () => "light" as const);
   return <Segmented label="Appearance" value={value} onChange={choose} options={[{ value: "light", label: "Light" }, { value: "dark", label: "Dark" }, { value: "device", label: "Same as device" }]} />;
 }

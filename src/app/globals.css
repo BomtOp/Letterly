@@ -202,18 +202,6 @@
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 
-/* The builder's band */
-.maker-rays { background: repeating-conic-gradient(rgb(255 255 255 / 0.2) 0 7.5deg, transparent 7.5deg 15deg); animation: spin 90s linear infinite; }
-.maker .maker-first { color: var(--sand); -webkit-text-stroke-width: clamp(9px, 1.5vw, 16px); text-shadow: clamp(5px, 0.8vw, 10px) clamp(5px, 0.8vw, 10px) 0 var(--night); }
-.maker .maker-first .slam { margin-inline: 0.018em; }
-.maker .slam { opacity: 0; }
-.maker[data-seen="true"] .slam { opacity: 1; animation: slam 460ms calc(var(--i) * 42ms) var(--ease-out-quick) backwards; }
-@keyframes slam { from { opacity: 0; scale: 2.1; translate: 0 -24px; } 65% { opacity: 1; scale: 0.94; } }
-.seal-ring { transform-origin: 100px 100px; animation: spin 26s linear infinite; }
-.seal-name { transform-origin: 100px 100px; transition: scale 260ms var(--ease-out-quick), rotate 260ms var(--ease-out-quick); }
-:is(.seal, a):hover > .seal-name, a:hover .seal-name { scale: 1.16; rotate: -5deg; }
-@keyframes spin { to { rotate: 360deg; } }
-
 /* Front page: one sheet, put together in five steps */
 .assemble .doc-page > *, .assemble .doc-flow > *, .assemble .doc-letterhead, .assemble .doc-frame, .assemble .doc-mark, .assemble .doc-foot, .assemble .doc-sign-space img { transition: opacity 420ms var(--ease-out-quick), translate 560ms var(--ease-out-quick); }
 .assemble .doc-letterhead { opacity: 1; }

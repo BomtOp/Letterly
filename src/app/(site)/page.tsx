@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { Front } from "@/components/site/front";
 import { Backers } from "@/components/backers";
@@ -19,13 +18,7 @@ import { today } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 const SHELF = ["event-permission", "on-duty-request", "event-report", "official-circular", "event-proposal", "sponsorship-request", "certificate-of-participation", "meeting-notice"];
 
-/** What a shared link says about itself. */
-export async function generateMetadata(): Promise<Metadata> {
-  const maker = await getMaker();
-  return maker ? { authors: [{ name: maker.name }], creator: maker.name, description: `Letters, permissions and event reports on the official letterhead. Built by ${maker.name} for Byte Club and the Department of CSE.` } : {};
-}
-
-/** The front door. It shows the college's own letterhead and logos, and never anybody's name. */
+/** The front door. It shows the college's own letterhead and logos, and one small line saying who built it. */
 export default async function Home() {
   const s = adminDb();
   const [me, { data: i }, { data: assets }, { data: deps }, { data: clubs }, { data: heads }, { data: templates }, maker] = await Promise.all([
