@@ -1,4 +1,5 @@
 import "server-only";
+import { listed } from "./papers";
 import { z } from "zod";
 import type { TemplateField, Values } from "@/engine/types";
 import { getCollege } from "./library";
@@ -14,7 +15,7 @@ const PRIVATE = /name|roll|phone|mobile|contact|e-?mail|address|coordinator|stud
 export const open = (f: TemplateField) => /^(event|event_name)$/.test(f.key) || !PRIVATE.test(`${f.key} ${f.label}`);
 
 /** Everything letterly knows that helps this person write: their details, what it has learned, and their earlier letters. */
-export async function writer(me: Profile, said = "", skip?: string) {
+export async function writer(me: Profile, said = "", skip?: string, /** Whatever else goes along, such as the page and what was read from files. */ rest = "") {
   const c = await getCollege();
   const at: Place = { department: c.departments.find((d) => d.id === me.department_id)?.name, club: c.clubs.find((x) => x.id === me.club_id)?.name };
   const [memories, { data: docs }] = await Promise.all([getMemories(), said ? (await db()).from("documents").select("id, title, category, doc_date, fields, field_values").eq("owner_id", me.id).order("updated_at", { ascending: false }).limit(200) : { data: null }]);
@@ -28,7 +29,7 @@ export async function writer(me: Profile, said = "", skip?: string) {
   // Names go behind numbers: those it was told of, those answered in earlier letters, and anyone with a title.
   const answered = (docs ?? []).flatMap((d) => (d.fields as unknown as TemplateField[]).filter((f) => !open(f)).flatMap((f) => (((d.field_values ?? {}) as Values)[f.key] ?? "").split(/[\n,;]+/))).map((x) => x.trim()).filter((x) => x.length > 3 && x.length < 80 && /^\p{Lu}|\d{4}/u.test(x));
   const known = [...c.clubs, ...c.departments].map((x) => ` ${x.name} ${x.code} `.toLowerCase());
-  const safe = vault([...memories.flatMap((m) => [...m.names, ...people(m.fact, true)]), ...answered, ...letters.flatMap((l) => people(l.text)), ...people(said)].filter((n) => n.toLowerCase() !== me.full_name.toLowerCase() && !known.some((k) => k.includes(` ${n.toLowerCase()} `))));
+  const safe = vault([...memories.flatMap((m) => [...m.names, ...people(m.fact, true)]), ...answered, ...letters.flatMap((l) => people(l.text)), ...people(said), ...listed(said), ...people(rest), ...listed(rest)].filter((n) => n.toLowerCase() !== me.full_name.toLowerCase() && !known.some((k) => k.includes(` ${n.toLowerCase()} `))));
   const cover = (x: string) => safe.hide(hide(x, me));
   const past = related(said, letters);
   const about = `<about>\nThe writer:\n${introduce(me, at, facts.map(cover))}${past.length ? `\n\nTheir earlier letters:\n${past.map((l) => `- ${cover(l.text).replace(/<\/?(writer|about)>/gi, "")}`).join("\n")}` : ""}\n</about>`;

@@ -27,7 +27,7 @@ import { Menu, MenuItem, MenuLine } from "../ui/menu";
 import { Select } from "../ui/select";
 import { addMark, mergeLayout } from "@/engine/layout";
 import { copyFields, copyValues } from "@/engine/copies";
-import { missing, resolveField, spoken, unnamed } from "@/engine/fields";
+import { asked, missing, resolveField, spoken, unnamed } from "@/engine/fields";
 import { nextSpots, photoSize, spotOf, textWidth } from "@/engine/photos";
 import { fieldKeys } from "@/engine/markup";
 import type { Copies, DocContent, DocumentData, Layout, TemplateField, Values } from "@/engine/types";
@@ -152,9 +152,11 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
   };
 
   const left = missing(data, needsRecipient);
+  // A rewritten page may no longer have a place for every answer.
+  const questions = asked(initial.fields, content);
   const named = spoken(content), nameless = unnamed(data);
-  const need = initial.fields.filter((f) => f.required).length + (needsRecipient ? 1 : 0) + named.length;
-  const done = fieldsDone(initial.fields, values) + (needsRecipient && data.context.recipient ? 1 : 0) + named.length - nameless.length;
+  const need = questions.filter((f) => f.required).length + (needsRecipient ? 1 : 0) + named.length;
+  const done = fieldsDone(questions, values) + (needsRecipient && data.context.recipient ? 1 : 0) + named.length - nameless.length;
   const mine = [...new Set(fieldKeys(content))].filter((k) => k.startsWith("sender.") && !resolveField(k, data).text);
   const uses = (g: string) => fieldKeys(content).some((k) => k.startsWith(g));
   const photoCount = content.content.filter((n) => n.type === "photo").length;
@@ -162,7 +164,7 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
   const tabs = TABS;
   const goTo = onPick, addValues = (v: Values) => setValues((old) => { const next = { ...old, ...v }; change({ values: next }); return next; });
   const checkIt = () => { setAsk(null); setTab("write"); setCheck((n) => n + 1); };
-  const first = needsRecipient && !data.context.recipient ? { key: "recipient.name", label: "Who it’s addressed to" } : nameless.length ? { key: `${nameless[0]}.name`, label: nameless[0] === "club" ? "Which club" : "Which department" } : initial.fields.find((f) => f.required && !copies?.keys.includes(f.key) && !values[f.key]?.trim());
+  const first = needsRecipient && !data.context.recipient ? { key: "recipient.name", label: "Who it’s addressed to" } : nameless.length ? { key: `${nameless[0]}.name`, label: nameless[0] === "club" ? "Which club" : "Which department" } : questions.find((f) => f.required && !copies?.keys.includes(f.key) && !values[f.key]?.trim());
   const partners = college.clubs.filter((c) => c.id !== pick.club_id), partner = partners.find((c) => c.id === pick.club2_id);
   const needReviewer = !!unstaffed;
   const alone = needReviewer || isMember(me.role); // Nobody to send it to, so the PDF is the way out.
@@ -274,15 +276,15 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
                   ? <button onClick={() => goTo(first.key)} className="-mt-1.5 flex items-center gap-2 justify-self-start rounded-md text-left text-sm font-bold underline decoration-ready decoration-2 underline-offset-4">{done ? "Next" : "Start here"}: {first.label}<ArrowRight aria-hidden className="size-4 shrink-0" /></button>
                   : <div className="rounded-[16px] border-2 border-ink bg-field-ready p-4"><p className="flex items-center gap-2 text-sm font-bold"><Check aria-hidden className="size-4" />Everything needed is filled in</p><p className="mt-0.5 text-sm">{alone ? "Read it through, then download the PDF." : "Read it through, then send it for approval."}</p>
                     <div className="mt-3 flex flex-wrap gap-2">{ai && <Button size="sm" onClick={checkIt}><SpellCheck aria-hidden />Check it with AI</Button>}{alone ? <Button size="sm" variant="lead" busy={busy === "pdf"} onClick={() => tryDownload("pdf")}>Download the PDF</Button> : <Button size="sm" variant="lead" onClick={trySend}>Send for approval</Button>}</div></div>)}
-                {ai && initial.fields.length > 0 && <details open={!done} className="group rounded-[16px] border-2 border-ink bg-field-say p-4"><summary className="flex cursor-pointer list-none items-center gap-2 rounded-md text-sm font-bold [&::-webkit-details-marker]:hidden"><Sparkles aria-hidden className="size-4" />Fill this in with AI<ChevronDown aria-hidden className="ml-auto size-4 transition-transform group-open:rotate-180" /></summary>
-                  <div className="mt-3 grid gap-3"><Describe id={id} fields={initial.fields} onValues={addValues} rows={3} /></div></details>}
+                {ai && questions.length > 0 && <details open={!done} className="group rounded-[16px] border-2 border-ink bg-field-say p-4"><summary className="flex cursor-pointer list-none items-center gap-2 rounded-md text-sm font-bold [&::-webkit-details-marker]:hidden"><Sparkles aria-hidden className="size-4" />Fill this in with AI<ChevronDown aria-hidden className="ml-auto size-4 transition-transform group-open:rotate-180" /></summary>
+                  <div className="mt-3"><Describe id={id} onValues={addValues} rows={3} /></div></details>}
                 {(needsRecipient || uses("recipient.")) && <Field label="To" error={checked && needsRecipient && !data.context.recipient ? "Say who this is addressed to." : undefined}>{(p) => <div data-group="recipient">{people.length
                   ? <PersonPicker {...p} people={people} photos={photos} departments={college.departments} value={pick.recipient_id} none={needsRecipient ? undefined : "Nobody"} typed={pick.recipient_to} onTyped={(recipient_to) => setPicked({ recipient_id: null, recipient_to })} onChange={(recipient_id) => setPicked({ recipient_id, recipient_to: "" })} />
                   : <Input {...p} value={pick.recipient_to} maxLength={160} placeholder="The Principal" onChange={(e) => setPicked({ recipient_to: e.target.value })} />}
                   {!data.context.recipient && <div role="group" aria-label="Common choices" className="mt-2 flex flex-wrap gap-1.5">{["The Principal", "The Head of the Department", "The Director"].map((x) => <button key={x} type="button" onClick={() => setPicked({ recipient_id: null, recipient_to: x })} className="rounded-[10px] border-2 border-ink bg-surface px-2.5 py-1 text-[13px] font-semibold hover:bg-sand-soft">{x}</button>)}</div>}</div>}</Field>}
                 {named.includes("club") && clubField}
                 {copyFields(initial.fields).length > 0 && <CopiesCard copies={copies} onEdit={() => setListing(true)} onRemove={() => onCopies(null)} />}
-                {initial.fields.map((f: TemplateField) => copies?.keys.includes(f.key) ? <Field key={f.key} label={f.label}>{(p) => <Input {...p} disabled value={`${values[f.key] || "Empty"}${copies.rows.length > 1 ? `, and ${copies.rows.length - 1} more on the list` : ""}`} />}</Field> : <FieldInput key={f.key} f={f} value={values[f.key] ?? ""} onChange={(v) => setValue(f.key, v)} ai={ai} write={() => writeAnswer({ id, key: f.key, values })} bad={checked && f.required && !values[f.key]?.trim()} />)}
+                {questions.map((f: TemplateField) => copies?.keys.includes(f.key) ? <Field key={f.key} label={f.label}>{(p) => <Input {...p} disabled value={`${values[f.key] || "Empty"}${copies.rows.length > 1 ? `, and ${copies.rows.length - 1} more on the list` : ""}`} />}</Field> : <FieldInput key={f.key} f={f} value={values[f.key] ?? ""} onChange={(v) => setValue(f.key, v)} ai={ai} write={() => writeAnswer({ id, key: f.key, values })} bad={checked && f.required && !values[f.key]?.trim()} />)}
                 {uses("photos") && <div className="rounded-[16px] border-2 border-ink bg-sand-soft p-4">
                   <p className="text-sm font-bold">Photographs{photoCount > 0 && <span className="font-medium text-mute">, {photoCount} on the page</span>}</p>
                   <p className="mb-3 mt-0.5 text-sm text-mute">{photoCount ? "Drag one anywhere on any page, and drag its corners to any size. The bar above it lays them all out neatly again." : "They go on their own pages at the end."}</p>
@@ -296,7 +298,7 @@ export function DocumentEditor({ id, initial, signature, links: firstLinks, coll
               </div>
             </div>
             {tab === "layout" && <LayoutPanel layout={layout} onChange={(l) => { makeSignSpace(editor, layout, l, data); onLayout(l); }} college={college} people={people} letterheadId={pick.letterhead_id} onLetterhead={onLetterhead} context={data.context} canDrag canSign={!!signature} />}
-            <div hidden={tab !== "write"}><WritePanel id={id} editor={editor} fields={initial.fields} ready={ai} values={values} check={check} left={left.map((l) => (l === "Recipient" ? "Who it’s addressed to" : l))} onShow={goTo} onValues={addValues} /></div>
+            <div hidden={tab !== "write"}><WritePanel id={id} editor={editor} fields={initial.fields} ready={ai} values={values} check={check} left={left.map((l) => (l === "Recipient" ? "Who it’s addressed to" : l))} onShow={goTo} onSee={() => setTab("page")} onValues={addValues} /></div>
             {tab === "history" && <><Section title="Signed copy"><SignedCopies id={id} {...signs} /></Section><Section title="Versions"><HistoryPanel id={id} versions={versions} before={flush} canRestore /></Section></>}
           </div>
         </aside>

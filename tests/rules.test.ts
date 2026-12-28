@@ -34,7 +34,7 @@ describe.skipIf(!local)("who may do what", () => {
     await user("student", "student", dept); await user("mate", "student", dept); await user("hod", "hod", dept); await user("wrong", "hod", other); await user("boss", "management", null); await user("root", "super_admin", null);
     chain = ok(await admin.from("approval_chains").insert({ name: `R ${tag}`, steps: [{ name: "HOD", role: "hod", scope: "department" }, { name: "Principal", role: "management", scope: "college", profile_id: ids.boss }] }).select("id").single())!.id;
     template = ok(await admin.from("templates").insert({ name: `L ${tag}`, category: "leave", collection: "student", content: { type: "doc", content: [{ type: "paragraph" }] }, fields: [{ key: "why", label: "Reason", type: "text", required: true }], needs_recipient: false, chain_id: chain }).select("id").single())!.id;
-    doc = ok(await as.student.from("documents").insert({ template_id: template, title: "Leave", content: { type: "doc", content: [] } } as never).select("id").single())!.id;
+    doc = ok(await as.student.from("documents").insert({ template_id: template, title: "Leave", content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "field", attrs: { key: "why" } }] }] } } as never).select("id").single())!.id;
   });
   afterAll(async () => {
     await admin.from("documents").delete().eq("template_id", template); await admin.from("templates").delete().eq("id", template); await admin.from("approval_chains").delete().eq("id", chain);

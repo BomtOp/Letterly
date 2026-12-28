@@ -4,13 +4,14 @@ import { useEditorState, type Editor } from "@tiptap/react";
 import { toast } from "sonner";
 import { CircleCheck, Sparkles, SpellCheck } from "lucide-react";
 import { Section } from "./layout-panel";
-import { Describe, HOWS, tellLearned, useAsk, usePassage, Working } from "../ai";
+import { Talk } from "./talk";
+import { HOWS, useAsk, usePassage, Working } from "../ai";
 import { Button } from "../ui/button";
 import { Field, Input } from "../ui/field";
 import { plain } from "@/engine/clean";
 import { parseMarkup } from "@/engine/markup";
 import type { TemplateField, Values } from "@/engine/types";
-import { checkLetter, suggestSubjects, writeLetter, type Note } from "@/lib/actions/ai";
+import { checkLetter, suggestSubjects, type Note } from "@/lib/actions/ai";
 
 /** Where these words are on the page, if they stand together in one block. */
 function find(editor: Editor, words: string) {
@@ -24,8 +25,8 @@ function find(editor: Editor, words: string) {
   return at as { from: number; to: number } | null;
 }
 
-export function WritePanel({ id, editor, fields, values, onValues, onShow, ready, check, left }: {
-  id: string; editor: Editor | null; fields: TemplateField[]; values: Values; onValues: (v: Values) => void; /** Take the writer to an answer. */ onShow: (key: string) => void; ready: boolean; /** Goes up each time somebody asks for a check from elsewhere. */ check: number; /** What still has to be filled in. */ left: string[];
+export function WritePanel({ id, editor, fields, values, onValues, onShow, onSee, ready, check, left }: {
+  id: string; editor: Editor | null; fields: TemplateField[]; values: Values; onValues: (v: Values) => void; /** Take the writer to an answer. */ onShow: (key: string) => void; /** Take them to the page, on a phone. */ onSee: () => void; ready: boolean; /** Goes up each time somebody asks for a check from elsewhere. */ check: number; /** What still has to be filled in. */ left: string[];
 }) {
   const [wish, setWish] = useState("");
   const [subjects, setSubjects] = useState<string[]>([]);
@@ -70,11 +71,7 @@ export function WritePanel({ id, editor, fields, values, onValues, onShow, ready
   };
   return (
     <>
-      <Section title="Describe it">
-        <Describe id={id} fields={fields} onValues={onValues}>
-          {(about, going, go, needs) => <Button size="sm" busy={going === "write"} disabled={!!going || about.trim().length < 8} onClick={() => go("write", () => writeLetter({ id, description: about, content: json() }), (d) => { editor!.commands.setContent(d.content, { emitUpdate: true }); needs(d.missing); toast("Written. Check every fact before you send it.", { action: undo }); tellLearned(d.learned); })}>Rewrite the whole letter</Button>}
-        </Describe>
-      </Section>
+      <Talk id={id} editor={editor} fields={fields} values={values} onValues={onValues} onSee={onSee} />
       <Section title="Check it">
         <p className="-mt-1.5 text-sm text-mute">Finds mistakes, clashing dates and anything the reader would miss.</p>
         <Button size="sm" className="justify-self-start" busy={busy === "check"} disabled={!!busy} onClick={look}>{busy !== "check" && <SpellCheck aria-hidden />}{found ? "Check again" : "Check my letter"}</Button>
