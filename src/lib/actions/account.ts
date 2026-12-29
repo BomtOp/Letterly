@@ -58,7 +58,7 @@ export async function forgotPassword(input: { email: string }): Promise<Result<{
   const back = await callback("/reset");
   back.searchParams.set("from", "reset");
   const { error } = await (await db()).auth.resetPasswordForEmail(p.data, { redirectTo: back.href });
-  if (error) { console.error("reset:", error.code, error.message); if (error.code !== "user_not_found") return { ok: false, error: said(error.code) }; }
+  if (error) { console.error("reset:", error.code, error.message); if (error.code !== "user_not_found") return { ok: false, error: error.code === "over_email_send_rate_limit" ? said(error.code) : "The email couldn't be sent. Try again in a few minutes, or ask whoever runs letterly." }; }
   return { ok: true, data: { email: p.data } };
 }
 /** Sends someone to Google. They come back to /auth/callback, signed in. */

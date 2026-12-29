@@ -136,9 +136,11 @@
 /* Chosen under Your details. The page of a letter keeps its own size, because it is a picture of the paper. */
 [data-text="large"] { --bigger: 1.15; }
 [data-text="larger"] { --bigger: 1.3; }
-:is([data-text="large"], [data-text="larger"]) :is(main, nav[aria-label="Main"], [role="dialog"], [role="menu"], .bigger) { zoom: var(--bigger); }
+:is([data-text="large"], [data-text="larger"]) :is(main:not(.whole), nav[aria-label="Main"], [role="dialog"], [role="menu"], .bigger) { zoom: var(--bigger); }
 /* One inside another would grow twice. */
-:is([data-text="large"], [data-text="larger"]) main :is(main, nav[aria-label="Main"], .bigger) { zoom: 1; }
+:is([data-text="large"], [data-text="larger"]) main:not(.whole) .bigger { zoom: 1; }
+/* Five names share the bar along the bottom of a phone, and there is only so much room. */
+@media (max-width: 1023px) { :is([data-text="large"], [data-text="larger"]) nav[aria-label="Main"] { zoom: 1.08; } }
 
 @utility tnum { font-variant-numeric: tabular-nums; }
 @utility panel { background: var(--surface); border: 2.5px solid var(--ink); border-radius: var(--radius-panel); box-shadow: var(--shadow-card); }

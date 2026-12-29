@@ -88,8 +88,8 @@ export function AskBox({ start = "", autoFocus, as, lacks = [] }: { start?: stri
       <Written text={written} className="mt-3" />
       {!about && !files.list.length && <ul aria-label="Examples" className="mt-3 flex flex-wrap gap-2">{IDEAS.map((x) => <li key={x}><button type="button" onClick={() => { setAbout(x); box.current?.focus(); }} className="rounded-[14px] border-2 border-ink bg-surface px-3 py-1.5 text-left text-sm font-semibold hover:bg-sand-soft">{x}</button></li>)}</ul>}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0 max-w-[52ch] flex-1 basis-64">{on ? <Working on>{files.list.length ? "Reading your files and writing it. This can take half a minute." : "Choosing a template and writing it. This can take half a minute."}</Working> : <><Kept className="text-[13px] leading-snug" /><Spoken /></>}</div>
-        <div className="flex flex-wrap gap-2.5"><VoiceButton size="md" disabled={on} onText={(t) => setAbout((w) => (w.trim() ? `${w.trim()} ${t}` : t).slice(0, 4000))} /><Attach files={files} disabled={on} size="md" /><Button type="submit" variant="lead" busy={on} disabled={short}>{!on && <Sparkles aria-hidden />}Write it</Button></div>
+        <div className="order-last min-w-0 max-w-[84ch] basis-full">{on ? <Working on>{files.list.length ? "Reading your files and writing it. This can take half a minute." : "Choosing a template and writing it. This can take half a minute."}</Working> : <><Kept className="text-[13px] leading-snug" /><Spoken /></>}</div>
+        <div className="ml-auto flex flex-wrap gap-2.5"><VoiceButton size="md" disabled={on} onText={(t) => setAbout((w) => (w.trim() ? `${w.trim()} ${t}` : t).slice(0, 4000))} /><Attach files={files} disabled={on} size="md" /><Button type="submit" variant="lead" busy={on} disabled={short}>{!on && <Sparkles aria-hidden />}Write it</Button></div>
       </div>
     </form>
   );

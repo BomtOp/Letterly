@@ -11,6 +11,7 @@ import { Textarea } from "../ui/field";
 import { Written } from "../written";
 import { plain } from "@/engine/clean";
 import type { DocContent, TemplateField, Values } from "@/engine/types";
+import { BUILT_IN, isBuiltIn } from "@/engine/fields";
 import { diffWords } from "@/engine/diff";
 import { toMarkup } from "@/engine/markup";
 import { watch } from "@/lib/watch";
@@ -30,7 +31,7 @@ function Changes({ page: [before, after], name }: { page: [string, string]; name
     <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className="mt-2 rounded-[11px] border-2 border-line px-2.5 py-1.5">
       <summary className="rounded-md text-[13px] font-bold">See what changed</summary>
       {open && <p className="mt-2 max-h-72 overflow-y-auto whitespace-pre-wrap break-words text-[13px] leading-relaxed">{diffWords(tidy(before), tidy(after)).map((p, i) => p.kind === "same" ? <span key={i}>{p.text.length > 180 ? `${p.text.slice(0, 80)} … ${p.text.slice(-80)}` : p.text}</span>
-        : p.kind === "add" ? <ins key={i} className="rounded-[3px] bg-field-ready font-semibold decoration-2 underline-offset-2"><span className="sr-only">Added: </span>{p.text}</ins> : <del key={i} className="text-mute decoration-2"><span className="sr-only">Taken out: </span>{p.text}</del>)}</p>}
+        : p.kind === "add" ? <ins key={i} className="rounded-[3px] bg-field-say font-semibold decoration-2 underline-offset-2"><span className="sr-only">Added: </span>{p.text}</ins> : <del key={i} className="text-mute decoration-2"><span className="sr-only">Taken out: </span>{p.text}</del>)}</p>}
     </details>
   );
 }
@@ -80,7 +81,7 @@ export function Talk({ id, editor, fields, values, onValues, to, onTo, onSee }: 
           {!!s.check?.length && <div className="mt-2"><Checks notes={s.check} /></div>}
           {!!s.missing?.length && <><p className="mt-1.5 text-[13px] font-bold">Still needed</p><ul className="grid list-disc gap-0.5 pl-4 text-[13px]">{s.missing.map((m) => <li key={m}>{m}</li>)}</ul></>}
           {s.next && <><p className="mt-1.5 text-[13px] font-semibold">You changed the page while it was writing, so nothing was replaced.</p><Button size="sm" variant="solid" className="mt-2" onClick={() => { const back = apply(s.next!); patch(s.n, { back, next: undefined }); }}>Use its version</Button></>}
-          {s.page && !s.undone && <Changes page={s.page} name={(k) => fields.find((f) => f.key === k)?.label ?? k} />}
+          {s.page && !s.undone && <Changes page={s.page} name={(k) => fields.find((f) => f.key === k)?.label ?? (isBuiltIn(k) ? BUILT_IN[k] : k)} />}
           {s.undone ? <p className="mt-1.5 text-[13px] text-mute">Taken back</p> : s === last && !on && <div className="mt-2 flex flex-wrap gap-2"><Button size="sm" onClick={() => undo(s)}><Undo2 aria-hidden />Take it back</Button><Button size="sm" className="lg:hidden" onClick={onSee}><Eye aria-hidden />See the page</Button></div>}
         </li>))}</ol>}
       <p role="status" className={on ? "flex items-center gap-2 text-sm font-semibold" : "sr-only"}>{on && <><Sparkles aria-hidden className="size-4 motion-safe:animate-pulse" />{files.list.length ? "Reading your files and writing. This can take half a minute." : "Working on it. A whole letter can take half a minute."}</>}</p>

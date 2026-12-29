@@ -34,8 +34,8 @@ export function EventAsk() {
       <Textarea id={id} aria-describedby={`${id}-how`} value={about} readOnly={on} onChange={(e) => setAbout(e.target.value)} rows={4} maxLength={4000} className="mt-3 text-base" placeholder="A one-day web workshop on 12 January in Seminar Hall 2, 10 to 4, for 60 second years. Snacks 3,000 and certificates 1,200." onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); go(); } }} />
       <Attached files={files} disabled={on} className="mt-3" /><Written text={written} className="mt-3" />
       <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0 max-w-[52ch] flex-1 basis-64">{on ? <Working on>Taking down the facts and writing the papers. This can take half a minute.</Working> : <Kept className="text-[13px] leading-snug" />}</div>
-        <div className="flex flex-wrap gap-2.5"><VoiceButton size="md" disabled={on} onText={(t) => setAbout((w) => (w.trim() ? `${w.trim()} ${t}` : t).slice(0, 4000))} /><Attach files={files} disabled={on} size="md" /><Button type="submit" variant="lead" busy={on} disabled={short}>{!on && <Sparkles aria-hidden />}Start the event</Button></div>
+        <div className="order-last min-w-0 max-w-[84ch] basis-full">{on ? <Working on>Taking down the facts and writing the papers. This can take half a minute.</Working> : <Kept className="text-[13px] leading-snug" />}</div>
+        <div className="ml-auto flex flex-wrap gap-2.5"><VoiceButton size="md" disabled={on} onText={(t) => setAbout((w) => (w.trim() ? `${w.trim()} ${t}` : t).slice(0, 4000))} /><Attach files={files} disabled={on} size="md" /><Button type="submit" variant="lead" busy={on} disabled={short}>{!on && <Sparkles aria-hidden />}Start the event</Button></div>
       </div>
     </form>
   );
@@ -81,7 +81,7 @@ function Papers({ event, list, unsaved, over }: { event: string; list: PaperRow[
       return (
         <li key={p} className="grid gap-3 px-5 py-4">
           <div><h3 className="font-sans text-base font-bold tracking-normal">{PAPER_NAMES[p]}</h3>{d ? <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-sm text-mute"><StatusTag status={d.status} className="text-ink" />Changed {ago(d.updated_at)}</p> : <p className="mt-0.5 text-sm text-mute">{WHY[p]}</p>}</div>
-          <Button size="sm" className="justify-self-start" variant={!d && p === "report" && over ? "solid" : "plain"} busy={busy === p} disabled={!!busy} onClick={() => void open(p)} aria-label={`${d ? "Open" : "Write"} the ${PAPER_NAMES[p].toLowerCase()}`}>{!d && <FilePlus2 aria-hidden />}{d ? "Open" : "Write it"}</Button>
+          <Button size="sm" className="justify-self-start" variant={!d && p === "report" && over ? "solid" : "plain"} busy={busy === p} disabled={!!busy} onClick={() => void open(p)} aria-label={`${d ? "Open" : "Write it:"} the ${PAPER_NAMES[p].toLowerCase()}`}>{!d && <FilePlus2 aria-hidden />}{d ? "Open" : "Write it"}</Button>
         </li>
       );
     })}</ul>
@@ -109,11 +109,11 @@ export function EventForm({ id, start, papers, clubs, today, noReport }: { id: s
     if (!r.ok) { toast.error(r.error); return false; }
     setSaved(JSON.stringify(next)); setMoved(r.data.length ? r.data : null);
     const n = r.data.filter((m) => m.done).length;
-    toast(n ? `Saved, and ${n === 1 ? "one paper" : `${n} papers`} brought into step.` : "Saved");
+    toast(n ? `Saved, and ${n === 1 ? "one paper" : `${n} papers`} updated.` : "Saved");
     router.refresh();
     return true;
   };
-  const text = (k: "name" | "venue" | "participants" | "speaker" | "speaker_post" | "purpose", label: string, max: number, hint?: string) => <Field label={label} hint={hint} optional={k !== "name"}>{(p) => <Input {...p} value={f[k]} required={k === "name"} maxLength={max} onChange={(e) => set(k, e.target.value)} />}</Field>;
+  const text = (k: "name" | "venue" | "participants" | "speaker" | "speaker_post" | "purpose", label: string, max: number, hint?: string) => <Field label={label} hint={hint}>{(p) => <Input {...p} value={f[k]} required={k === "name"} maxLength={max} onChange={(e) => set(k, e.target.value)} />}</Field>;
   const end = lastDay(f), over = !!end && end < today, count = now.students.length;
   return (
     <>
@@ -121,26 +121,27 @@ export function EventForm({ id, start, papers, clubs, today, noReport }: { id: s
         <form id="facts" className="grid grid-cols-[minmax(0,1fr)] gap-6" onSubmit={(e) => { e.preventDefault(); void save(); }}>
           <LeftOver id={id} />
           <section className="panel grid gap-4 p-6">
-            <h2 className="text-[25px]">The facts</h2>
+            <div><h2 className="text-[25px]">The facts</h2><p className="mt-1 text-sm text-mute">Only the name is needed. Fill in the rest as you find out.</p></div>
             {text("name", "Name of the event", 160)}
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="First day" optional>{(p) => <Input {...p} type="date" value={f.starts_on ?? ""} onChange={(e) => setF((x) => ({ ...x, starts_on: e.target.value || null, ends_on: e.target.value ? x.ends_on : null }))} />}</Field>
-              <Field label="Last day" optional hint={f.starts_on ? undefined : "Only for more than one day."}>{(p) => <Input {...p} type="date" disabled={!f.starts_on} min={f.starts_on ?? undefined} value={f.ends_on ?? ""} onChange={(e) => set("ends_on", e.target.value || null)} />}</Field>
-              <Field label="Starts at" optional>{(p) => <Input {...p} type="time" value={f.start_time} onChange={(e) => set("start_time", e.target.value)} />}</Field>
-              <Field label="Ends at" optional>{(p) => <Input {...p} type="time" value={f.end_time} onChange={(e) => set("end_time", e.target.value)} />}</Field>
+              <Field label="First day">{(p) => <Input {...p} type="date" value={f.starts_on ?? ""} onChange={(e) => setF((x) => ({ ...x, starts_on: e.target.value || null, ends_on: e.target.value ? x.ends_on : null }))} />}</Field>
+              <Field label="Last day" hint={f.starts_on ? undefined : "Only for more than one day."}>{(p) => <Input {...p} type="date" disabled={!f.starts_on} min={f.starts_on ?? undefined} value={f.ends_on ?? ""} onChange={(e) => set("ends_on", e.target.value || null)} />}</Field>
+              <Field label="Starts at">{(p) => <Input {...p} type="time" value={f.start_time} onChange={(e) => set("start_time", e.target.value)} />}</Field>
+              <Field label="Ends at">{(p) => <Input {...p} type="time" value={f.end_time} onChange={(e) => set("end_time", e.target.value)} />}</Field>
               {text("venue", "Venue", 200)}
-              <Field label="People expected" optional>{(p) => <Input {...p} type="number" inputMode="numeric" min={1} max={100000} value={f.people ?? ""} onChange={(e) => set("people", e.target.value ? Math.round(Number(e.target.value)) : null)} />}</Field>
+              <Field label="People expected">{(p) => <Input {...p} type="number" inputMode="numeric" min={1} max={100000} value={f.people ?? ""} onChange={(e) => set("people", e.target.value ? Math.round(Number(e.target.value)) : null)} />}</Field>
               {text("participants", "Who it is for", 300)}
-              {clubs.length > 0 && <Field label="Club holding it" optional>{(p) => <Select {...p} value={f.club_id ?? ""} none="No club" onChange={(v) => set("club_id", v || null)} options={clubs.map((c) => ({ value: c.id, label: c.name }))} />}</Field>}
+              {clubs.length > 0 && <Field label="Club holding it">{(p) => <Select {...p} value={f.club_id ?? ""} none="No club" onChange={(v) => set("club_id", v || null)} options={clubs.map((c) => ({ value: c.id, label: c.name }))} />}</Field>}
               {text("speaker", "Speaker or guest", 200)}{text("speaker_post", "Their designation", 300)}
             </div>
             {text("purpose", "Why it is held", 400, "Finishes “It was organised”, such as: to introduce students to web development.")}
-            <Field label="What will happen" optional hint="Goes into the permission letter as you write it here.">{(p) => <Textarea {...p} rows={4} maxLength={6000} value={f.about} onChange={(e) => set("about", e.target.value)} />}</Field>
-            <Field label="What you need from the college" optional hint="One to a line, starting with a dash.">{(p) => <Textarea {...p} rows={3} maxLength={4000} value={f.needs} placeholder={"- Seminar hall from 9 AM\n- Projector and two microphones"} onChange={(e) => set("needs", e.target.value)} />}</Field>
+            <Field label="What will happen" hint="Goes into the permission letter as you write it here.">{(p) => <Textarea {...p} rows={4} maxLength={6000} value={f.about} onChange={(e) => set("about", e.target.value)} />}</Field>
+            <Field label="What you need from the college" hint="One to a line, starting with a dash.">{(p) => <Textarea {...p} rows={3} maxLength={4000} value={f.needs} placeholder={"- Seminar hall from 9 AM\n- Projector and two microphones"} onChange={(e) => set("needs", e.target.value)} />}</Field>
           </section>
           <section className="panel p-6" aria-labelledby="costs">
             <h2 id="costs" className="text-[25px]">Budget</h2>
-            {costs.length > 0 && <ul className="mt-4 grid gap-4 sm:gap-2.5">{costs.map((c, i) => {
+            {costs.length > 0 && <div aria-hidden className="mt-4 grid grid-cols-[minmax(0,1fr)_4.5rem_7rem_7.5rem_2.5rem] gap-2 text-sm font-bold max-sm:hidden"><span>Item</span><span>Quantity</span><span>Each, Rs.</span><span className="text-right">Amount</span></div>}
+            {costs.length > 0 && <ul className="mt-4 sm:mt-1.5 grid gap-4 sm:gap-2.5">{costs.map((c, i) => {
               const put = (v: Partial<Row>) => setCosts((l) => l.map((x, j) => (j === i ? { ...x, ...v } : x))), what = c.item || `row ${i + 1}`;
               return (
                 <li key={i} className="grid grid-cols-[4.5rem_minmax(0,1fr)_2.5rem] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_4.5rem_7rem_7.5rem_2.5rem]">
@@ -159,7 +160,7 @@ export function EventForm({ id, start, papers, clubs, today, noReport }: { id: s
           </section>
           <section className="panel p-6">
             <h2 className="mb-3 text-[25px]">Students on duty</h2>
-            <Field label="One student to a line" optional hint={names.trim() ? `Letterly reads ${count} ${count === 1 ? "student" : "students"} here${count >= LIMITS.students ? ", which is as many as a list holds" : ""}.` : "Name, roll number, year and section. You can paste the rows from Excel."}>{(p) => <Textarea {...p} rows={6} value={names} onChange={(e) => setNames(e.target.value)} placeholder="Asha Rao, 22XX1A0501, III CSE A" />}</Field>
+            <Field label="One student to a line" hint={names.trim() ? `Letterly reads ${count} ${count === 1 ? "student" : "students"} here${count >= LIMITS.students ? ", which is as many as a list holds" : ""}.` : "Name, roll number, year and section. You can paste the rows from Excel."}>{(p) => <Textarea {...p} rows={6} value={names} onChange={(e) => setNames(e.target.value)} placeholder="Asha Rao, 22XX1A0501, III CSE A" />}</Field>
           </section>
         </form>
         <aside className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:sticky lg:top-6" aria-label="Papers">
@@ -179,7 +180,7 @@ export function EventForm({ id, start, papers, clubs, today, noReport }: { id: s
 }
 const MovedList = ({ list }: { list: Moved[] }) => {
   const good = list.filter((m) => m.done), more = list.filter((m) => m.note);
-  return <>{good.length > 0 && <p role="status" className="flex gap-2 rounded-control border-2 border-ink bg-field-ready p-3 text-sm font-semibold"><Check aria-hidden className="mt-0.5 size-4 shrink-0" />Brought into step: {good.map((m) => PAPER_NAMES[m.paper].toLowerCase()).join(", ")}.</p>}{more.length > 0 && <Checks notes={more.map((m) => `The ${PAPER_NAMES[m.paper].toLowerCase()} ${m.note}`)} />}</>;
+  return <>{good.length > 0 && <p role="status" className="flex gap-2 rounded-control border-2 border-ink bg-field-say p-3 text-sm font-semibold"><Check aria-hidden className="mt-0.5 size-4 shrink-0" />Updated: {good.map((m) => PAPER_NAMES[m.paper].toLowerCase()).join(", ")}.</p>}{more.length > 0 && <Checks notes={more.map((m) => `The ${PAPER_NAMES[m.paper].toLowerCase()} ${m.note}`)} />}</>;
 };
 
 /** Asks for the report of an event that is over, a few days after it. */
@@ -199,7 +200,7 @@ export function ReportsDue({ list }: { list: { id: string; name: string; ago: nu
       <ul className="panel divide-y divide-line overflow-hidden">{left.slice(0, 4).map((e) => (
         <li key={e.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4">
           <div className="min-w-0 flex-1 basis-56"><Link href={`/events/${e.id}`} className="font-semibold underline-offset-4 [overflow-wrap:anywhere] hover:underline">{e.name}</Link><p className="text-sm text-mute">Ended {e.ago} days ago. {e.started ? "Its report is started." : "Its report already knows the date, the venue and who it was for."}</p></div>
-          <div className="flex gap-2"><Button size="sm" variant="ghost" onClick={() => void no(e.id)} aria-label={`No report needed for ${e.name}`}>Not needed</Button><Button size="sm" variant="solid" busy={busy === e.id} disabled={!!busy} onClick={() => void go(e.id)} aria-label={`${e.started ? "Finish" : "Write"} the report for ${e.name}`}>{e.started ? "Finish it" : "Write the report"}</Button></div>
+          <div className="flex gap-2"><Button size="sm" variant="ghost" onClick={() => void no(e.id)} aria-label={`Not needed: the report for ${e.name}`}>Not needed</Button><Button size="sm" variant="solid" busy={busy === e.id} disabled={!!busy} onClick={() => void go(e.id)} aria-label={`${e.started ? "Finish it:" : "Write"} the report for ${e.name}`}>{e.started ? "Finish it" : "Write the report"}</Button></div>
         </li>
       ))}</ul>
     </section>

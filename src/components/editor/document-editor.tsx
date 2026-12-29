@@ -256,7 +256,7 @@ export function DocumentEditor({ id, savedAt, initial, signature, links: firstLi
     <div className="relative flex h-dvh flex-col overflow-clip bg-surface">
       <header className="flex h-16 shrink-0 items-center gap-2 border-b-[2.5px] border-ink bg-surface pl-2 pr-3 sm:gap-3 sm:pl-3">
         <Button asChild variant="ghost" className="shrink-0 px-2.5"><WarmLink href="/documents"><ArrowLeft aria-hidden /><span className="max-md:sr-only"><span className="sr-only">Back to </span>Documents</span></WarmLink></Button><span aria-hidden className="h-6 w-0.5 shrink-0 rounded-full bg-line max-md:hidden" />
-        <input aria-label="Document name" value={title} maxLength={200} onChange={(e) => { setTitle(e.target.value); if (e.target.value.trim()) change({ title: e.target.value }); }} onBlur={() => { if (!title.trim()) setTitle(initial.title); }}
+        <h1 className="sr-only">{title || "Document"}</h1><input aria-label="Document name" value={title} maxLength={200} onChange={(e) => { setTitle(e.target.value); if (e.target.value.trim()) change({ title: e.target.value }); }} onBlur={() => { if (!title.trim()) setTitle(initial.title); }}
           className="h-9 min-w-0 flex-1 truncate rounded-lg border border-transparent px-2 text-[17px] font-bold tracking-[-0.012em] outline-none hover:border-line focus:border-ink lg:max-w-md" />
         <span role="status" className="hidden items-center gap-1.5 text-sm text-mute sm:flex">{saved}</span>
         <div className="ml-auto flex items-center gap-2">
@@ -293,12 +293,12 @@ export function DocumentEditor({ id, savedAt, initial, signature, links: firstLi
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+      <main id="main" className="whole flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", tab !== "page" && "max-lg:hidden", proofMode && "[&_.chip]:!bg-transparent [&_.chip]:!shadow-none [&_.doc-break]:opacity-0")}>
           <Toolbar editor={editor} fields={initial.fields} onPhoto={addPhotos} onSign={onSign} onAlign={(a) => editor && alignPhoto(editor, data, a)} onCheck={ai ? checkIt : undefined} />
           {canvas}
         </div>
-        <aside className={cn("flex min-h-0 flex-col border-ink max-lg:flex-1 lg:w-[23.5rem] lg:border-l-[2.5px]", tab === "page" && "max-lg:hidden")}>
+        <section aria-label="Questions and tools" className={cn("flex min-h-0 flex-col border-ink max-lg:flex-1 lg:w-[23.5rem] lg:border-l-[2.5px]", tab === "page" && "max-lg:hidden")}>
           <div role="tablist" aria-label="Document tools" className="hidden h-12 shrink-0 items-center gap-1 border-b border-line px-3 lg:flex">
             {tabs.filter((t) => t.id !== "page").map((t) => {
               const on = tab === t.id || (tab === "page" && t.id === "fill");
@@ -341,11 +341,11 @@ export function DocumentEditor({ id, savedAt, initial, signature, links: firstLi
             <div hidden={tab !== "write"}><WritePanel id={id} editor={editor} fields={initial.fields} ready={ai} values={values} check={check} left={left.map((l) => (l === "Recipient" ? "Who it’s addressed to" : l))} onShow={goTo} onSee={() => setTab("page")} onValues={addValues} to={{ recipient_id: pick.recipient_id, recipient_to: pick.recipient_to }} onTo={setPicked} /></div>
             {tab === "history" && <><Section title="Signed copy"><SignedCopies id={id} {...signs} /></Section><Section title="Versions"><HistoryPanel id={id} versions={versions} before={flush} canRestore current={data} /></Section></>}
           </div>
-        </aside>
+        </section>
         <nav aria-label="Document tools" className="grid shrink-0 auto-cols-fr grid-flow-col border-t-[2.5px] border-ink bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
           {tabs.map((t) => <button key={t.id} aria-pressed={tab === t.id} onClick={() => setTab(t.id)} className={cn("flex h-14 flex-col items-center justify-center gap-0.5 text-[11.5px] font-semibold text-mute", tab === t.id && "text-ink")}><t.icon className="size-5" strokeWidth={tab === t.id ? 2.4 : 2} />{t.label}</button>)}
         </nav>
-      </div>
+      </main>
 
       <CopiesDialog open={listing} onClose={() => setListing(false)} fields={initial.fields} onDone={onCopies} />
       <Dialog open={ask === "send"} onOpenChange={(o) => !o && setAsk(null)} title="Send this for approval?" description="You can't edit it while it's being reviewed. You can take it back until someone decides."

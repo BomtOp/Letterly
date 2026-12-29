@@ -65,9 +65,9 @@ export function Viewer({ id, data, links, status, can, owner, steps, events, ver
         <Button asChild variant={(status === "issued" || (status === "approved" && !can.issue)) ? "lead" : "plain"}><a href={`/api/documents/${id}/pdf`} download><Download />PDF</a></Button>
         {can.issue && <Button variant="lead" onClick={() => setAsk("issue")}>Issue</Button>}
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto lg:flex lg:overflow-hidden">
-        <div className="dots min-w-0 flex-1 bg-sunk px-3 py-6 sm:px-9 sm:py-9 lg:overflow-y-auto"><Pages data={data} links={links} /></div>
-        <aside className="border-ink bg-surface max-lg:border-t-[2.5px] lg:w-[23.5rem] lg:overflow-y-auto lg:border-l-[2.5px]">
+      <main id="main" className="whole min-h-0 flex-1 overflow-y-auto lg:flex lg:overflow-hidden">
+        <div tabIndex={0} role="group" aria-label="The page" className="dots min-w-0 flex-1 bg-sunk px-3 py-6 sm:px-9 sm:py-9 lg:overflow-y-auto"><Pages data={data} links={links} /></div>
+        <section aria-label="About this document" className="bigger border-ink bg-surface max-lg:border-t-[2.5px] lg:w-[23.5rem] lg:overflow-y-auto lg:border-l-[2.5px]">
           {(can.review || can.override) && (
             <section className="border-b border-line p-5">
               <h2 className="text-[25px]">{can.review ? "Your decision" : "Decide for them"}</h2>
@@ -99,8 +99,8 @@ export function Viewer({ id, data, links, status, can, owner, steps, events, ver
           <section className="border-b border-line p-5"><h2 className="quiet mb-3 text-[15px]">What happened</h2>
             <ol className="grid gap-3">{events.map((e) => <li key={e.id} className="text-sm"><b className="font-semibold">{e.who}</b> {e.text}<span className="block text-[13px] text-mute">{dayTime(e.at)}{e.detail && `. ${e.detail}`}</span></li>)}</ol></section>
           {versions.length > 0 && <section className="grid gap-2 p-5"><h2 className="quiet text-[15px]">Versions</h2><HistoryPanel id={id} versions={versions} links={links} /></section>}
-        </aside>
-      </div>
+        </section>
+      </main>
       <Dialog open={ask === "back"} onOpenChange={(o) => !o && setAsk(null)} title="What needs to change?" footer={<><Button onClick={() => setAsk(null)}>Cancel</Button><Button variant="solid" disabled={!note.trim()} busy={busy === "no"} onClick={() => decide(false)}>Send back</Button></>}>
         <Textarea aria-label="What needs to change" autoFocus value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} rows={4} placeholder="Add the invitation from the host college." />
       </Dialog>

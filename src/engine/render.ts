@@ -212,7 +212,7 @@ export const blocksHtml = (nodes: Node[], d: DocumentData, url: AssetUrl) => nod
 /** The picture and its caption. Its size comes from the row it stands in. */
 export function photoInside(a: Record<string, unknown> | undefined, d: Pick<DocumentData, "files">, url: AssetUrl): string {
   const f = d.files[String(a?.id)], cap = caption(a);
-  return f ? `<img src="${esc(url(f.path))}" alt="${esc(a?.alt)}">${cap ? `<span class="doc-photo-cap">${esc(cap)}</span>` : ""}` : "";
+  return f ? `<img src="${esc(url(f.path))}" alt="${esc(a?.alt || cap || "Photograph")}">${cap ? `<span class="doc-photo-cap">${esc(cap)}</span>` : ""}` : "";
 }
 export function flowHtml(d: DocumentData, url: AssetUrl): string {
   const nodes = expand(d.content.content ?? [], d), photos = placePhotos(nodes, d);

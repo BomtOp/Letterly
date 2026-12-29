@@ -76,17 +76,17 @@ export function TemplateEditor({ start, initial, college, people, chains, me }: 
     <div className="relative flex h-dvh flex-col overflow-clip bg-surface">
       <header className="flex h-16 shrink-0 items-center gap-2 border-b-[2.5px] border-ink bg-surface pl-2 pr-3 sm:gap-3 sm:pl-3">
         <Button asChild variant="ghost" size="icon"><Link href="/templates" aria-label="Back to templates"><ArrowLeft /></Link></Button>
-        <input aria-label="Template name" value={s.name} maxLength={120} onChange={(e) => put({ name: e.target.value })} className="h-9 min-w-0 flex-1 truncate rounded-lg border border-transparent px-2 text-[17px] font-bold tracking-[-0.012em] outline-none hover:border-line focus:border-ink lg:max-w-md" />
+        <h1 className="sr-only">{s.name || "Template"}</h1><input aria-label="Template name" value={s.name} maxLength={120} onChange={(e) => put({ name: e.target.value })} className="h-9 min-w-0 flex-1 truncate rounded-lg border border-transparent px-2 text-[17px] font-bold tracking-[-0.012em] outline-none hover:border-line focus:border-ink lg:max-w-md" />
         <span className="ml-auto text-sm text-mute max-sm:hidden">{dirty ? "Not saved yet" : "Saved"}</span>
         <ThemeButton className="max-sm:ml-auto" /><Button variant="lead" busy={busy} disabled={!dirty || !s.name.trim()} onClick={save}>Save template</Button>
       </header>
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+      <main id="main" className="whole flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", tab !== "page" && "max-lg:hidden")}><Toolbar editor={editor} fields={fields} />{node}</div>
-        <aside className={cn("flex min-h-0 flex-col border-ink max-lg:flex-1 lg:w-[23.5rem] lg:border-l-[2.5px]", tab === "page" && "max-lg:hidden lg:flex")}>
+        <section aria-label="Questions and settings" className={cn("flex min-h-0 flex-col border-ink max-lg:flex-1 lg:w-[23.5rem] lg:border-l-[2.5px]", tab === "page" && "max-lg:hidden lg:flex")}>
           <div role="tablist" aria-label="Template tools" className="hidden h-12 shrink-0 items-center gap-1 border-b border-line px-3 lg:flex">
             {(["questions", "layout", "settings"] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cn("h-8.5 flex-1 rounded-[9px] text-sm font-bold capitalize text-mute hover:text-ink", (tab === t || (tab === "page" && t === "questions")) && "bg-sand text-ink shadow-[inset_0_0_0_2px_var(--ink)] hover:bg-sand")}>{t}</button>)}
           </div>
-          <div className="relative min-h-0 flex-1 overflow-y-auto">
+          <div className="bigger relative min-h-0 flex-1 overflow-y-auto">
             {(tab === "questions" || tab === "page") && (
               <div className="p-5">
                 <p className="mb-4 text-sm text-mute">Whoever uses this template answers these. Each answer goes wherever you place its blank on the page.</p>
@@ -131,11 +131,11 @@ export function TemplateEditor({ start, initial, college, people, chains, me }: 
               </Section>
             </>}
           </div>
-        </aside>
+        </section>
         <nav aria-label="Template tools" className="grid shrink-0 grid-cols-4 border-t-[2.5px] border-ink bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
           {(["questions", "page", "layout", "settings"] as const).map((t) => <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)} className={cn("h-13 text-sm font-bold capitalize text-mute", tab === t && "text-ink")}>{t}</button>)}
         </nav>
-      </div>
+      </main>
     </div>
   );
 }
