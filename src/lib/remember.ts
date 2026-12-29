@@ -27,7 +27,7 @@ export async function writer(me: Profile, said = "", skip?: string, /** Whatever
     return { text: `${d.title} (${CATEGORIES[d.category]}, ${d.doc_date})${told.length ? `. ${told.join("; ")}` : ""}` };
   });
   // Names go behind numbers: those it was told of, those answered in earlier letters, and anyone with a title.
-  const answered = (docs ?? []).flatMap((d) => (d.fields as unknown as TemplateField[]).filter((f) => !open(f)).flatMap((f) => (((d.field_values ?? {}) as Values)[f.key] ?? "").split(/[\n,;]+/))).map((x) => x.trim()).filter((x) => x.length > 3 && x.length < 80 && /^\p{Lu}|\d{4}/u.test(x));
+  const answered = (docs ?? []).flatMap((d) => (d.fields as unknown as TemplateField[]).filter((f) => !open(f)).flatMap((f) => (((d.field_values ?? {}) as Values)[f.key] ?? "").split(/[\n,;|]+/))).map((x) => x.trim()).filter((x) => x.length > 3 && x.length < 80 && /^\p{Lu}|\d{4}/u.test(x));
   const known = [...c.clubs, ...c.departments].map((x) => ` ${x.name} ${x.code} `.toLowerCase());
   const safe = vault([...memories.flatMap((m) => [...m.names, ...people(m.fact, true)]), ...answered, ...letters.flatMap((l) => people(l.text)), ...people(said), ...listed(said), ...people(rest), ...listed(rest)].filter((n) => n.toLowerCase() !== me.full_name.toLowerCase() && !known.some((k) => k.includes(` ${n.toLowerCase()} `))));
   const cover = (x: string) => safe.hide(hide(x, me));

@@ -14,6 +14,8 @@ export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL && `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`) || "http://localhost:3000"),
   title: { default: "letterly. Every document. Effortlessly.", template: "%s | letterly." },
   description: "Letters, permissions, reports and circulars for your campus. Written on your letterhead, approved in order, ready to print.",
+  applicationName: "letterly.",
+  appleWebApp: { capable: true, title: "letterly.", statusBarStyle: "default" },
   robots: { index: false, follow: false }, // A private tool for one group.
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#fff2da" };

@@ -1,17 +1,17 @@
 "use server";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 import { cleanContent } from "@/engine/clean";
 import { copyFields, MOST_COPIES } from "@/engine/copies";
-import { resolveField } from "@/engine/fields";
 import { mergeLayout } from "@/engine/layout";
-import { plainText } from "@/engine/markup";
 import type { Context, TemplateField } from "@/engine/types";
 import { received, action, check, Problem, type Result } from "@/lib/action";
 import type { Database, Json } from "@/lib/database.types";
-import { fileLinks, toData } from "@/lib/documents";
+import { fileLinks, searchText } from "@/lib/documents";
 import { readImage } from "@/lib/images";
+import { tellAfterDecision, tellReviewers } from "@/lib/mail";
 import { getMe, type Profile } from "@/lib/session";
 import { adminDb, db } from "@/lib/supabase/server";
 import { today } from "@/lib/utils";
@@ -70,19 +70,22 @@ const save = action(z.object({
   check(error);
   if (!row) throw new Problem("This document can't be edited any more. Reload the page to see where it is.");
   if (p.content !== undefined || p.values !== undefined || p.copies !== undefined) {
-    const d = toData(row);
-    const names = d.copies?.rows.slice(1).map((r) => r.join(" ")).join(" ") ?? ""; // So a search finds everyone who got a copy.
-    await supabase.from("documents").update({ plain_text: `${plainText(d.content, (k) => resolveField(k, d).text)} ${names}`.trim().slice(0, 40000) }).eq("id", p.id);
+    await supabase.from("documents").update({ plain_text: searchText(row) }).eq("id", p.id);
   }
   return { context: row.context as Context, saved_at: row.updated_at };
 });
 export async function saveDocument(i: Parameters<typeof save>[0]) { return save(i); }
 
-const one = (name: "submit_document" | "withdraw_document") => action(z.object({ id }), async (p) => {
+const one = (name: "withdraw_document") => action(z.object({ id }), async (p) => {
   check((await (await db()).rpc(name, { p_document: p.id })).error);
   fresh();
 });
-const submit = one("submit_document"), withdraw = one("withdraw_document");
+const withdraw = one("withdraw_document");
+const submit = action(z.object({ id }), async (p) => {
+  check((await (await db()).rpc("submit_document", { p_document: p.id })).error);
+  after(() => tellReviewers(p.id));
+  fresh();
+});
 export async function submitDocument(i: { id: string }) { return submit(i); }
 export async function withdrawDocument(i: { id: string }) { return withdraw(i); }
 
@@ -91,6 +94,7 @@ export async function startReview(i: { id: string }) { return start(i); }
 
 const decide = action(z.object({ id, approve: z.boolean(), comment: z.string().max(2000) }), async (p) => {
   check((await (await db()).rpc("decide_document", { p_document: p.id, p_approve: p.approve, p_comment: p.comment })).error);
+  after(() => tellAfterDecision(p.id));
   fresh();
 });
 export async function decideDocument(i: Parameters<typeof decide>[0]) { return decide(i); }

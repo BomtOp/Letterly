@@ -226,6 +226,30 @@ describe.skipIf(!local)("who may do what", () => {
     ok(await as.student.from("proof_links").delete().eq("document_id", id).select("key"));
     expect((await admin.from("proof_links").select("key").eq("document_id", id)).data).toEqual([]);
   });
+  it("keeps an event, its budget and its students to the person who made it", async () => {
+    const id = ok(await as.student.from("events").insert({ name: `E ${tag}`, starts_on: "2027-01-12" }).select("id").single())!.id;
+    expect((await as.mate.from("events").insert({ name: "Planted", owner_id: ids.student })).error).not.toBeNull();
+    for (const who of ["mate", "hod", "root"]) { expect((await as[who].from("events").select("id").eq("id", id)).data).toEqual([]); await as[who].from("events").update({ name: "Changed" }).eq("id", id); await as[who].from("events").delete().eq("id", id); }
+    expect(ok(await as.student.from("events").select("name").eq("id", id).single())!.name).toBe(`E ${tag}`);
+    const paper = (who: string) => as[who].from("documents").insert({ template_id: template, title: "Paper", event_id: id, paper: "letter", content: { type: "doc", content: [] } } as never).select("id").single();
+    expect((await paper("mate")).error).not.toBeNull();
+    const doc = ok(await paper("student"))!.id;
+    expect((await paper("student")).error?.code).toBe("23505");
+    ok(await as.student.from("events").delete().eq("id", id).select("id"));
+    expect(ok(await as.student.from("documents").select("event_id").eq("id", doc).single())!.event_id).toBeNull();
+  });
+  it("tells only the server whose turn it is, and leaves out those who turned emails off", async () => {
+    const id = ok(await as.student.from("documents").insert({ template_id: template, title: "Mail", field_values: { why: "A family function" }, content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "field", attrs: { key: "why" } }] }] } } as never).select("id").single())!.id;
+    ok(await admin.from("profiles").update({ active: true }).eq("id", ids.boss).select("id"));
+    ok(await as.student.rpc("submit_document", { p_document: id } as never));
+    ok(await admin.from("profiles").update({ active: false }).eq("id", ids.boss).select("id"));
+    for (const who of ["student", "hod", "root"]) expect((await as[who].rpc("waiting_on", { p_document: id })).error).not.toBeNull();
+    const who = async () => ok(await admin.rpc("waiting_on", { p_document: id }))!.map((x) => x.full_name);
+    expect(await who()).toEqual(["hod"]);
+    ok(await as.hod.rpc("set_mail_alerts", { p_on: false }));
+    expect(await who()).toEqual([]);
+    ok(await as.hod.rpc("set_mail_alerts", { p_on: true }));
+  });
   it("shuts out a closed account straight away", async () => {
     expect((await as.boss.from("documents").select("id")).data).toEqual([]);
   });

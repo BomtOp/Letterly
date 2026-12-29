@@ -4,7 +4,7 @@ import { localPath } from "@/lib/utils";
 
 /** Google, and the link in a confirmation email, bring people back here with a one-time code. Only the browser that started can use it. */
 export async function GET(request: NextRequest) {
-  const q = request.nextUrl.searchParams, code = q.get("code"), stopped = q.get("from") === "email" ? "link" : "1";
+  const q = request.nextUrl.searchParams, code = q.get("code"), from = q.get("from"), stopped = from === "email" ? "link" : from === "reset" ? "reset" : "1";
   const to = (path: string) => NextResponse.redirect(new URL(path, request.nextUrl.origin));
   if (code) {
     const { error } = await (await db()).auth.exchangeCodeForSession(code);

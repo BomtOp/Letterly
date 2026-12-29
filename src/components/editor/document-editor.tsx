@@ -17,6 +17,7 @@ import { FieldInput, fieldsDone, PersonPicker } from "./fields-panel";
 import { LayoutPanel, Section } from "./layout-panel";
 import { WritePanel } from "./write-panel";
 import { Describe, LeftOver } from "../ai";
+import { PICTURES } from "@/lib/heic";
 import { writeAnswer } from "@/lib/actions/ai";
 import { HistoryPanel, type Version } from "./history-panel";
 import { ThemeButton } from "../theme";
@@ -43,13 +44,13 @@ import { isMember, isOffice } from "@/lib/words";
 
 type Props = {
   id: string; /** When it was last saved. */ savedAt: string; initial: DocumentData; signature?: string; links: Record<string, string>; college: College; people: Person[]; photos: Record<string, string>; me: Profile; ai: boolean; needsRecipient: boolean; canDelete: boolean;
-  start: { recipient_id: string | null; recipient_to: string; club_id: string | null; club2_id: string | null; department_id: string | null; letterhead_id: string | null }; versions: Version[]; signs: { list: SignedCopy[]; canAdd: boolean }; changes?: { who: string; text: string }; unstaffed?: string | null;
+  start: { recipient_id: string | null; recipient_to: string; club_id: string | null; club2_id: string | null; department_id: string | null; letterhead_id: string | null }; versions: Version[]; signs: { list: SignedCopy[]; canAdd: boolean }; changes?: { who: string; text: string }; /** The event this paper is written from. */ event?: { id: string; name: string }; unstaffed?: string | null;
 };
 type Patch = Omit<Parameters<typeof saveDocument>[0], "id">;
 const TABS = [{ id: "fill", label: "Fill in", icon: TextCursorInput }, { id: "page", label: "Page", icon: FileText }, { id: "write", label: "AI help", icon: Sparkles }, { id: "layout", label: "Layout", icon: PanelsTopLeft }, { id: "history", label: "History", icon: History }] as const;
 type Tab = (typeof TABS)[number]["id"];
 
-export function DocumentEditor({ id, savedAt, initial, signature, links: firstLinks, college, people, photos, me, ai, needsRecipient, canDelete, start, versions, signs, changes, unstaffed }: Props) {
+export function DocumentEditor({ id, savedAt, initial, signature, links: firstLinks, college, people, photos, me, ai, needsRecipient, canDelete, start, versions, signs, changes, event, unstaffed }: Props) {
   const router = useRouter();
   const [title, setTitle] = useState(initial.title);
   const [content, setContent] = useState<DocContent>(initial.content);
@@ -255,7 +256,7 @@ export function DocumentEditor({ id, savedAt, initial, signature, links: firstLi
     <div className="relative flex h-dvh flex-col overflow-clip bg-surface">
       <header className="flex h-16 shrink-0 items-center gap-2 border-b-[2.5px] border-ink bg-surface pl-2 pr-3 sm:gap-3 sm:pl-3">
         <Button asChild variant="ghost" className="shrink-0 px-2.5"><WarmLink href="/documents"><ArrowLeft aria-hidden /><span className="max-md:sr-only"><span className="sr-only">Back to </span>Documents</span></WarmLink></Button><span aria-hidden className="h-6 w-0.5 shrink-0 rounded-full bg-line max-md:hidden" />
-        <input aria-label="Document name" value={title} maxLength={200} onChange={(e) => { setTitle(e.target.value); if (e.target.value.trim()) change({ title: e.target.value }); }} onBlur={() => { if (!title.trim()) setTitle(initial.title); }}
+        <h1 className="sr-only">{title || "Document"}</h1><input aria-label="Document name" value={title} maxLength={200} onChange={(e) => { setTitle(e.target.value); if (e.target.value.trim()) change({ title: e.target.value }); }} onBlur={() => { if (!title.trim()) setTitle(initial.title); }}
           className="h-9 min-w-0 flex-1 truncate rounded-lg border border-transparent px-2 text-[17px] font-bold tracking-[-0.012em] outline-none hover:border-line focus:border-ink lg:max-w-md" />
         <span role="status" className="hidden items-center gap-1.5 text-sm text-mute sm:flex">{saved}</span>
         <div className="ml-auto flex items-center gap-2">
@@ -292,19 +293,20 @@ export function DocumentEditor({ id, savedAt, initial, signature, links: firstLi
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+      <main id="main" className="whole flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", tab !== "page" && "max-lg:hidden", proofMode && "[&_.chip]:!bg-transparent [&_.chip]:!shadow-none [&_.doc-break]:opacity-0")}>
           <Toolbar editor={editor} fields={initial.fields} onPhoto={addPhotos} onSign={onSign} onAlign={(a) => editor && alignPhoto(editor, data, a)} onCheck={ai ? checkIt : undefined} />
           {canvas}
         </div>
-        <aside className={cn("flex min-h-0 flex-col border-ink max-lg:flex-1 lg:w-[23.5rem] lg:border-l-[2.5px]", tab === "page" && "max-lg:hidden")}>
+        <section aria-label="Questions and tools" className={cn("flex min-h-0 flex-col border-ink max-lg:flex-1 lg:w-[23.5rem] lg:border-l-[2.5px]", tab === "page" && "max-lg:hidden")}>
           <div role="tablist" aria-label="Document tools" className="hidden h-12 shrink-0 items-center gap-1 border-b border-line px-3 lg:flex">
             {tabs.filter((t) => t.id !== "page").map((t) => {
               const on = tab === t.id || (tab === "page" && t.id === "fill");
               return <button key={t.id} role="tab" aria-selected={on} onClick={() => setTab(t.id)} className={cn("h-8.5 flex-1 rounded-[9px] px-2 text-sm font-semibold text-mute hover:text-ink", on && "bg-sand text-ink shadow-[inset_0_0_0_2px_var(--ink)] hover:bg-sand")}>{t.label}</button>;
             })}
           </div>
-          <div className="relative min-h-0 flex-1 overflow-y-auto">
+          <div className="bigger relative min-h-0 flex-1 overflow-y-auto">
+            {event && <p className="m-4 mb-0 rounded-[14px] border-2 border-ink bg-field-say px-3.5 py-2.5 text-sm">Written from <Link href={`/events/${event.id}`} className="font-bold underline underline-offset-4 [overflow-wrap:anywhere]">{event.name}</Link>. Change its date, venue or budget there and every paper follows.</p>}
             {changes && <div className="m-4 mb-0 flex gap-3 rounded-[16px] border-2 border-ink bg-sand-soft p-4"><TriangleAlert className="mt-0.5 size-5 shrink-0" /><p className="text-sm"><b className="block">{changes.who} asked for changes</b>{changes.text}</p></div>}
             <div hidden={tab !== "fill" && tab !== "page"}>
               <div className="grid gap-4.5 p-5">
@@ -327,7 +329,7 @@ export function DocumentEditor({ id, savedAt, initial, signature, links: firstLi
                   <p className="text-sm font-bold">Photographs{photoCount > 0 && <span className="font-medium text-mute">, {photoCount} on the page</span>}</p>
                   <p className="mb-3 mt-0.5 text-sm text-mute">{photoCount ? "Drag one anywhere on any page, and drag its corners to any size. The bar above it lays them all out neatly again." : "They go on their own pages at the end."}</p>
                   <Button size="sm" onClick={() => pictures.current?.click()}><ImagePlus />{photoCount ? "Add more" : "Add photographs"}</Button>
-                  <input ref={pictures} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={(e) => { void addPhotos([...(e.target.files ?? [])], true); e.target.value = ""; }} />
+                  <input ref={pictures} type="file" accept={PICTURES} multiple hidden onChange={(e) => { void addPhotos([...(e.target.files ?? [])], true); e.target.value = ""; }} />
                 </div>}
                 <Field label="Date on the letter">{(p) => <Input {...p} data-field="date" type="date" value={date} onChange={(e) => { if (!e.target.value) return; setDate(e.target.value); change({ date: e.target.value }); }} />}</Field>
                 {!named.includes("club") && clubField}
@@ -339,11 +341,11 @@ export function DocumentEditor({ id, savedAt, initial, signature, links: firstLi
             <div hidden={tab !== "write"}><WritePanel id={id} editor={editor} fields={initial.fields} ready={ai} values={values} check={check} left={left.map((l) => (l === "Recipient" ? "Who it’s addressed to" : l))} onShow={goTo} onSee={() => setTab("page")} onValues={addValues} to={{ recipient_id: pick.recipient_id, recipient_to: pick.recipient_to }} onTo={setPicked} /></div>
             {tab === "history" && <><Section title="Signed copy"><SignedCopies id={id} {...signs} /></Section><Section title="Versions"><HistoryPanel id={id} versions={versions} before={flush} canRestore current={data} /></Section></>}
           </div>
-        </aside>
+        </section>
         <nav aria-label="Document tools" className="grid shrink-0 auto-cols-fr grid-flow-col border-t-[2.5px] border-ink bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
           {tabs.map((t) => <button key={t.id} aria-pressed={tab === t.id} onClick={() => setTab(t.id)} className={cn("flex h-14 flex-col items-center justify-center gap-0.5 text-[11.5px] font-semibold text-mute", tab === t.id && "text-ink")}><t.icon className="size-5" strokeWidth={tab === t.id ? 2.4 : 2} />{t.label}</button>)}
         </nav>
-      </div>
+      </main>
 
       <CopiesDialog open={listing} onClose={() => setListing(false)} fields={initial.fields} onDone={onCopies} />
       <Dialog open={ask === "send"} onOpenChange={(o) => !o && setAsk(null)} title="Send this for approval?" description="You can't edit it while it's being reviewed. You can take it back until someone decides."

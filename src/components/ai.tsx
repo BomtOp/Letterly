@@ -5,30 +5,37 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { Sparkles, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
+import { useWho } from "./ai-who";
 import { Attach, Attached, pack, useFiles } from "./files";
 import { Button } from "./ui/button";
 import { Textarea } from "./ui/field";
+import { Spoken, VoiceButton } from "./voice";
+import { Written } from "./written";
 import { parseMarkup, toMarkup } from "@/engine/markup";
 import type { Node, TemplateField, Values } from "@/engine/types";
-import { editText, fillBlanks, startFromDescription } from "@/lib/actions/ai";
+import { editText, fillBlanks } from "@/lib/actions/ai";
 import { forget } from "@/lib/actions/memory";
 import type { Learned } from "@/lib/remember";
+import { watch } from "@/lib/watch";
 
 export type Went<T> = { ok: true; data: T } | { ok: false; error: string };
 /** Runs one AI request at a time, says when it goes wrong, and keeps what is happening in words for screen readers. */
 export function useAsk() {
-  const [busy, setBusy] = useState("");
+  const [busy, setBusy] = useState(""), [written, setWritten] = useState("");
   const run = async <T,>(name: string, go: () => Promise<Went<T>>, then: (d: T) => void) => {
-    setBusy(name);
+    setBusy(name); setWritten("");
     const r = await go().catch(() => ({ ok: false as const, error: "That didn't reach the server. Check your connection and try again." }));
-    setBusy("");
+    setBusy(""); setWritten("");
     if (r.ok) then(r.data); else toast.error(r.error);
   };
-  return { busy, run };
+  return { busy, run, written, setWritten };
 }
 export const Working = ({ on, children = "Writing. This takes a few seconds." }: { on: boolean; children?: string }) => <p role="status" className={on ? "text-sm font-semibold" : "sr-only"}>{on ? children : ""}</p>;
 /** What leaves letterly, said where somebody is about to send it. */
-export const Kept = ({ className }: { className?: string }) => <p className={className ?? "text-[13px] leading-snug text-mute"}>What you type and attach goes to Google&rsquo;s AI, with what letterly remembers about you and your letters. Your own name, roll number, phone and email are held back and put in afterwards, and so are those letterly recognises in your files. It can&rsquo;t do that inside photos and scans. Read everything before you send it.</p>;
+export function Kept({ className }: { className?: string }) {
+  const { main, spare } = useWho();
+  return <p className={className ?? "text-[13px] leading-snug text-mute"}>What you type and attach goes to {main}&rsquo;s AI{spare && `, or to ${spare}\u2019s when ${main}\u2019s is busy`}, with what letterly remembers about you and your letters. Your own name, roll number, phone and email are held back and put in afterwards, and so are those letterly recognises in your files. It can&rsquo;t do that inside photos and scans. Read everything before you send it.</p>;
+}
 
 const NAMED = { designation: "designation", year_section: "year and section", roll_no: "roll number", phone: "phone number" } as const;
 /** Says what was just remembered, with a way to take it back. */
@@ -43,7 +50,7 @@ export const Checks = ({ notes }: { notes: string[] }) => <div role="status" cla
 type Left = { check: string[]; missing: string[] };
 const spot = (id: string) => `letterly:left:${id}`;
 /** Carries what was found over to the page the new draft opens on. */
-const leave = (id: string, { check, missing }: Left) => { try { if (check.length || missing.length) sessionStorage.setItem(spot(id), JSON.stringify({ check, missing })); } catch { /* Private windows may refuse. The page itself is safe. */ } };
+export const leave = (id: string, { check, missing }: Left) => { try { if (check.length || missing.length) sessionStorage.setItem(spot(id), JSON.stringify({ check, missing })); } catch { /* Private windows may refuse. The page itself is safe. */ } };
 const pickUp = (id: string): Left | null => { try { const s = sessionStorage.getItem(spot(id)); return s ? JSON.parse(s) as Left : null; } catch { return null; } };
 const settle = (id: string) => { try { sessionStorage.removeItem(spot(id)); } catch { /* Nothing was kept. */ } };
 /** The same notes at the top of the new draft, until the writer has dealt with them. */
@@ -67,9 +74,9 @@ export function AskBox({ start = "", autoFocus, as, lacks = [] }: { start?: stri
   const router = useRouter(), id = useId(), box = useRef<HTMLTextAreaElement>(null);
   const [about, setAbout] = useState(start);
   const [leaving, setLeaving] = useState(false);
-  const { busy, run } = useAsk();
+  const { busy, run, written, setWritten } = useAsk();
   const files = useFiles(), on = !!busy || leaving, short = files.reading || (about.trim().length < 8 && !files.list.length);
-  const go = () => { if (!short && !on) void run("start", async () => startFromDescription(await pack({ description: about }, files.list)), (d) => { setLeaving(true); toast(d.check.length ? "Your draft is ready, with a few things to check." : "Your draft is ready. Read it through, then fill in what's left."); leave(d.id, d); tellLearned(d.learned); router.push(`/documents/${d.id}`); }); };
+  const go = () => { if (!short && !on) void run("start", async () => watch("letter", await pack({ description: about }, files.list), setWritten), (d) => { setLeaving(true); toast(d.check.length ? "Your draft is ready, with a few things to check." : "Your draft is ready. Read it through, then fill in what's left."); leave(d.id, d); tellLearned(d.learned); router.push(`/documents/${d.id}`); }); };
   return (
     <form {...files.zone} className={`panel !bg-field-say p-5 sm:p-6 ${files.over ? "outline-4 outline-offset-4 outline-ready" : ""}`} onSubmit={(e) => { e.preventDefault(); go(); }}>
       <label htmlFor={id} className="flex items-center gap-2 font-loud text-[26px] tracking-[0.025em]"><Sparkles aria-hidden className="size-5" />Say what you need</label>
@@ -78,10 +85,11 @@ export function AskBox({ start = "", autoFocus, as, lacks = [] }: { start?: stri
       <Textarea ref={box} id={id} aria-describedby={`${id}-how`} autoFocus={autoFocus} value={about} readOnly={on} onChange={(e) => setAbout(e.target.value)} rows={3} maxLength={4000} className="mt-3 text-base"
         placeholder="What it's for, when, where and how many people" onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); go(); } }} />
       <Attached files={files} disabled={on} className="mt-3" />
+      <Written text={written} className="mt-3" />
       {!about && !files.list.length && <ul aria-label="Examples" className="mt-3 flex flex-wrap gap-2">{IDEAS.map((x) => <li key={x}><button type="button" onClick={() => { setAbout(x); box.current?.focus(); }} className="rounded-[14px] border-2 border-ink bg-surface px-3 py-1.5 text-left text-sm font-semibold hover:bg-sand-soft">{x}</button></li>)}</ul>}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0 max-w-[52ch] flex-1 basis-64">{on ? <Working on>{files.list.length ? "Reading your files and writing it. This can take half a minute." : "Choosing a template and writing it. This can take half a minute."}</Working> : <Kept className="text-[13px] leading-snug" />}</div>
-        <div className="flex flex-wrap gap-2.5"><Attach files={files} disabled={on} size="md" /><Button type="submit" variant="lead" busy={on} disabled={short}>{!on && <Sparkles aria-hidden />}Write it</Button></div>
+        <div className="order-last min-w-0 max-w-[84ch] basis-full">{on ? <Working on>{files.list.length ? "Reading your files and writing it. This can take half a minute." : "Choosing a template and writing it. This can take half a minute."}</Working> : <><Kept className="text-[13px] leading-snug" /><Spoken /></>}</div>
+        <div className="ml-auto flex flex-wrap gap-2.5"><VoiceButton size="md" disabled={on} onText={(t) => setAbout((w) => (w.trim() ? `${w.trim()} ${t}` : t).slice(0, 4000))} /><Attach files={files} disabled={on} size="md" /><Button type="submit" variant="lead" busy={on} disabled={short}>{!on && <Sparkles aria-hidden />}Write it</Button></div>
       </div>
     </form>
   );

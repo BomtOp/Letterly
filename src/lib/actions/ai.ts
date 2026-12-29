@@ -7,11 +7,13 @@ import type { TemplateField, Values } from "@/engine/types";
 import { BUILT_IN, resolveField } from "@/engine/fields";
 import { received, action, check, Problem } from "@/lib/action";
 import { ask } from "@/lib/ai";
+import { reader } from "@/lib/live";
 import type { Json } from "@/lib/database.types";
 import { getDocument, toData } from "@/lib/documents";
-import { numbered, PAPERS, plainDates, shown, withTables, woven, type Paper } from "@/lib/papers";
+import { plainDates, shown, withTables, woven } from "@/lib/papers";
 import { picked, titled } from "@/lib/pick";
 import { checkPage, leftOut, worthAsking } from "@/lib/facts";
+import { calendar, enclosed, papers, reading, said, sent, wrap } from "@/lib/requests";
 import { learn, LESSON, lesson, open, writer } from "@/lib/remember";
 import { db } from "@/lib/supabase/server";
 import { today } from "@/lib/utils";
@@ -19,13 +21,7 @@ import { CATEGORIES } from "@/lib/words";
 
 const answers = z.object({ values: z.array(z.object({ key: z.string(), value: z.string() })), missing: z.array(z.string()) });
 const lessons = answers.extend(lesson);
-const wrap = (s: string) => `<writer>\n${s.replace(/<\/?writer>/gi, "")}\n</writer>`;
 
-/** Models are poor at working out weekdays, so the last week and the next two are spelled out. */
-const calendar = () => {
-  const t = Date.parse(today()), on = (n: number) => { const d = new Date(t + n * 864e5); return `${d.toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" })} ${d.toISOString().slice(0, 10)}`; };
-  return `Today is ${on(0)}. The week before it: ${Array.from({ length: 7 }, (_, i) => on(i - 7)).join(", ")}. The days after it: ${Array.from({ length: 14 }, (_, i) => on(i + 1)).join(", ")}.`;
-};
 const questions = (fields: TemplateField[]) => fields.map((f) => `- ${f.key} (${f.type}${f.options?.length ? `; one of: ${f.options.join(" | ")}` : ""}${f.required ? "; required" : ""}): ${f.label}${f.hint ? `. Example: ${f.hint}` : ""}`).join("\n");
 const FILL = `Fill in the blanks of a template from the writer's description. Return a value only for blanks the description really answers.
 Dates are YYYY-MM-DD, times are HH:MM in 24 hours, numbers are digits only. Text blanks sit in the middle of a sentence, so give a phrase without a full stop. Write the name of an event as a title, such as "Web Workshop".
@@ -53,25 +49,6 @@ async function draft(id: string, me: string) {
   if (!data) throw new Problem("You can only do that in your own drafts.");
   return data;
 }
-
-/** What the browser sends: the request as JSON, with pictures beside it. */
-const papers = z.array(z.object({ name: z.string().max(200), text: z.string().max(PAPERS.words + 200) })).max(PAPERS.files).default([]);
-const said = z.string().trim().max(4000, "Keep it under 4,000 characters.");
-async function sent<S extends z.ZodType>(form: FormData, schema: S): Promise<{ p: z.output<S>; images: string[] }> {
-  const read = schema.safeParse(JSON.parse(String(form.get("ask") ?? "null")));
-  if (!read.success) throw new Problem(read.error.issues[0]?.message ?? "Check what you entered.");
-  const files = form.getAll("picture").filter((f): f is File => f instanceof File && f.size > 0);
-  if (files.length > PAPERS.pictures) throw new Problem(`Letterly can look at ${PAPERS.pictures} pictures or scanned pages at a time. Take some off and try again.`);
-  if (files.some((f) => !/^image\/(png|jpeg|webp)$/.test(f.type))) throw new Problem("Use PNG, JPEG or WebP pictures.");
-  if (files.reduce((n, f) => n + f.size, 0) > 4_500_000) throw new Problem("Those pictures are too large together. Take some off and try again.");
-  return { p: read.data, images: await Promise.all(files.map(async (f) => `data:${f.type};base64,${Buffer.from(await f.arrayBuffer()).toString("base64")}`)) };
-}
-/** The words of the files, cut to what one request can carry. */
-function reading(list: Paper[], most = PAPERS.words) {
-  let room = most;
-  return numbered(list.map((f) => { const text = f.text.replace(/<\/?(?:files|writer|about)>/gi, "").slice(0, Math.max(0, room)); room -= text.length; return { name: f.name, text }; }).filter((f) => f.text.trim()));
-}
-const enclosed = (text: string, images: string[], hide: (s: string) => string) => `${text ? `\n\n<files>\n${hide(text)}\n</files>` : ""}${images.length ? `\n\n${images.length === 1 ? "One picture is" : `${images.length} pictures are`} attached, from the writer's files. Read ${images.length === 1 ? "it" : "them"} carefully, tables and handwriting included.` : ""}`;
 
 const fillAsk = z.object({ id: z.uuid(), description: said, papers });
 const fill = action(z.instanceof(FormData), async (form, me) => {
@@ -113,6 +90,9 @@ async function sure<T extends Wrote>(write: (faults?: { letter: string; faults: 
 }
 const redo = (f?: { letter: string; faults: string[] }) => (f ? `\n\nYou already wrote this page:\n<page>\n${f.letter}\n</page>\nThese are wrong with it:\n${f.faults.map((x) => `- ${x}`).join("\n")}\nAnswer again in full, with only those put right.` : "");
 
+/** For somebody reading along: names go back in, and blanks are called by what goes in them. */
+const aloud = (tell: (s: string) => string, fields: TemplateField[], values: Values = {}) => reader((t) => tell(t).replace(/\{\{([\w.]+)\}\}/g, (_, k: string) => values[k]?.trim() || `[${(BUILT_IN as Record<string, string>)[k] ?? fields.find((f) => f.key === k)?.label ?? k}]`));
+
 const turn = z.object({ mine: z.boolean(), text: z.string().max(4000) });
 const talkAsk = z.object({ id: z.uuid(), wish: said, content: z.unknown(), values: z.record(z.string(), z.string().max(20000)), before: z.array(turn).max(12).default([]), papers });
 /** One turn of a conversation about the open document. It answers, and changes the page or its blanks when asked to. */
@@ -122,6 +102,7 @@ const talk = action(z.instanceof(FormData), async (form, me) => {
   const fields = d.fields as unknown as TemplateField[], was = received(p.content), now = shown(was).slice(0, 40_000);
   const wish = p.wish || "Read what I attached and use it to write this document in full.", held = known(fields, p.values), earlier = p.before.map((t) => `${t.mine ? "Writer" : "You"}: ${t.text}`).join("\n");
   const w = await writer(me, [wish, ...p.before.filter((t) => t.mine).map((t) => t.text)].join("\n"), d.id, `${files.text}\n\n${now}\n\n${Object.values(p.values).join("\n\n")}\n\n${earlier}`);
+  aloud(w.tell, fields, p.values);
   const told = [wish, ...p.before.filter((t) => t.mine).map((t) => t.text), files.text].join("\n"), source = [told, earlier, was ? toMarkup(was) : "", Object.values(p.values).join("\n"), w.tell(w.about), d.title].join("\n");
   const { got, checked } = await sure((bad) => ask("page", page.extend({ reply: z.string(), to: z.string() }),
     `Help the writer with the document they have open, the way a capable colleague would.
@@ -217,7 +198,7 @@ const begin = action(z.instanceof(FormData), async (form, me) => {
   if (p.description.length < 8 && !brought) throw new Problem("Say a little more about what you need, or add a file.");
   const wish = p.description || "Write the document that these files call for.";
   const supabase = await db();
-  const [w, { data: templates }, { data: clubs }] = await Promise.all([writer(me, wish, undefined, files.text), supabase.from("templates").select("*").eq("archived", false).contains("allowed_roles", [me.role]), supabase.from("clubs").select("id, name").order("created_at")]);
+  const [w, { data: templates }, { data: clubs }] = await Promise.all([writer(me, wish, undefined, files.text), supabase.from("templates").select("*").eq("archived", false).is("paper", null).contains("allowed_roles", [me.role]), supabase.from("clubs").select("id, name").order("created_at")]);
   if (!templates?.length) throw new Problem("There are no templates your role can use yet.");
   const pick = await ask("choice", z.object({ template: z.string(), title: z.string(), club: z.string(), to: z.string() }), `Choose the template that fits what the writer needs, by its number. Asking to hold an event for people, such as a workshop, talk, contest or fest, needs the event permission letter when there is one; a general permission letter is for using a room, staying late and the like. Answer with the digits alone, such as "3". Give the document a short file name of at most 8 words, using only facts from the description. "club" is the club the writer says it is from, or their own club when they say "our club", copied from the list of clubs, or empty. "to" is the post it is addressed to, such as "The Principal", only if the writer says so, or empty; never a person's name.`,
     `${templates.map((t, i) => `${i + 1}. ${t.name}: ${t.description}`).join("\n")}\n\nClubs:\n${clubs?.map((c) => `- ${c.name}`).join("\n") || "None"}\n\n${w.about}\n\n${wrap(w.hide(wish))}${enclosed(files.text.slice(0, 8000), images, w.hide)}`, { images });
@@ -226,6 +207,7 @@ const begin = action(z.instanceof(FormData), async (form, me) => {
   if (!t) throw new Problem("Nothing in the library matches that. Pick a template yourself, then ask for help inside it.");
   const fields = t.fields as unknown as TemplateField[];
   const was = cleanContent(t.content);
+  aloud(w.tell, fields);
   const told = `${wish}\n${files.text}`, source = [told, toMarkup(was), w.tell(w.about)].join("\n");
   const { got, checked } = await sure((bad) => ask("page", page, `${FILL}
 "letter" is the whole page, and only needed when filling in the blanks isn't enough: when the writer asks for a table, a list, a section or wording that the template has no place for, or brought files with more in them than the blanks can hold. Otherwise leave it empty, and the template's own page is used.

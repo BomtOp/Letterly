@@ -1,7 +1,10 @@
+import { plainPicture } from "./heic";
+
 const ROOM = 4_000_000; // The host turns away requests over 4.5 MB.
 
 /** Make a big picture small enough to send. Anything already small, or that the browser can't read, goes as it is. */
-export async function shrink(file: File): Promise<File> {
+export async function shrink(given: File): Promise<File> {
+  const file = await plainPicture(given);
   if (file.size <= ROOM) return file;
   const picture = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => null);
   if (!picture) return file;

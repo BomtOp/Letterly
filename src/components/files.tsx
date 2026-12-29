@@ -2,6 +2,7 @@
 import { useRef, useState } from "react";
 import { FileText, ImageIcon, LoaderCircle, Paperclip, X } from "lucide-react";
 import { toast } from "sonner";
+import { useWho } from "./ai-who";
 import { Button } from "./ui/button";
 import { PAPERS } from "@/lib/papers";
 import { READS, type Read } from "@/lib/read-file";
@@ -73,6 +74,7 @@ export function Attach({ files, disabled, size = "sm" }: { files: Files; disable
 const size = (f: Read) => (f.pictures.length ? (f.text ? `text and ${f.pictures.length} scanned` : f.pictures.length > 1 ? `${f.pictures.length} pages` : "picture") : `${f.text.trim().split(/\s+/).length.toLocaleString("en-IN")} words`);
 /** What is attached, and a plain warning where letterly can't hold names back. */
 export function Attached({ files, disabled, className }: { files: Files; disabled?: boolean; className?: string }) {
+  const { main } = useWho();
   if (!files.list.length && !files.reading) return null;
   return (
     <div className={cn("grid gap-2", className)}>
@@ -83,7 +85,7 @@ export function Attached({ files, disabled, className }: { files: Files; disable
           <button type="button" disabled={disabled} aria-label={`Take off ${f.name}`} onClick={() => files.drop(f)} className="grid size-7 shrink-0 place-items-center rounded-lg hover:bg-sand-soft disabled:opacity-45"><X aria-hidden className="size-4" /></button>
         </li>))}</ul>}
       <p role="status" className={files.reading ? "flex items-center gap-2 text-sm font-semibold" : "sr-only"}>{files.reading && <><LoaderCircle aria-hidden className="size-4 animate-spin" />Reading the file</>}</p>
-      {files.list.some((f) => f.pictures.length) && <p className="text-[13px] font-semibold leading-snug">Photos and scanned pages go to Google&rsquo;s AI as they are, names included. Leave out any with private details.</p>}
+      {files.list.some((f) => f.pictures.length) && <p className="text-[13px] font-semibold leading-snug">Photos and scanned pages go to {main}&rsquo;s AI as they are, names included. Leave out any with private details.</p>}
     </div>
   );
 }

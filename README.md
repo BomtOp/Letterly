@@ -63,7 +63,9 @@ docker build -t letterly \
 docker run -p 3000:3000 --env-file .env.production letterly
 ```
 
-`SUPABASE_SECRET_KEY`, `GEMINI_API_KEY` and `OPENAI_API_KEY` are read when the app runs, and must never be build arguments. AI help needs one of the last two; a free Gemini key is enough. Everything else works without it. New database changes go up with `npx supabase db push`.
+`SUPABASE_SECRET_KEY`, `GEMINI_API_KEY` and `OPENAI_API_KEY` are read when the app runs, and must never be build arguments. AI help needs one of the last two; a free Gemini key is enough.
+
+`MAIL_USER` and `MAIL_PASSWORD` (a Gmail app password) switch on emails about approvals. `AI_SECOND_KEY` adds a second free AI service for when Google's is busy: letters are then sent to that company too, and every page that mentions the AI says so. Links for a forgotten password go through the mailbox connected in Supabase. Everything else works without it. New database changes go up with `npx supabase db push`.
 
 **Finish /setup before you share the address.** Until the first account exists, whoever opens that page becomes the Super Admin.
 
