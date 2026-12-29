@@ -19,6 +19,7 @@ import { Dialog } from "../ui/dialog";
 import { Field, Textarea } from "../ui/field";
 import { Menu, MenuItem, MenuLine } from "../ui/menu";
 import type { DocumentData } from "@/engine/types";
+import { cheer } from "@/lib/burst";
 import { decideDocument, duplicateDocument, issueDocument, startReview, withdrawDocument } from "@/lib/actions/documents";
 import type { Abilities } from "@/lib/documents";
 import { sharePdf, useCanShare } from "@/lib/share";
@@ -45,7 +46,7 @@ export function Viewer({ id, data, links, status, can, owner, steps, events, ver
     setBusy("");
     if (r.ok) { setAsk(null); then(r.data); } else toast.error(r.error);
   };
-  const decide = (approve: boolean) => run(approve ? "yes" : "no", () => decideDocument({ id, approve, comment: note }), () => { toast(approve ? "Approved" : "Sent back for changes"); setNote(""); router.refresh(); });
+  const decide = (approve: boolean) => run(approve ? "yes" : "no", () => decideDocument({ id, approve, comment: note }), () => { toast(approve ? "Approved" : "Sent back for changes"); if (approve) cheer(); setNote(""); router.refresh(); });
   const { busy: reading, run: ask2 } = useAsk();
   const [gist, setGist] = useState<{ summary: string; look: string[] } | null>(null);
   const current = steps.findIndex((s) => s.status === "pending");
@@ -104,7 +105,7 @@ export function Viewer({ id, data, links, status, can, owner, steps, events, ver
       <Dialog open={ask === "back"} onOpenChange={(o) => !o && setAsk(null)} title="What needs to change?" footer={<><Button onClick={() => setAsk(null)}>Cancel</Button><Button variant="solid" disabled={!note.trim()} busy={busy === "no"} onClick={() => decide(false)}>Send back</Button></>}>
         <Textarea aria-label="What needs to change" autoFocus value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} rows={4} placeholder="Add the invitation from the host college." />
       </Dialog>
-      <Dialog open={ask === "issue"} onOpenChange={(o) => !o && setAsk(null)} title="Issue this document?" description="It gets the next reference number and can't be changed after this." footer={<><Button onClick={() => setAsk(null)}>Not yet</Button><Button variant="lead" busy={busy === "issue"} onClick={() => run("issue", () => issueDocument({ id }), (n) => { toast(`Issued as ${n}`); router.refresh(); })}>Issue</Button></>} />
+      <Dialog open={ask === "issue"} onOpenChange={(o) => !o && setAsk(null)} title="Issue this document?" description="It gets the next reference number and can't be changed after this." footer={<><Button onClick={() => setAsk(null)}>Not yet</Button><Button variant="lead" busy={busy === "issue"} onClick={() => run("issue", () => issueDocument({ id }), (n) => { toast(`Issued as ${n}`); cheer(); router.refresh(); })}>Issue</Button></>} />
       <Dialog open={ask === "withdraw"} onOpenChange={(o) => !o && setAsk(null)} title="Take this back?" description="It becomes a draft again, and approvals so far are cleared." footer={<><Button onClick={() => setAsk(null)}>Leave it</Button><Button variant="solid" busy={busy === "withdraw"} onClick={() => run("withdraw", () => withdrawDocument({ id }), () => router.refresh())}>Take it back</Button></>} />
     </div>
   );

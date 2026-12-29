@@ -49,6 +49,7 @@ None of this is in the code. Names, logos and signatures live only in your datab
 - **Attendance.** Open an event, "Take attendance", and put the code on the projector. It changes every ten seconds. Students sign in on their own phones without an account, and the list becomes the headcount, the certificates and the on-duty letter. A quick friend can still pass a code on, so look the list over.
 - **Calendar.** Events, "Calendar" shows what every club has planned, and an event warns you when its place is already taken. People who joined by themselves see only their own events. Each event can be kept off it.
 - **Next year's head.** A Super Admin hands a club over under Settings, People. Its events move with their attendance, certificates and designs; letters stay with whoever wrote them.
+- **Things to play with.** The drawing beside each page's name does one trick when you press it, and puts a sticker in the book under Play. The paper plane game there gives everybody the same five throws each day. Stickers and scores stay in the browser. "Doodles and games" under Your details turns all of it off, and it keeps still for people who ask their device for less motion.
 - **Yearly record.** Under an event's Afterwards, note who came and what was spent. Events, "Yearly record" puts a club's whole year in one PDF.
 - **Student lists.** Rows pasted from a spreadsheet into a letter or a long answer become a table.
 - **Signed on paper.** Add a scan or photo under History. It stays with the letter, and Documents can show only the signed ones.

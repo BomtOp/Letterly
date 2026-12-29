@@ -35,7 +35,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const to = (n: number) => `/documents?${new URLSearchParams({ ...Object.fromEntries(Object.entries(q).filter((e): e is [string, string] => !!e[1])), page: String(n) })}`;
   return (
     <>
-      <Head title="Documents" under="Every letter and report, from first draft to signed copy."><Button asChild variant="lead" className="max-lg:hidden"><Link href="/documents/new">New document</Link></Button></Head>
+      <Head toy="folder" title="Documents" under="Every letter and report, from first draft to signed copy."><Button asChild variant="lead" className="max-lg:hidden"><Link href="/documents/new">New document</Link></Button></Head>
       <DocumentFilters value={{ q: q.q ?? "", status: q.status ?? "", category: q.category ?? "", club: q.club ?? "", department: q.department ?? "", whose: q.whose ?? "", signed: q.signed ?? "" }} clubs={c.clubs} departments={c.departments} />
       <div className="panel overflow-hidden">
         {data?.length ? <ul className="divide-y divide-line">{data.map((d) => (

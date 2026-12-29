@@ -1,11 +1,16 @@
 "use client";
-import { useActionState } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { useActionState, useEffect } from "react";
+import { Check } from "lucide-react";
 import { signIn, type Told } from "./actions";
 import { Button } from "@/components/ui/button";
+import { Person } from "@/components/person";
 import { Field, Input } from "@/components/ui/field";
+import { cheer } from "@/lib/burst";
 
-export const In = ({ name }: { name: string }) => <div role="status" className="grid justify-items-center gap-3 py-4 text-center"><CheckCircle2 aria-hidden className="size-14 text-emerald-600" /><h2 className="text-3xl">You&rsquo;re on the list</h2><p className="font-semibold [overflow-wrap:anywhere]">{name}</p><p className="text-sm text-mute">You can close this page.</p></div>;
+export function In({ name }: { name: string }) {
+  useEffect(() => cheer(), []);
+  return <div role="status" className="grid justify-items-center gap-3 py-4 text-center"><Person who="club" wave says="You made it!" className="mt-8 w-24" /><h2 className="flex items-center gap-2 text-3xl"><Check aria-hidden className="size-7 text-emerald-600" strokeWidth={3.5} />You&rsquo;re on the list</h2><p className="font-semibold [overflow-wrap:anywhere]">{name}</p><p className="text-sm text-mute">You can close this page.</p></div>;
+};
 export function SignIn({ code, pass }: { code: string; pass: string }) {
   const [told, send, busy] = useActionState<Told, FormData>(signIn, {});
   if (told.ok) return <In name={told.ok} />;

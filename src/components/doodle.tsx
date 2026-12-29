@@ -11,10 +11,10 @@ const PICTURES = {
   spark: <path d="M40 4q4 30 36 36-32 6-36 36-4-30-36-36 32-6 36-36z" fill="#FF6FB1" />,
 };
 
-/** A hand-drawn thing in ink, with its shadow. Pick it up and throw it: it comes back. `depth` is how far it drifts from the pointer. */
+/** A hand-drawn thing in ink. Tap it, or pick it up and throw it: it comes back. `depth` is how far it drifts from the pointer. */
 export function Doodle({ of, depth = 18, late = 0, className }: { of: keyof typeof PICTURES; depth?: number; late?: number; className?: string }) {
   return (
-    <span aria-hidden data-depth={depth} className={cn("absolute z-10 block", className)}>
+    <span aria-hidden data-depth={depth} className={cn("doodle absolute z-10 block", className)}>
       <span className="pop block" style={{ animationDelay: `${late}ms` }}><Loose>
         <svg viewBox="-3 -3 90 90" className="bob block w-full overflow-visible" style={{ animationDelay: `${-late * 7}ms` }} stroke={INK} strokeWidth="3.4" strokeLinejoin="round" strokeLinecap="round">{PICTURES[of]}</svg>
       </Loose></span>

@@ -2,10 +2,11 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { CalendarDays, Files, House, Landmark, LayoutTemplate, LogOut, Menu as MenuIcon, PenLine, Search, Settings, Shapes, Stamp, UserRound } from "lucide-react";
+import { CalendarDays, Files, House, Landmark, LayoutTemplate, LogOut, Menu as MenuIcon, PenLine, Rocket, Search, Settings, Shapes, Stamp, UserRound } from "lucide-react";
 import { Jump } from "./jump";
 import { Backers } from "./backers";
 import { ThemeButton } from "./theme";
+import { Toy } from "./toy";
 import { WarmLink } from "./warm-link";
 import { Wordmark } from "./wordmark";
 import { Button } from "./ui/button";
@@ -13,6 +14,7 @@ import { Avatar } from "./ui/bits";
 import { Menu, MenuItem, MenuLine } from "./ui/menu";
 import type { Maker } from "@/lib/maker";
 import { signOut } from "@/lib/actions/account";
+import type { Sticker } from "@/lib/stickers";
 import { cn } from "@/lib/utils";
 import { ROLES, canMakeTemplates, isMember, isOffice, type Role } from "@/lib/words";
 
@@ -31,7 +33,7 @@ const GROUPS = [
     { href: "/directory", label: "Directory", icon: Landmark, for: college, also: "people principal hod recipients" },
     { href: "/settings", label: "Settings", icon: Settings, for: isOffice, also: "departments clubs routes people accounts" },
   ] },
-  { name: "You", links: [{ href: "/account", label: "Your details", icon: UserRound, for: all, also: "signature profile password dark mode appearance name" }] },
+  { name: "You", links: [{ href: "/account", label: "Your details", icon: UserRound, for: all, also: "signature profile password dark mode appearance name doodles" }, { href: "/play", label: "Play", icon: Rocket, for: all, also: "game paper plane stickers fun break" }] },
 ];
 type Who = { name: string; role: Role };
 const Count = ({ n }: { n: number }) => n ? <span className="tnum ml-auto grid h-5 min-w-5 place-items-center rounded-full border-2 border-ink bg-trouble px-1 text-xs font-extrabold text-ink" aria-label={`${n} waiting for you`}>{n > 99 ? "99+" : n}</span> : null;
@@ -99,9 +101,9 @@ export function Shell({ me, waiting, college: short, maker, ai, children }: { ai
   );
 }
 
-export const Head = ({ title, children, under }: { title: string; children?: React.ReactNode; under?: React.ReactNode }) => (
+export const Head = ({ title, children, under, toy }: { title: string; children?: React.ReactNode; under?: React.ReactNode; toy?: Sticker }) => (
   <div className="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-    <div><h1 className="text-[42px] sm:text-[52px]">{title}</h1>{under && <p className="mt-1.5 max-w-[60ch] font-medium text-mute">{under}</p>}</div>
+    <div><div className="flex items-center gap-4"><h1 className="text-[42px] sm:text-[52px]">{title}</h1>{toy && <Toy of={toy} className="-my-3" />}</div>{under && <p className="mt-1.5 max-w-[60ch] font-medium text-mute">{under}</p>}</div>
     {children && <div className="flex flex-wrap items-center gap-2.5">{children}</div>}
   </div>
 );

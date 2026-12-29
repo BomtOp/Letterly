@@ -37,6 +37,7 @@ import { clearOfflineDraft, loadOfflineDraft, saveOfflineDraft } from "@/lib/off
 import type { Copies, DocContent, DocumentData, Layout, TemplateField, Values } from "@/engine/types";
 import { fetchFile, sharePdf, useCanShare } from "@/lib/share";
 import { shrink } from "@/lib/shrink";
+import { takeOff } from "@/lib/burst";
 import { addPhoto, deleteDocument, saveDocument, submitDocument } from "@/lib/actions/documents";
 import { contextFor, type College, type Person, type Profile } from "@/lib/context";
 import { cn } from "@/lib/utils";
@@ -213,7 +214,7 @@ export function DocumentEditor({ id, savedAt, initial, signature, links: firstLi
     setBusy("send");
     if (await flush()) {
       const r = await submitDocument({ id });
-      if (r.ok) { setAsk(null); toast("Sent for approval"); router.refresh(); } else toast.error(r.error);
+      if (r.ok) { setAsk(null); toast("Sent for approval"); takeOff(); router.refresh(); } else toast.error(r.error);
     }
     setBusy("");
   };

@@ -17,11 +17,11 @@ function Hair({ look: { hair, hc } }: { look: Look }) {
   return <path d="M18 40c-9-3-9-15-1-18-3-11 9-18 17-13 5-10 21-11 27-2 10-5 22 2 20 13 10 4 9 17 1 20-6-9-13-9-18-7-6-6-14-5-18-1-10-5-20-3-28 8z" fill={hc} />;
 }
 
-export function Figure({ who, holding, wave, className }: { who: keyof typeof LOOKS; holding?: boolean; wave?: boolean; className?: string }) {
+export function Figure({ who, holding, wave, className, at }: { who: keyof typeof LOOKS; holding?: boolean; wave?: boolean; className?: string; at?: { x: number; y: number; width: number; height: number } }) {
   const p: Look = LOOKS[who];
   const legs = p.legs ?? "#3B3355";
   return (
-    <svg viewBox="0 -14 100 146" className={`fig ${className ?? ""}`} aria-hidden stroke={INK} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" overflow="visible">
+    <svg {...at} viewBox="0 -14 100 146" className={`fig ${className ?? ""}`} aria-hidden stroke={INK} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" overflow="visible">
       {[42, 58].map((x) => <g key={x}><rect x={x - 6} y="101" width="12" height="20" rx="3" fill={legs} /><path d={`M${x - 8} 126c0-8 16-8 16 0z`} fill={INK} /></g>)}
       {[33, 67].map((x) => <g key={x} className={wave && x > 50 ? "fig-wave" : undefined} transform={holding ? `rotate(${x < 50 ? -42 : 42} ${x} 82)` : undefined}><rect x={x - 5} y="78" width="10" height="25" rx="5" fill={p.top} /><circle cx={x} cy="104" r="5.5" fill={p.skin} /></g>)}
       <path d="M37 74h26l6 32H31z" fill={p.top} /><path d="M43 74l7 12 7-12" fill="none" strokeWidth="2.4" />

@@ -9,6 +9,7 @@ import { Empty } from "@/components/empty";
 import { Button } from "@/components/ui/button";
 import { Doodle } from "@/components/doodle";
 import { Lively } from "@/components/lively";
+import { TodaysThrows } from "@/components/play";
 import { Person } from "@/components/person";
 import { Squiggle } from "@/components/squiggle";
 import { StatusMark } from "@/components/status";
@@ -119,6 +120,8 @@ export default async function Home() {
         </div>
         {(statuses?.length ?? 0) > 6 && <Link href="/documents" className="mt-3 inline-block font-bold underline decoration-ready decoration-2 underline-offset-4">See all {statuses!.length}</Link>}
       </section>
+
+      <TodaysThrows />
     </>
   );
 }
