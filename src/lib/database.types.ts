@@ -83,6 +83,72 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"attendance": {
+                  Row: {
+                    "created_at": string,"day": string,"event_id": string,"id": string,"name": string,"pass": string | null,"roll": string,"section": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"day"?: string,"event_id": string,"id"?: string,"name": string,"pass"?: string | null,"roll": string,"section"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"day"?: string,"event_id"?: string,"id"?: string,"name"?: string,"pass"?: string | null,"roll"?: string,"section"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "attendance_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"certificate_designs": {
+                  Row: {
+                    "created_at": string,"height": number,"id": string,"items": NonNullable<Json>,"name": string,"owner_id": string,"path": string,"width": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"height": number,"id"?: string,"items"?: NonNullable<Json>,"name": string,"owner_id": string,"path": string,"width": number
+                  }
+                  Update: {
+                    "created_at"?: string,"height"?: number,"id"?: string,"items"?: NonNullable<Json>,"name"?: string,"owner_id"?: string,"path"?: string,"width"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "certificate_designs_owner_id_fkey"
+      columns: ["owner_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"certificates": {
+                  Row: {
+                    "award": string,"club_name": string,"code": string,"created_at": string,"ends_on": string | null,"event_id": string | null,"event_name": string,"given_by": string,"given_post": string,"id": string,"kind": string,"name": string,"owner_id": string | null,"roll": string,"starts_on": string,"taken_back": boolean,"venue": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "award"?: string,"club_name": string,"code"?: string,"created_at"?: string,"ends_on"?: string | null,"event_id"?: string | null,"event_name": string,"given_by": string,"given_post": string,"id"?: string,"kind": string,"name": string,"owner_id"?: string | null,"roll"?: string,"starts_on": string,"taken_back"?: boolean,"venue": string
+                  }
+                  Update: {
+                    "award"?: string,"club_name"?: string,"code"?: string,"created_at"?: string,"ends_on"?: string | null,"event_id"?: string | null,"event_name"?: string,"given_by"?: string,"given_post"?: string,"id"?: string,"kind"?: string,"name"?: string,"owner_id"?: string | null,"roll"?: string,"starts_on"?: string,"taken_back"?: boolean,"venue"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "certificates_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "certificates_owner_id_fkey"
+      columns: ["owner_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"clubs": {
                   Row: {
                     "code": string,"created_at": string,"department_id": string | null,"id": string,"logo_asset_id": string | null,"name": string
@@ -269,16 +335,36 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"events": {
+                },"event_doors": {
                   Row: {
-                    "about": string,"budget": NonNullable<Json>,"club_id": string | null,"created_at": string,"end_time": string,"ends_on": string | null,"id": string,"name": string,"needs": string,"no_report": boolean,"owner_id": string,"participants": string,"people": number | null,"purpose": string,"speaker": string,"speaker_post": string,"start_time": string,"starts_on": string | null,"students": NonNullable<Json>,"updated_at": string,"venue": string
+                    "code": string,"event_id": string,"open_until": string,"secret": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "about"?: string,"budget"?: NonNullable<Json>,"club_id"?: string | null,"created_at"?: string,"end_time"?: string,"ends_on"?: string | null,"id"?: string,"name": string,"needs"?: string,"no_report"?: boolean,"owner_id"?: string,"participants"?: string,"people"?: number | null,"purpose"?: string,"speaker"?: string,"speaker_post"?: string,"start_time"?: string,"starts_on"?: string | null,"students"?: NonNullable<Json>,"updated_at"?: string,"venue"?: string
+                    "code"?: string,"event_id": string,"open_until": string,"secret"?: string
                   }
                   Update: {
-                    "about"?: string,"budget"?: NonNullable<Json>,"club_id"?: string | null,"created_at"?: string,"end_time"?: string,"ends_on"?: string | null,"id"?: string,"name"?: string,"needs"?: string,"no_report"?: boolean,"owner_id"?: string,"participants"?: string,"people"?: number | null,"purpose"?: string,"speaker"?: string,"speaker_post"?: string,"start_time"?: string,"starts_on"?: string | null,"students"?: NonNullable<Json>,"updated_at"?: string,"venue"?: string
+                    "code"?: string,"event_id"?: string,"open_until"?: string,"secret"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "event_doors_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: true
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"events": {
+                  Row: {
+                    "about": string,"attended": number | null,"budget": NonNullable<Json>,"club_id": string | null,"created_at": string,"design_id": string | null,"end_time": string,"ends_on": string | null,"id": string,"name": string,"needs": string,"no_report": boolean,"on_calendar": boolean,"owner_id": string,"participants": string,"people": number | null,"purpose": string,"signers": NonNullable<Json>,"speaker": string,"speaker_post": string,"spent": number | null,"start_time": string,"starts_on": string | null,"students": NonNullable<Json>,"updated_at": string,"venue": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "about"?: string,"attended"?: number | null,"budget"?: NonNullable<Json>,"club_id"?: string | null,"created_at"?: string,"design_id"?: string | null,"end_time"?: string,"ends_on"?: string | null,"id"?: string,"name": string,"needs"?: string,"no_report"?: boolean,"on_calendar"?: boolean,"owner_id"?: string,"participants"?: string,"people"?: number | null,"purpose"?: string,"signers"?: NonNullable<Json>,"speaker"?: string,"speaker_post"?: string,"spent"?: number | null,"start_time"?: string,"starts_on"?: string | null,"students"?: NonNullable<Json>,"updated_at"?: string,"venue"?: string
+                  }
+                  Update: {
+                    "about"?: string,"attended"?: number | null,"budget"?: NonNullable<Json>,"club_id"?: string | null,"created_at"?: string,"design_id"?: string | null,"end_time"?: string,"ends_on"?: string | null,"id"?: string,"name"?: string,"needs"?: string,"no_report"?: boolean,"on_calendar"?: boolean,"owner_id"?: string,"participants"?: string,"people"?: number | null,"purpose"?: string,"signers"?: NonNullable<Json>,"speaker"?: string,"speaker_post"?: string,"spent"?: number | null,"start_time"?: string,"starts_on"?: string | null,"students"?: NonNullable<Json>,"updated_at"?: string,"venue"?: string
                   }
                   Relationships: [
                     {
@@ -286,6 +372,12 @@ isOneToOne: false
       columns: ["club_id"]
 isOneToOne: false
       referencedRelation: "clubs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "events_design_id_fkey"
+      columns: ["design_id"]
+isOneToOne: false
+      referencedRelation: "certificate_designs"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "events_owner_id_fkey"
@@ -539,7 +631,12 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "complete_profile":
+            "calendar_between":
+{ Args: { "p_from": string,"p_to": string }; Returns: {
+              "club": string,"end_time": string,"ends_on": string,"id": string,"mine": boolean,"name": string,"start_time": string,"starts_on": string,"venue": string,"written_by": string
+            }[]
+                           },
+"complete_profile":
 { Args: { "p_department_id": string,"p_designation": string,"p_full_name": string,"p_phone": string,"p_roll_no": string,"p_year_section": string }; Returns: undefined
                            },
 "decide_document":
@@ -548,8 +645,19 @@ isOneToOne: false
 "document_abilities":
 { Args: { "p_document": string }; Returns: Json
                            },
+"events_between":
+{ Args: { "p_club": string,"p_from": string,"p_to": string }; Returns: {
+              "attended": number,"certificates": number,"ends_on": string,"id": string,"mine": boolean,"name": string,"people": number,"planned": number,"speaker": string,"spent": number,"starts_on": string,"venue": string,"written_by": string
+            }[]
+                           },
 "expect_account":
 { Args: { "p_email": string }; Returns: undefined
+                           },
+"give_certificates":
+{ Args: { "p_award": string,"p_event": string,"p_kind": string,"p_people": Json }; Returns: number
+                           },
+"hand_over_club":
+{ Args: { "p_club": string,"p_from": string,"p_to": string }; Returns: number
                            },
 "issue_document":
 { Args: { "p_document": string }; Returns: string

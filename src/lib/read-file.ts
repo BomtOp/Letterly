@@ -31,6 +31,22 @@ async function picture(file: File): Promise<File> {
   return jpeg(canvas, file.name);
 }
 
+/** The first page of a PDF, or a picture, sharp enough to print on. */
+export async function pageImage(file: File): Promise<File> {
+  if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") return file;
+  const lib = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  lib.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url).toString();
+  const task = lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
+  try {
+    const doc = await task.promise.catch((e: Error) => { throw new Unread(e.name === "PasswordException" ? `${file.name} is locked with a password. Save a copy without it first.` : `${file.name} couldn't be opened.`); });
+    const page = await doc.getPage(1), at = page.getViewport({ scale: 1 }), viewport = page.getViewport({ scale: 2800 / Math.max(at.width, at.height) }), { canvas } = sheet(viewport.width, viewport.height);
+    await page.render({ canvas, viewport }).promise;
+    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.92));
+    if (!blob) throw new Unread(`${file.name} couldn't be opened.`);
+    return new File([blob], file.name.replace(/\.\w+$/, ".jpg"), { type: "image/jpeg" });
+  } finally { void task.destroy(); }
+}
+
 /** Words in the order they sit on the page. A wide gap in a line is a new column. */
 async function pdf(file: File): Promise<Omit<Read, "name">> {
   const lib = await import("pdfjs-dist/legacy/build/pdf.mjs");

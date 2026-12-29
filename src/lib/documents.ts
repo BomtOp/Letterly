@@ -101,13 +101,15 @@ export async function getSigned(row: DocumentRow, withImages: boolean): Promise<
 const kept = new Map<string, Buffer>();
 /** Every picture a finished document needs, read once on the server. */
 export async function loadImages(d: DocumentData): Promise<Map<string, Buffer>> {
-  const admin = adminDb();
   const c = d.context;
   const brand = [c.letterhead, c.college_logo, ...placeMarks(d.layout, c)].flatMap((a) => (a ? [a.path] : []));
   const used = new Set(d.content.content.filter((n) => n.type === "photo").map((n) => String(n.attrs?.id)));
   const files = Object.entries(d.files).filter(([id]) => used.has(id)).map(([, f]) => f.path);
-  const out = new Map<string, Buffer>();
-  await Promise.all([...[...new Set(brand)].map((p) => ["brand", p] as const), ...files.map((p) => ["documents", p] as const)].map(async ([bucket, path]) => {
+  return readFiles([...[...new Set(brand)].map((p) => ["brand", p] as const), ...files.map((p) => ["documents", p] as const)]);
+}
+export async function readFiles(list: (readonly ["brand" | "documents", string])[]): Promise<Map<string, Buffer>> {
+  const admin = adminDb(), out = new Map<string, Buffer>();
+  await Promise.all(list.map(async ([bucket, path]) => {
     const had = bucket === "brand" ? kept.get(path) : undefined;
     if (had) { out.set(path, had); return; }
     const { data } = await admin.storage.from(bucket).download(path);

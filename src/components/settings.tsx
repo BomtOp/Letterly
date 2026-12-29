@@ -8,7 +8,7 @@ import { Button } from "./ui/button";
 import { Dialog } from "./ui/dialog";
 import { Field, Input } from "./ui/field";
 import { Select } from "./ui/select";
-import { addPersonAccount, deleteChain, deleteUnit, renewPassword, saveChain, saveClub, saveCollege, saveDepartment, setAccess } from "@/lib/actions/library";
+import { addPersonAccount, deleteChain, deleteUnit, handOver, renewPassword, saveChain, saveClub, saveCollege, saveDepartment, setAccess } from "@/lib/actions/library";
 import { setOpenSignup } from "@/lib/actions/account";
 import type { College, Profile } from "@/lib/context";
 import { ROLES, type Role } from "@/lib/words";
@@ -125,10 +125,37 @@ function Routes({ chains, accounts }: { chains: Chain[]; accounts: Profile[] }) 
   );
 }
 
+/** Makes next year's head the head of a club, and gives them its events. */
+function HandOver({ accounts, college, close }: { accounts: Profile[]; college: College; close: () => void }) {
+  const [club, setClub] = useState(""), [from, setFrom] = useState(""), [to, setTo] = useState(""), [busy, setBusy] = useState(false);
+  const named = (id: string) => { const a = accounts.find((x) => x.id === id); return a ? a.full_name || a.email : ""; }, title = college.clubs.find((c) => c.id === club)?.name ?? "the club";
+  const options = (list: Profile[]) => list.map((a) => ({ value: a.id, label: a.full_name || a.email, note: `${ROLES[a.role]}, ${a.email}` }));
+  const old = accounts.find((a) => a.id === from), next = accounts.find((a) => a.id === to);
+  const go = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true);
+    const r = await handOver({ club, from, to }).catch(() => ({ ok: false as const, error: "That didn't reach the server. Check your connection and try again." }));
+    setBusy(false);
+    if (!r.ok) return void toast.error(r.error);
+    toast(`${named(to)} now has ${title}, and ${r.data === 1 ? "its one event" : `${r.data} events`}.`); close();
+  };
+  return (
+    <form onSubmit={go} className="grid gap-4 pb-2">
+      <Field label="Club">{(p) => <Select {...p} value={club} options={college.clubs.map((c) => ({ value: c.id, label: c.name }))} onChange={(v) => { setClub(v); setFrom(accounts.find((a) => a.role === "club_head" && a.club_id === v)?.id ?? accounts.find((a) => a.club_id === v)?.id ?? ""); setTo(""); }} />}</Field>
+      <Field label="Who has it now">{(p) => <Select {...p} value={from} options={options(accounts)} onChange={setFrom} />}</Field>
+      <Field label="Who takes over" hint="They need an account first. Add them, or let them sign up.">{(p) => <Select {...p} value={to} options={options(accounts.filter((a) => a.active && a.id !== from))} onChange={setTo} />}</Field>
+      {club && old && next && <div className="rounded-control border-2 border-ink bg-field-say p-3 text-sm"><ul className="grid gap-1.5">
+        <li><b>{named(to)}</b> gets the {title} events {named(from)} wrote down, with their attendance, certificates and designs.{["student", "member"].includes(next.role) ? " They become its Club Head." : ` They stay ${ROLES[next.role]}.`}</li>
+        <li><b>{named(from)}</b> {old.role === "club_head" && old.club_id === club ? "becomes a Student" : `stays ${ROLES[old.role]}`} and keeps every letter they wrote. Unfinished letters leave the event, so {named(to)} writes new ones.</li>
+      </ul></div>}
+      <Button type="submit" variant="lead" className="justify-self-end" busy={busy} disabled={!club || !from || !to || from === to}>Hand over</Button>
+    </form>
+  );
+}
+
 type Access = { id?: string; email: string; full_name: string; role: Role; department_id: string | null; club_id: string | null; active: boolean };
 function People({ accounts, college, me }: { accounts: Profile[]; college: College; me: Profile }) {
   const join = async (p: { open?: boolean; email?: boolean }, done: string) => { const r = await setOpenSignup(p); if (r.ok) toast(done); else toast.error(r.error); };
-  const [edit, setEdit] = useState<Access | null>(null);
+  const [edit, setEdit] = useState<Access | null>(null), [passing, setPassing] = useState(false);
   const [secret, setSecret] = useState<{ name: string; email: string; password: string } | null>(null);
   const [busy, setBusy] = useState("");
   const [copied, setCopied] = useState(false);
@@ -146,7 +173,8 @@ function People({ accounts, college, me }: { accounts: Profile[]; college: Colle
   return (
     <>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-4"><p className="max-w-[56ch] text-mute">{college.institution.open_signup ? "People who join appear here as members. Give someone at the college their role under Manage." : "Only people listed here can open letterly. Add someone, then pass them their starting password."}</p>
-        <Button variant="solid" onClick={() => setEdit({ email: "", full_name: "", role: "student", department_id: me.department_id ?? college.departments[0]?.id ?? null, club_id: null, active: true })}><Plus />Add someone</Button></div>
+        <div className="flex flex-wrap gap-2.5">{college.clubs.length > 0 && accounts.length > 1 && <Button onClick={() => setPassing(true)}>Hand over a club</Button>}<Button variant="solid" onClick={() => setEdit({ email: "", full_name: "", role: "student", department_id: me.department_id ?? college.departments[0]?.id ?? null, club_id: null, active: true })}><Plus />Add someone</Button></div></div>
+      <Dialog open={passing} onOpenChange={setPassing} title="Hand over a club" description="For when next year's head takes over.">{passing && <HandOver accounts={accounts} college={college} close={() => setPassing(false)} />}</Dialog>
       <div className="panel mb-5 grid gap-4 px-5 py-4">
         <div><Toggle label="Anyone can join" checked={college.institution.open_signup} onChange={(open) => join({ open }, open ? "Anyone can join now" : "Nobody new can join now")} />
           <p className="mt-1 max-w-[64ch] text-sm text-mute">Members can use the college header, every club logo and the shared templates. They see only their own letters, never the directory, and they can&rsquo;t send letters for approval.</p></div>

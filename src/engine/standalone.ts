@@ -16,7 +16,7 @@ const RANGE = {
 };
 const cache = new Map<FontKey, Promise<string>>();
 
-function fontCss(key: FontKey): Promise<string> {
+export function fontCss(key: FontKey): Promise<string> {
   let css = cache.get(key);
   if (!css) {
     const [pkg, family] = FILES[key];

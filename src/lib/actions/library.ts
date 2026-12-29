@@ -274,6 +274,14 @@ const access = action(z.object({ id: uuid, role: z.enum(keysOf(ROLES)), departme
   fresh();
 });
 export async function setAccess(i: Parameters<typeof access>[0]) { return access(i); }
+const pass = action(z.object({ club: uuid, from: uuid, to: uuid }), async (p) => {
+  const { data, error } = await (await db()).rpc("hand_over_club", { p_club: p.club, p_from: p.from, p_to: p.to });
+  check(error, "The club couldn't be handed over. Nothing has changed.");
+  fresh();
+  return data ?? 0;
+});
+/** Makes someone the new head of a club, and gives them its events. Answers how many. */
+export async function handOver(i: Parameters<typeof pass>[0]) { return pass(i); }
 /** Easy to read out, hard to guess: four blocks of four, without letters that look alike. */
 const startingPassword = () => Array.from({ length: 4 }, () => Array.from(randomBytes(4), (b) => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join("")).join("-");
 const admins = (role: string) => { if (role !== "super_admin") throw new Problem("Only a Super Admin can do that."); };
