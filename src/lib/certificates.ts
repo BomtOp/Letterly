@@ -23,5 +23,7 @@ export async function designLinks(list: Design[]): Promise<Record<string, string
   const { data } = await adminDb().storage.from("documents").createSignedUrls(list.map((d) => d.path), 60 * 60 * 6);
   return Object.fromEntries((data ?? []).flatMap((d) => (d.path && d.signedUrl ? [[d.path, d.signedUrl]] : [])));
 }
+/** Letterly's own address, for what is printed or scanned. */
+export const siteAt = (from?: string) => (process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : from ?? "")).replace(/\/$/, "");
 /** The address printed beside a code. */
-export const checkSite = (from?: string) => `${(process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : from ?? "")).replace(/\/$/, "")}/certificate`;
+export const checkSite = (from?: string) => `${siteAt(from)}/certificate`;

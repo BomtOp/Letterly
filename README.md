@@ -46,6 +46,9 @@ None of this is in the code. Names, logos and signatures live only in your datab
 
 - **One for each person.** In a certificate, or any template with blanks, choose "Make one for each person" and paste names from Excel. The PDF holds a copy for every row, up to 100. The list is approved with the document.
 - **Certificates for an event.** Open an event and choose "Make certificates". Use letterly's design, or add your own as a PDF or picture and drag the name to its place, then paste the names or add an Excel file. Each certificate has a code that anyone can check at `/certificate`. Staff can give them, and a club's head can for that club's events.
+- **Attendance.** Open an event, "Take attendance", and put the code on the projector. It changes every ten seconds. Students sign in on their own phones without an account, and the list becomes the headcount, the certificates and the on-duty letter. A quick friend can still pass a code on, so look the list over.
+- **Calendar.** Events, "Calendar" shows what every club has planned, and an event warns you when its place is already taken. People who joined by themselves see only their own events. Each event can be kept off it.
+- **Next year's head.** A Super Admin hands a club over under Settings, People. Its events move with their attendance, certificates and designs; letters stay with whoever wrote them.
 - **Yearly record.** Under an event's Afterwards, note who came and what was spent. Events, "Yearly record" puts a club's whole year in one PDF.
 - **Student lists.** Rows pasted from a spreadsheet into a letter or a long answer become a table.
 - **Signed on paper.** Add a scan or photo under History. It stays with the letter, and Documents can show only the signed ones.

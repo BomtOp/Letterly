@@ -1,4 +1,5 @@
 "use client";
+import type { whoCame } from "@/lib/attendance";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AlignCenter, AlignLeft, AlignRight, Award, Bold, Check, Download, FileSpreadsheet, ImageUp, Italic, Plus, Printer, Trash2, Undo2 } from "lucide-react";
@@ -113,8 +114,8 @@ function Parts({ design, chosen, setChosen, onItems }: { design: Design; chosen:
 }
 
 type Event = { id: string; name: string; starts_on: string; ends_on: string | null; venue: string; club_name: string };
-export function Certificates({ event, given, duty, context, signers: first, designs: had, design: used, links: had_links, site }: {
-  event: Event; given: Given[]; duty: Student[]; context: Context; signers: Signer[]; designs: Design[]; design: string | null; links: Record<string, string>; site: string;
+export function Certificates({ event, given, duty, came, context, signers: first, designs: had, design: used, links: had_links, site }: {
+  event: Event; given: Given[]; duty: Student[]; /** The attendance list. */ came: ReturnType<typeof whoCame>; context: Context; signers: Signer[]; designs: Design[]; design: string | null; links: Record<string, string>; site: string;
 }) {
   const router = useRouter(), [designs, setDesigns] = useState(had), [use, setUse] = useState(used), [links, setLinks] = useState(had_links), [chosen, setChosen] = useState<Part | null>("name");
   const [kind, setKind] = useState<Kind>("participation"), [award, setAward] = useState(""), [names, setNames] = useState(""), [signers, setSigners] = useState<Signer[]>(() => [...first, ...Array.from({ length: 3 }, () => ({ post: "", name: "" }))].slice(0, 3));
@@ -181,6 +182,7 @@ export function Certificates({ event, given, duty, context, signers: first, desi
     router.refresh();
     if (to) toast(`${g.name}'s certificate no longer checks out.`, { action: { label: "Undo", onClick: () => void off(g, false) } });
   };
+  const all_days = came.people.filter((p) => p.days === came.days);
   const parts = Math.ceil(live.length / IN_ONE), pdf = (q: string) => `/api/events/${event.id}/certificates?${q}`;
   const card = "flex min-h-14 items-center gap-2.5 rounded-control border-2 border-ink px-3.5 py-2 text-left text-sm font-bold";
   return (
@@ -211,6 +213,8 @@ export function Certificates({ event, given, duty, context, signers: first, desi
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2.5">
             <Button size="sm" busy={busy === "list"} disabled={!!busy} onClick={() => list.current?.click()}>{busy !== "list" && <FileSpreadsheet aria-hidden />}Add a list from a file</Button><input ref={list} type="file" hidden aria-label="A list of names" accept=".xlsx,.csv,.tsv,.docx,.pdf,.txt" onChange={(e) => { void fromFile(e.target.files?.[0]); e.target.value = ""; }} />
+            {came.people.length > 0 && <Button size="sm" onClick={() => setNames((n) => [n.trim(), writeStudents(came.people)].filter(Boolean).join("\n"))}>Add the {came.people.length} who came</Button>}
+            {came.days > 1 && all_days.length > 0 && all_days.length < came.people.length && <Button size="sm" onClick={() => setNames((n) => [n.trim(), writeStudents(all_days)].filter(Boolean).join("\n"))}>Add the {all_days.length} who came every day</Button>}
             {duty.length > 0 && <Button size="sm" onClick={() => setNames((n) => [n.trim(), writeStudents(duty)].filter(Boolean).join("\n"))}>Add the {duty.length} on duty</Button>}
           </div>
           <Button type="submit" variant="lead" busy={busy === "give"} disabled={!people.length || !!busy}>{people.length ? `Make ${people.length} ${people.length === 1 ? "certificate" : "certificates"}` : "Make the certificates"}</Button>

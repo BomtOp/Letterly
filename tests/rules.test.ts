@@ -269,6 +269,53 @@ describe.skipIf(!local)("who may do what", () => {
     expect((await admin.from("certificates").select("event_id, event_name").eq("id", list[1].id).single()).data).toEqual({ event_id: null, event_name: `G ${tag}` });
     await admin.from("certificates").delete().eq("event_name", `G ${tag}`); await admin.from("events").delete().eq("club_id", club); ok(await admin.from("profiles").update({ role: "student", club_id: null }).eq("id", ids.mate).select("id")); await admin.from("clubs").delete().eq("id", club);
   });
+  it("keeps an attendance list to its organiser, counts people once, and shows the door's secret to nobody", async () => {
+    const event = async (who: string) => ok(await as[who].from("events").insert({ name: `W ${tag}`, starts_on: "2027-02-01" }).select("id").single())!.id;
+    const id = await event("hod"), theirs = await event("student"), add = (who: string, event_id: string, roll: string, day = "2027-02-01") => as[who].from("attendance").insert({ event_id, name: "Asha", roll, day });
+    const count = async () => (await admin.from("events").select("attended").eq("id", id).single()).data!.attended;
+    expect((await add("hod", id, "AB1")).error).toBeNull(); expect((await add("hod", id, "ab1")).error?.code).toBe("23505"); expect((await add("hod", id, "ab1", "2027-02-02")).error).toBeNull(); expect((await add("hod", id, "AB2")).error).toBeNull(); expect(await count()).toBe(2);
+    expect((await add("mate", id, "AB3")).error).not.toBeNull(); expect((await add("root", id, "AB3")).error).not.toBeNull(); expect((await add("student", theirs, "AB3")).error).not.toBeNull(); // A student doesn't take attendance, even at their own event.
+    for (const who of ["mate", "root", "student"]) { expect((await as[who].from("attendance").select("id").eq("event_id", id)).data).toEqual([]); expect((await as[who].from("attendance").delete().eq("event_id", id).select("id")).data).toEqual([]); }
+    expect((await as.hod.from("attendance").select("pass").eq("event_id", id)).error).not.toBeNull(); expect((await as.hod.from("attendance").update({ name: "X" } as never).eq("event_id", id)).error).not.toBeNull();
+    ok(await admin.from("event_doors").insert({ event_id: id, open_until: new Date().toISOString() }).select("code"));
+    const out = createClient<Database>(url, pub); for (const c of [out, as.hod, as.student]) expect((await c.from("event_doors").select("secret")).error).not.toBeNull();
+    expect((await out.from("attendance").select("id")).error).not.toBeNull(); expect((await out.from("attendance").insert({ event_id: id, name: "X", roll: "X1" })).error).not.toBeNull();
+    ok(await as.hod.from("attendance").delete().eq("event_id", id).select("id")); expect(await count()).toBeNull();
+    ok(await admin.from("events").delete().in("id", [id, theirs]).select("id"));
+  });
+  it("shows the calendar to the college, and not to people who joined by themselves", async () => {
+    const id = ok(await as.hod.from("events").insert({ name: `K ${tag}`, starts_on: "2031-03-30", ends_on: "2031-04-02", venue: "Hall", about: "private" }).select("id").single())!.id;
+    const seen = async (c: Db, from = "2031-04-01", to = "2031-04-30") => ((await c.rpc("calendar_between", { p_from: from, p_to: to })).data ?? []).filter((e) => e.id === id);
+    const [there] = await seen(as.student); expect(there).toMatchObject({ mine: false, written_by: "hod", venue: "Hall" }); expect(Object.keys(there)).not.toContain("about");
+    expect(await seen(as.student, "2031-04-03")).toEqual([]);
+    ok(await admin.from("profiles").update({ role: "member" }).eq("id", ids.mate).select("id")); expect(await seen(as.mate)).toEqual([]);
+    ok(await as.hod.from("events").update({ on_calendar: false }).eq("id", id).select("id")); expect(await seen(as.root)).toEqual([]); expect(await seen(as.hod)).toHaveLength(1);
+    expect((await createClient<Database>(url, pub).rpc("calendar_between", { p_from: "2031-04-01", p_to: "2031-04-30" })).error).not.toBeNull();
+    ok(await admin.from("profiles").update({ role: "student" }).eq("id", ids.mate).select("id")); ok(await admin.from("events").delete().eq("id", id).select("id"));
+  });
+  it("lets only a Super Admin hand over a club, with its events, and leaves the letters with their writer", async () => {
+    const [club, far] = ok(await admin.from("clubs").insert([{ name: `H ${tag}`, code: `H${tag}` }, { name: `J ${tag}`, code: `J${tag}` }]).select("id"))!.map((c) => c.id);
+    ok(await admin.from("profiles").update({ role: "club_head", club_id: club }).eq("id", ids.student).select("id"));
+    const event = async (club_id: string | null) => ok(await as.student.from("events").insert({ name: `H ${tag}`, starts_on: "2027-02-01", club_id }).select("id").single())!.id, [one, own] = [await event(club), await event(null)];
+    ok(await as.student.rpc("give_certificates", { p_event: one, p_kind: "participation", p_award: "", p_people: [{ name: "Asha" }] })); expect((await as.student.from("attendance").insert({ event_id: one, name: "Asha", roll: "AB1" })).error).toBeNull();
+    const both = ok(await admin.from("certificate_designs").insert([{ owner_id: ids.student, name: "Goes", path: "x", width: 297, height: 210 }, { owner_id: ids.student, name: "Stays", path: "y", width: 297, height: 210 }]).select("id, name"))!, goes = both.find((d) => d.name === "Goes")!.id;
+    ok(await admin.from("events").update({ design_id: goes }).eq("id", one).select("id"));
+    const paper = async (name: "letter" | "budget") => ok(await as.student.from("documents").insert({ template_id: template, event_id: one, paper: name, title: name, club_id: club, content: { type: "doc", content: [{ type: "paragraph" }] } } as never).select("id").single())!.id, [draft, done] = [await paper("letter"), await paper("budget")];
+    ok(await admin.from("documents").update({ status: "approved" }).eq("id", done).select("id"));
+    const pass = (who: string, from: string, to: string, c = club) => as[who].rpc("hand_over_club", { p_club: c, p_from: ids[from], p_to: ids[to] });
+    for (const who of ["student", "mate", "hod", "boss"]) expect((await pass(who, "student", "mate")).error).not.toBeNull();
+    expect((await pass("root", "student", "student")).error).not.toBeNull();
+    ok(await admin.from("profiles").update({ role: "club_head", club_id: far }).eq("id", ids.mate).select("id")); expect((await pass("root", "student", "mate")).error?.message).toContain("already heads another club");
+    ok(await admin.from("profiles").update({ role: "student", club_id: null }).eq("id", ids.mate).select("id"));
+    expect(ok(await pass("root", "student", "mate"))).toBe(1);
+    const who = async (k: string) => (await admin.from("profiles").select("role, club_id").eq("id", ids[k]).single()).data; expect(await who("mate")).toEqual({ role: "club_head", club_id: club }); expect(await who("student")).toEqual({ role: "student", club_id: null });
+    expect((await as.mate.from("events").select("id, design_id").in("id", [one, own])).data).toEqual([{ id: one, design_id: goes }]); expect((await as.student.from("events").select("id").in("id", [one, own])).data).toEqual([{ id: own }]);
+    for (const t of ["certificates", "attendance"] as const) { expect((await as.mate.from(t).select("id").eq("event_id", one)).data).toHaveLength(1); expect((await as.student.from(t).select("id").eq("event_id", one)).data).toEqual([]); }
+    expect((await as.student.from("certificate_designs").select("name")).data).toEqual([{ name: "Stays" }]);
+    expect((await as.student.from("documents").select("id, event_id, paper").in("id", [draft, done]).order("title", { ascending: false })).data).toEqual([{ id: draft, event_id: null, paper: null }, { id: done, event_id: one, paper: "budget" }]);
+    expect((await as.mate.from("documents").select("id").in("id", [draft, done])).data).toEqual([{ id: done }]); expect((await as.mate.from("documents").insert({ template_id: template, event_id: one, paper: "letter", title: "New", content: { type: "doc", content: [{ type: "paragraph" }] } } as never).select("id")).error).toBeNull();
+    await admin.from("documents").delete().in("title", ["letter", "budget", "New"]).eq("template_id", template); await admin.from("certificates").delete().eq("event_name", `H ${tag}`); await admin.from("certificate_designs").delete().in("id", both.map((d) => d.id)); await admin.from("events").delete().in("id", [one, own]); ok(await admin.from("profiles").update({ role: "student", club_id: null }).eq("id", ids.mate).select("id")); await admin.from("clubs").delete().in("id", [club, far]);
+  });
   it("tells only the server whose turn it is, and leaves out those who turned emails off", async () => {
     const id = ok(await as.student.from("documents").insert({ template_id: template, title: "Mail", field_values: { why: "A family function" }, content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "field", attrs: { key: "why" } }] }] } } as never).select("id").single())!.id;
     ok(await admin.from("profiles").update({ active: true }).eq("id", ids.boss).select("id"));

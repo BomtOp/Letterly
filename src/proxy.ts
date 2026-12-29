@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const APP = /^\/(home|documents|events|approvals|templates|brand|letterheads|directory|settings|account|welcome)(\/|$)/;
+const APP = /^\/(home|documents|events|door|approvals|templates|brand|letterheads|directory|settings|account|welcome)(\/|$)/;
 
 /** Keeps the session fresh, and sends people who aren't signed in to the sign-in page. Pages check again themselves. */
 export async function proxy(request: NextRequest) {

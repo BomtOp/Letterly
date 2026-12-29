@@ -1,5 +1,6 @@
 import "server-only";
 import type { Database } from "./database.types";
+import type { Came } from "./attendance";
 import type { Cost, Facts, Student } from "./event";
 import { reportDue } from "./event";
 import { db } from "./supabase/server";
@@ -17,4 +18,15 @@ export async function reportsDue(me: string) {
     const ago = reportDue(e, today()), report = e.documents.find((d) => d.paper === "report");
     return ago === null || (report && (!["draft", "rejected"].includes(report.status) || report.signed_copies.length)) ? [] : [{ id: e.id, name: e.name, ago, started: !!report }];
   });
+}
+
+/** Everybody who signed in, in pieces because one answer holds a thousand. */
+export async function attendanceOf(event: string): Promise<Came[]> {
+  const s = await db(), all: Came[] = [];
+  for (let from = 0; from < 3000; from += 1000) {
+    const { data, error } = await s.from("attendance").select("id, day, name, roll, section, created_at").eq("event_id", event).order("created_at", { ascending: false }).order("id").range(from, from + 999);
+    if (error) throw new Error(error.message);
+    all.push(...data); if (data.length < 1000) break;
+  }
+  return all;
 }

@@ -10,14 +10,18 @@ import { ask } from "@/lib/ai";
 import type { Json } from "@/lib/database.types";
 import { searchText, type DocumentRow } from "@/lib/documents";
 import { answers, differs, follow, LIMITS, PAPER_NAMES, PAPERS, type EventPaper, type Facts } from "@/lib/event";
-import { facts } from "@/lib/events";
+import { attendanceOf, facts } from "@/lib/events";
 import { checkPage, worthAsking } from "@/lib/facts";
 import { reader } from "@/lib/live";
 import { titled } from "@/lib/pick";
 import { calendar, enclosed, reading, said, sent, papers, wrap } from "@/lib/requests";
 import { writer } from "@/lib/remember";
 import type { Profile } from "@/lib/session";
-import { db } from "@/lib/supabase/server";
+import { adminDb, db } from "@/lib/supabase/server";
+import { joinDuty, ROLL_LIKE, tidyName, tidyRoll, whoCame } from "@/lib/attendance";
+import { clashes, type OnCalendar } from "@/lib/calendar";
+import { OPEN_FOR } from "@/lib/door";
+import { mayCertify } from "@/lib/words";
 import { today } from "@/lib/utils";
 
 const id = z.uuid("That event can't be found.");
@@ -73,9 +77,11 @@ export async function addEvent(i: Parameters<typeof start>[0]) { return start(i)
 
 /** What saving an event did to one of its papers. */
 export type Moved = { id: string; paper: EventPaper; done: boolean; /** Why it, or part of it, stayed as it was. */ note?: string };
-const save = action(z.object({ id, event }), async (p, me) => {
+async function keep(p: { id: string; event: Facts }, me: Profile): Promise<Moved[]> {
   const s = await db(), was = facts(await own(p.id, me)), now: Facts = p.event;
-  const { data, error } = await s.from("events").update(p.event as never).eq("id", p.id).select("id");
+  // While there is an attendance list, the headcount is its count.
+  if ((await s.from("attendance").select("id", { count: "exact", head: true }).eq("event_id", p.id)).count) now.attended = was.attended;
+  const { data, error } = await s.from("events").update(now as never).eq("id", p.id).select("id");
   check(error);
   if (!data?.length) throw new Problem("That event can't be found.");
   const moved: Moved[] = [];
@@ -93,7 +99,8 @@ const save = action(z.object({ id, event }), async (p, me) => {
   }
   fresh();
   return moved;
-});
+}
+const save = action(z.object({ id, event }), keep);
 /** Saves an event and brings every draft made from it into step. */
 export async function saveEvent(i: Parameters<typeof save>[0]) { return save(i); }
 
@@ -102,6 +109,51 @@ const drop = action(z.object({ id }), async (p, me) => { await own(p.id, me); ch
 export async function deleteEvent(i: { id: string }) { return drop(i); }
 const skip = action(z.object({ id, off: z.boolean() }), async (p, me) => { await own(p.id, me); check((await (await db()).from("events").update({ no_report: p.off }).eq("id", p.id)).error); fresh(); });
 export async function setNoReport(i: { id: string; off: boolean }) { return skip(i); }
+
+const show = action(z.object({ id, on: z.boolean() }), async (p, me) => { await own(p.id, me); check((await (await db()).from("events").update({ on_calendar: p.on }).eq("id", p.id)).error); fresh(); });
+export async function setOnCalendar(i: { id: string; on: boolean }) { return show(i); }
+
+const taken = action(z.object({ id, starts_on: z.iso.date(), ends_on: day, start_time: time, end_time: time, venue: line(200) }), async (p) => {
+  const { data, error } = await (await db()).rpc("calendar_between", { p_from: p.starts_on, p_to: p.ends_on ?? p.starts_on });
+  check(error);
+  return clashes(p, (data ?? []) as OnCalendar[], p.id).slice(0, 5);
+});
+/** Other events in the same place at the same time. */
+export async function placeTaken(i: Parameters<typeof taken>[0]) { return taken(i); }
+
+/* ---- who came ---- */
+const runs = async (event: string, me: Profile) => { const e = await own(event, me); if (!mayCertify(me, e.club_id)) throw new Problem("Attendance is taken by faculty, or by the head of the club holding the event."); return e; };
+const door = action(z.object({ event: id, open: z.boolean() }), async (p, me) => {
+  await runs(p.event, me);
+  const until = new Date(Date.now() + (p.open ? OPEN_FOR : 0)).toISOString();
+  check((await adminDb().from("event_doors").upsert({ event_id: p.event, open_until: until })).error);
+  fresh();
+});
+/** Lets people sign in with the code on the screen, for the next few hours or until it is closed. */
+export async function setDoor(i: Parameters<typeof door>[0]) { return door(i); }
+const came = action(z.object({ event: id, day: z.iso.date(), name: line(120).transform(tidyName).pipe(z.string().min(1, "Write their name.")), roll: line(60).transform(tidyRoll).pipe(z.string().regex(ROLL_LIKE, "Check the roll number.")), section: line(60).transform(tidyName) }), async (p, me) => {
+  await runs(p.event, me);
+  const { event, ...who } = p, { error } = await (await db()).from("attendance").insert({ event_id: event, ...who });
+  if (error?.code === "23505") throw new Problem(`${p.roll} is already on the list for that day.`);
+  check(error);
+  fresh();
+});
+export async function addCame(i: Parameters<typeof came>[0]) { return came(i); }
+const left = action(z.object({ id }), async (p) => {
+  const { data, error } = await (await db()).from("attendance").delete().eq("id", p.id).select("id");
+  check(error); if (!data?.length) throw new Problem("They're no longer on the list.");
+  fresh();
+});
+export async function removeCame(i: { id: string }) { return left(i); }
+const duty = action(z.object({ event: id }), async (p, me) => {
+  const e = await own(p.event, me), was = facts(e), students = joinDuty(was.students, whoCame(await attendanceOf(p.event)).people), added = students.length - was.students.length;
+  if (students.length > LIMITS.students) throw new Problem(`That would make ${students.length} students, and an on-duty list holds ${LIMITS.students}. Download the attendance and attach it to the letter instead.`);
+  if (!added) return { added, moved: [] };
+  const moved = await keep({ id: p.event, event: { ...was, students } }, me);
+  return { added, moved };
+});
+/** Puts everybody who came on the event's on-duty list, and into its letter if that is still a draft. */
+export async function putOnDuty(i: { event: string }) { return duty(i); }
 
 const shape = z.object({
   name: z.string(), starts_on: z.string(), ends_on: z.string(), start_time: z.string(), end_time: z.string(), venue: z.string(), people: z.string(), participants: z.string(), speaker: z.string(), speaker_post: z.string(), purpose: z.string(), about: z.string(), needs: z.string(), club: z.string(),
