@@ -13,5 +13,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const s = await db();
   const { tab } = await searchParams;
   const [college, { data: chains }, { data: accounts }] = await Promise.all([getCollege(), s.from("approval_chains").select("*").order("is_default", { ascending: false }).order("name"), s.from("profiles").select("*").order("active", { ascending: false }).order("full_name")]);
-  return <><Head title="Settings" under="The college, its departments and clubs, who approves what, and who can sign in." /><SettingsView tab={(["departments", "routes", "people"] as const).find((t) => t === tab) ?? "college"} college={college} chains={(chains ?? []) as unknown as Chain[]} accounts={accounts ?? []} me={me} /></>;
+  return <><Head toy="gear" title="Settings" under="The college, its departments and clubs, who approves what, and who can sign in." /><SettingsView tab={(["departments", "routes", "people"] as const).find((t) => t === tab) ?? "college"} college={college} chains={(chains ?? []) as unknown as Chain[]} accounts={accounts ?? []} me={me} /></>;
 }

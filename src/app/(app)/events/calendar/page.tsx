@@ -24,7 +24,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
   return (
     <>
       <Link href="/events" className="mb-3 inline-block font-bold underline decoration-ready decoration-2 underline-offset-4">All events</Link>
-      <Head title={named(month)} under={isMember(me.role) ? "Your own events. An administrator can give you a role that sees the whole college's." : "Everything the clubs have planned, so that two of them don't book the same hall."}>
+      <Head toy="popper" title={named(month)} under={isMember(me.role) ? "Your own events. An administrator can give you a role that sees the whole college's." : "Everything the clubs have planned, so that two of them don't book the same hall."}>
         <Button asChild size="icon"><Link href={`/events/calendar?m=${addMonths(month, -1)}`} aria-label={named(addMonths(month, -1))}><ChevronLeft aria-hidden /></Link></Button>{month !== now.slice(0, 7) && <Button asChild><Link href="/events/calendar">This month</Link></Button>}<Button asChild size="icon"><Link href={`/events/calendar?m=${addMonths(month, 1)}`} aria-label={named(addMonths(month, 1))}><ChevronRight aria-hidden /></Link></Button>
       </Head>
       <div className="panel mb-8 overflow-hidden max-md:hidden"><table className="w-full table-fixed border-collapse"><caption className="sr-only">{named(month)}</caption>

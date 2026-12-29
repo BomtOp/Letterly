@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
+import { burst } from "@/lib/burst";
 import { calm, clamp, clock, spring } from "@/lib/spring";
 import { cn } from "@/lib/utils";
 
@@ -38,7 +39,7 @@ export function Lively({ className, children, ...props }: React.ComponentProps<"
   return <div ref={box} data-on="true" className={cn("lively", className)} {...props}>{children}</div>;
 }
 
-/** Something you can pick up and throw. It swings back to its place. */
+/** Something you can pick up and throw. It swings back to its place. A tap makes it jump, and bits fly unless a button around it has its own idea. */
 export function Loose({ children, className }: { children: React.ReactNode; className?: string }) {
   const el = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -46,11 +47,11 @@ export function Loose({ children, className }: { children: React.ReactNode; clas
     const x = spring(0, 0.55, 0.45), y = spring(0, 0.55, 0.45);
     const draw = () => { e.style.transform = `translate3d(${x.x.toFixed(1)}px,${y.x.toFixed(1)}px,0) rotate(${clamp(x.x / 9, -28, 28).toFixed(1)}deg)`; };
     const c = clock([x, y], draw);
-    let from: { px: number; py: number; id: number } | null = null, trail: { t: number; x: number; y: number }[] = [];
-    const down = (p: PointerEvent) => { if (p.button) return; c.stop(); e.setPointerCapture(p.pointerId); from = { px: p.clientX - x.x, py: p.clientY - y.x, id: p.pointerId }; trail = []; e.dataset.held = "true"; };
+    let from: { px: number; py: number; id: number; cx: number; cy: number } | null = null, trail: { t: number; x: number; y: number }[] = [], far = 0;
+    const down = (p: PointerEvent) => { if (p.button) return; c.stop(); e.setPointerCapture(p.pointerId); from = { px: p.clientX - x.x, py: p.clientY - y.x, id: p.pointerId, cx: p.clientX, cy: p.clientY }; trail = []; far = 0; e.dataset.held = "true"; };
     const move = (p: PointerEvent) => {
       if (!from || p.pointerId !== from.id) return;
-      x.x = x.to = p.clientX - from.px; y.x = y.to = p.clientY - from.py; x.v = y.v = 0;
+      x.x = x.to = p.clientX - from.px; y.x = y.to = p.clientY - from.py; x.v = y.v = 0; far = Math.max(far, Math.hypot(p.clientX - from.cx, p.clientY - from.cy));
       trail = [...trail.slice(-4), { t: p.timeStamp, x: x.x, y: y.x }];
       draw();
     };
@@ -58,13 +59,17 @@ export function Loose({ children, className }: { children: React.ReactNode; clas
       if (!from || p.pointerId !== from.id) return;
       from = null; delete e.dataset.held;
       const a = trail[0], b = trail.at(-1);
+      const tapped = far < 6 && p.type === "pointerup";
+      if (tapped && !e.closest("button")) burst(p.clientX, p.clientY, { n: 9, up: 90 });
       if (calm()) { x.x = y.x = x.to = y.to = 0; draw(); return; }
-      if (a && b && b.t > a.t && p.timeStamp - b.t < 80) { const s = (b.t - a.t) / 1000; x.v = clamp((b.x - a.x) / s, -2600, 2600); y.v = clamp((b.y - a.y) / s, -2600, 2600); }
-      else if (!trail.length) y.v = -420; // Only tapped: a small jump.
+      if (!tapped && a && b && b.t > a.t && p.timeStamp - b.t < 80) { const s = (b.t - a.t) / 1000; x.v = clamp((b.x - a.x) / s, -2600, 2600); y.v = clamp((b.y - a.y) / s, -2600, 2600); }
+      else if (tapped) y.v = -420;
       x.to = y.to = 0; c.wake();
     };
-    e.addEventListener("pointerdown", down); e.addEventListener("pointermove", move); e.addEventListener("pointerup", up); e.addEventListener("pointercancel", up);
-    return () => { c.stop(); e.removeEventListener("pointerdown", down); e.removeEventListener("pointermove", move); e.removeEventListener("pointerup", up); e.removeEventListener("pointercancel", up); };
+    // Thrown, not pressed.
+    const click = (c: MouseEvent) => { if (c.detail && far >= 6) { c.stopPropagation(); c.preventDefault(); } };
+    e.addEventListener("click", click); e.addEventListener("pointerdown", down); e.addEventListener("pointermove", move); e.addEventListener("pointerup", up); e.addEventListener("pointercancel", up);
+    return () => { c.stop(); e.removeEventListener("click", click); e.removeEventListener("pointerdown", down); e.removeEventListener("pointermove", move); e.removeEventListener("pointerup", up); e.removeEventListener("pointercancel", up); };
   }, []);
   return <span ref={el} className={cn("loose block cursor-grab touch-pan-y select-none data-held:cursor-grabbing", className)}>{children}</span>;
 }

@@ -4,6 +4,7 @@ import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from "re
 import { Thumb } from "../doc/page-view";
 import { Backers } from "../backers";
 import { Door } from "./door";
+import { Flight } from "../flight";
 import { MadeFor } from "./made-for";
 import { Doodle } from "../doodle";
 import { Lively } from "../lively";
@@ -85,6 +86,7 @@ export function Front({ college, context, layout, date, shelf, maker, open }: { 
       <TryIt write={write} first={first} />
       <Assemble data={done} />
       <Handover />
+      <Throw />
       <Shelf shelf={shelf} />
       <Lively className="halftone relative overflow-hidden border-t-[3px] border-ink bg-field-sand">
         <section className="flex flex-wrap items-end justify-between gap-x-10 pt-20 sm:pt-24">
@@ -242,10 +244,18 @@ const Handover = memo(function Handover() {
   );
 });
 
+const Throw = memo(function Throw() {
+  return (
+    <div className="toy overflow-hidden border-y-[3px] border-ink bg-field-ready">
+      <section className="py-20 sm:py-24"><h2 className={cn("shout max-w-[15ch]", BIG)}>Or send it by air.</h2><Flight className="mt-10" /></section>
+    </div>
+  );
+});
+
 const Shelf = memo(function Shelf({ shelf }: { shelf: { name: string; data: DocumentData }[] }) {
   const [box, seen] = useSeen<HTMLUListElement>(0.08);
   return (
-    <section className="pb-24 pt-8 sm:pb-36">
+    <section className="pb-24 pt-20 sm:pb-36 sm:pt-28">
       <h2 className={cn("max-w-[17ch]", BIG)}>The letters you write most are already here.</h2>
       <ul ref={box} data-seen={seen} className="deal mt-12 grid grid-cols-2 gap-x-5 gap-y-9 sm:gap-x-8 lg:grid-cols-4">{shelf.map((t, i) => (
         <li key={t.name} style={{ "--n": i % 4, "--tint": TINTS[i % TINTS.length] } as React.CSSProperties}><Link href="/documents/new" prefetch={false} className="lift block"><span className="grid aspect-[1/1.18] place-items-center rounded-[22px] border-[2.5px] border-ink bg-(--tint) p-[11%] shadow-card [perspective:700px]"><span className="lifts block w-full"><Thumb data={t.data} className="outline-2 outline-ink" /></span></span><b className="mt-4 block">{t.name}</b></Link></li>

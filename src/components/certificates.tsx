@@ -1,4 +1,5 @@
 "use client";
+import { cheer } from "@/lib/burst";
 import type { whoCame } from "@/lib/attendance";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -174,6 +175,7 @@ export function Certificates({ event, given, duty, came, context, signers: first
     if (!r.ok) return void toast.error(r.error);
     const same = people.length - r.data, rest = all.slice(MOST);
     toast(`${r.data ? `${r.data} ${r.data === 1 ? "certificate" : "certificates"} made.` : "Nothing new to make."}${same ? ` ${same} ${same === 1 ? "person" : "people"} already had one, or ${same === 1 ? "was" : "were"} listed twice.` : ""}${rest.length ? ` ${rest.length} names are still in the box.` : ""}`);
+    if (r.data) cheer();
     setNames(writeStudents(rest)); router.refresh();
   };
   const off = async (g: Given, to: boolean) => {

@@ -12,5 +12,5 @@ export default async function Page() {
   if (isMember(me.role)) notFound();
   const office = isOffice(me.role);
   const [college, people, accounts] = await Promise.all([getCollege(), getPeople(), office ? db().then((s) => s.from("profiles").select("id, full_name, email").eq("active", true).order("full_name")) : null]);
-  return <><Head title="Directory" under="The people your letters are addressed to, and signed by." /><Directory people={people} photos={await photoLinks(people.map((p) => p.photo_asset_id))} college={college} office={office} accounts={accounts?.data ?? []} /></>;
+  return <><Head toy="bell" title="Directory" under="The people your letters are addressed to, and signed by." /><Directory people={people} photos={await photoLinks(people.map((p) => p.photo_asset_id))} college={college} office={office} accounts={accounts?.data ?? []} /></>;
 }

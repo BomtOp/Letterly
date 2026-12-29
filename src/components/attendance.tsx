@@ -5,13 +5,14 @@ import { useEffect, useRef, useState } from "react";
 import { Award, Download, Maximize, MonitorUp, Plus, UserCheck, X } from "lucide-react";
 import { toast } from "sonner";
 import { Empty } from "./empty";
+import { Figure } from "./figure";
 import { Button } from "./ui/button";
 import { Field, Input } from "./ui/field";
 import { Select } from "./ui/select";
 import { Wordmark } from "./wordmark";
 import { addCame, putOnDuty, removeCame, setDoor } from "@/lib/actions/events";
 import { sheet, whoCame, type Came } from "@/lib/attendance";
-import { dayTime, safeFile } from "@/lib/utils";
+import { cn, dayTime, safeFile } from "@/lib/utils";
 import { longDate } from "@/engine/fields";
 
 const tried = <T,>(p: Promise<{ ok: true; data: T } | { ok: false; error: string }>) => p.catch(() => ({ ok: false as const, error: "That didn't reach the server. Check your connection and try again." }));
@@ -85,7 +86,7 @@ export function DoorScreen({ id, name, club }: { id: string; name: string; club:
       <div className="flex items-center justify-between gap-4"><Wordmark /><Button onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => {}); }}><Maximize aria-hidden />Full screen</Button></div>
       <div className="grid content-center justify-items-center gap-6 text-center">
         <div><h1 className="text-[clamp(34px,5vw,76px)] [overflow-wrap:anywhere]">{name}</h1>{club && <p className="mt-1 text-xl font-semibold text-mute">{club}</p>}</div>
-        <div className="panel grid aspect-square w-[min(56dvh,82vw)] place-items-center !bg-white p-[3%] text-[#1b1830]">
+        <div className="panel grid aspect-square w-[min(54dvh,82vw)] place-items-center !bg-white p-[3%] text-[#1b1830]">
           {lost ? <p role="alert" className="max-w-[20ch] text-2xl font-bold">No connection, so the code has run out. It comes back by itself.</p>
             : !now ? <p className="text-xl font-semibold">Getting the code</p>
             : now.open ? <div role="img" aria-label="Code to scan with a phone" className="size-full [&_svg]:size-full" dangerouslySetInnerHTML={{ __html: now.svg }} />
@@ -93,7 +94,7 @@ export function DoorScreen({ id, name, club }: { id: string; name: string; club:
         </div>
         {now?.open && !lost && <p className="text-[clamp(20px,2.4vw,34px)] font-bold">Scan with your phone camera to sign in</p>}
       </div>
-      <p className="tnum text-center text-xl font-semibold">{now ? `${now.count} signed in today` : " "}</p>
+      <div className="relative"><span key={now?.count} aria-hidden className={cn("toy absolute bottom-0 right-2 w-[min(9rem,12vw)] max-sm:hidden", now?.count && "catch")}><Figure who="club" wave={!!now?.count} /></span><p className="tnum text-center text-xl font-semibold">{now ? `${now.count} signed in today` : " "}</p></div>
     </main>
   );
 }

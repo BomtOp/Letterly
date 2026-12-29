@@ -29,7 +29,7 @@ export default async function Page() {
   const none = !mine?.length && !issue.length && !sent?.length;
   return (
     <>
-      <Head title="Approvals" under="Letters waiting for your yes, and where yours have got to." />
+      <Head toy="stamp" title="Approvals" under="Letters waiting for your yes, and where yours have got to." />
       {none && <div className="panel mb-10"><Empty who="hod" title="Nothing is waiting">Documents that need you, or that you&rsquo;ve sent, show up here.</Empty></div>}
       {group("Waiting for you", "Oldest first.", mine ?? [])}
       {group("Ready to issue", "Approved, and waiting for a reference number.", issue)}
