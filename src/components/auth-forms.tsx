@@ -7,7 +7,7 @@ import { sendSignature, SignaturePicker } from "./signature";
 import { Button } from "./ui/button";
 import { Field, Input } from "./ui/field";
 import { Select } from "./ui/select";
-import { continueWithGoogle, saveProfile, setPassword, setUp, signIn, signUp } from "@/lib/actions/account";
+import { continueWithGoogle, forgotPassword, saveProfile, setPassword, setUp, signIn, signUp } from "@/lib/actions/account";
 import type { Result } from "@/lib/action";
 
 const get = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -27,7 +27,7 @@ function useForm<T>(run: (f: FormData) => Promise<Result<T>>, then?: (d: T) => v
 const Problem = ({ children }: { children: string }) => children ? <p role="alert" className="rounded-control bg-danger/8 px-3.5 py-2.5 text-sm font-medium text-danger">{children}</p> : null;
 const Title = ({ children, under }: { children: string; under?: React.ReactNode }) => <div className="mb-7"><h1 className="text-[44px]">{children}</h1>{under && <p className="mt-2 text-mute">{under}</p>}</div>;
 const GoogleMark = () => <svg viewBox="0 0 18 18" aria-hidden className="size-5"><path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92a8.78 8.78 0 0 0 2.68-6.62z" /><path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.33-1.58-5.04-3.71H.96v2.33A9 9 0 0 0 9 18z" /><path fill="#FBBC05" d="M3.96 10.71a5.41 5.41 0 0 1 0-3.42V4.96H.96a9 9 0 0 0 0 8.08l3-2.33z" /><path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.59A9 9 0 0 0 .96 4.96l3 2.33C4.67 5.16 6.66 3.58 9 3.58z" /></svg>;
-type Doors = { google: boolean; open: boolean; email: boolean };
+type Doors = { google: boolean; open: boolean; email: boolean; mail: boolean };
 const Note = ({ children }: { children: React.ReactNode }) => <p className="rounded-control bg-sand-soft px-3.5 py-2.5 text-sm font-medium">{children}</p>;
 const Swap = ({ ask, href, children }: { ask: string; href: string; children: string }) => <p className="mt-6 text-center text-mute">{ask} <Link href={href} className="font-bold text-ink underline decoration-ready decoration-2 underline-offset-4">{children}</Link></p>;
 const Or = ({ children }: { children: string }) => <p className="my-5 flex items-center gap-3 text-sm font-semibold text-mute before:h-0.5 before:flex-1 before:bg-line after:h-0.5 after:flex-1 after:bg-line">{children}</p>;
@@ -50,7 +50,7 @@ export function SignInForm({ next, note, doors }: { next?: string; note?: string
         <Button type="submit" variant="lead" size="lg" className="mt-2" busy={f.busy}>Sign in</Button>
       </form>
       {doors.open && <Swap ask="New here?" href="/signup">Create an account</Swap>}
-      <p className={doors.open ? "mt-2 text-center text-sm text-mute" : "mt-6 text-center text-mute"}>{doors.open ? "Forgot your password? Ask whoever runs letterly for you." : "Forgot it, or new here? Ask whoever runs letterly for you."}</p>
+      <p className={doors.open ? "mt-2 text-center text-sm text-mute" : "mt-6 text-center text-mute"}>{doors.mail ? <Link href="/forgot" className="font-bold text-ink underline decoration-ready decoration-2 underline-offset-4">Forgot your password?</Link> : doors.open ? "Forgot your password? Ask whoever runs letterly for you." : "Forgot it, or new here? Ask whoever runs letterly for you."}</p>
     </>
   );
 }
@@ -95,8 +95,31 @@ export function SetUpForm() {
     </form>
   );
 }
-export function PasswordForm() {
-  const f = useForm(async (d) => { const r = await setPassword({ password: get(d, "password") }); if (r.ok) toast("Password changed"); return r; });
+export function ForgotForm({ mail }: { mail: boolean }) {
+  const [sent, setSent] = useState("");
+  const f = useForm((d) => forgotPassword({ email: get(d, "email") }), (d) => setSent(d.email));
+  const back = <Swap ask="Remembered it?" href="/signin">Sign in</Swap>;
+  if (!mail) return <><Title under="Ask whoever runs letterly for you to give you a new one.">Forgot your password?</Title>{back}</>;
+  if (sent) return (
+    <div role="status">
+      <Title under={<>If <b className="break-words text-ink">{sent}</b> has an account, a link is on its way to it.</>}>Check your email</Title>
+      <Note>Open the link in this same browser. It works once, and only for a while. Nothing after a few minutes? Look in spam.</Note>
+      {back}
+    </div>
+  );
+  return (
+    <form onSubmit={f.onSubmit} className="grid gap-4">
+      <Title under="We'll email you a link to choose a new one.">Forgot your password?</Title>
+      <Problem>{f.error}</Problem>
+      <Field label="Email">{(p) => <Input {...p} name="email" type="email" autoComplete="email" required className="h-11" />}</Field>
+      <Button type="submit" variant="lead" size="lg" className="mt-2" busy={f.busy}>Send me a link</Button>
+      {back}
+    </form>
+  );
+}
+export function PasswordForm({ first }: { /** They came from a reset link, and go on into letterly. */ first?: boolean }) {
+  const router = useRouter();
+  const f = useForm(async (d) => { const r = await setPassword({ password: get(d, "password") }); if (r.ok) { toast("Password changed"); if (first) router.push("/home"); } return r; });
   return (
     <form onSubmit={f.onSubmit} className="grid gap-4">
       <Problem>{f.error}</Problem>

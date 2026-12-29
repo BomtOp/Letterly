@@ -4,6 +4,7 @@ import { Check, ChevronRight } from "lucide-react";
 import { AskBox } from "@/components/ai";
 import { DocRow } from "@/components/doc/rows";
 import { StartCard } from "@/components/doc/start";
+import { ReportsDue } from "@/components/events";
 import { Empty } from "@/components/empty";
 import { Button } from "@/components/ui/button";
 import { Doodle } from "@/components/doodle";
@@ -12,6 +13,7 @@ import { Person } from "@/components/person";
 import { Squiggle } from "@/components/squiggle";
 import { StatusMark } from "@/components/status";
 import { aiReady } from "@/lib/ai";
+import { reportsDue } from "@/lib/events";
 import { getCollege, getTemplates, profileNames, templateCard } from "@/lib/library";
 import { lacking, signature } from "@/lib/personal";
 import { requireMe } from "@/lib/session";
@@ -24,10 +26,10 @@ export const metadata: Metadata = { title: "Home" };
 export default async function Home() {
   const me = await requireMe();
   const s = await db();
-  const [c, templates, { data: mine }, { data: reviews }, { data: statuses }, { data: used }] = await Promise.all([
+  const [c, templates, { data: mine }, { data: reviews }, { data: statuses }, { data: used }, due] = await Promise.all([
     getCollege(), getTemplates(), s.from("documents").select("id, title, status, category, updated_at, ref_no, signed_copies(id)").eq("owner_id", me.id).order("updated_at", { ascending: false }).limit(6),
     s.rpc("my_reviews"), s.from("documents").select("status").eq("owner_id", me.id),
-    s.from("documents").select("template_id").eq("owner_id", me.id).order("created_at", { ascending: false }).limit(40),
+    s.from("documents").select("template_id").eq("owner_id", me.id).order("created_at", { ascending: false }).limit(40), reportsDue(me.id),
   ]);
   const can = templates.filter((t) => t.allowed_roles.includes(me.role));
   const recent = [...new Set((used ?? []).map((u) => u.template_id))].flatMap((id) => can.find((t) => t.id === id) ?? []);
@@ -99,6 +101,8 @@ export default async function Home() {
           {reviews.length > 4 && <Link href="/approvals" className="mt-3 inline-block font-bold underline decoration-ready decoration-2 underline-offset-4">See all {reviews.length}</Link>}
         </section>
       )}
+
+      <ReportsDue list={due} />
 
       <section className="mb-11">
         <div className="mb-4 flex items-center justify-between"><h2 className="tape">{aiReady() ? "Or pick a template" : "Start something"}</h2><Link href="/documents/new" className="font-bold underline decoration-ready decoration-2 underline-offset-4">All templates</Link></div>

@@ -1,8 +1,9 @@
 import { strFromU8, unzipSync } from "fflate";
+import { isHeic, PICTURES, plainPicture } from "./heic";
 import { csvRows, PAPERS, rowsText, type Paper } from "./papers";
 
 /** What the picker offers. */
-export const READS = "image/png,image/jpeg,image/webp,.pdf,.docx,.xlsx,.pptx,.csv,.tsv,.txt,.md";
+export const READS = `${PICTURES},.pdf,.docx,.xlsx,.pptx,.csv,.tsv,.txt,.md`;
 export type Read = Paper & { /** Photographs, and pages that are only pictures. */ pictures: File[]; /** Something the writer should know about how it was read. */ note?: string };
 /** Said to the writer as it is. */
 export class Unread extends Error {}
@@ -21,7 +22,7 @@ const sheet = (w: number, h: number) => {
   return { canvas, c };
 };
 async function picture(file: File): Promise<File> {
-  const p = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => null);
+  const p = await createImageBitmap(await plainPicture(file), { imageOrientation: "from-image" }).catch(() => null);
   if (!p) throw new Unread(`${file.name} couldn't be opened. Save it as a JPEG or PNG and try again.`);
   const k = Math.min(1, SIDE / Math.max(p.width, p.height)), { canvas, c } = sheet(p.width * k, p.height * k);
   c.imageSmoothingQuality = "high";
@@ -121,7 +122,7 @@ const pptx = (zip: Zip) => numbered(zip, /^ppt\/slides\/slide\d+\.xml$/).map((k,
 export async function readFile(file: File): Promise<Read> {
   const kind = /\.(\w+)$/.exec(file.name)?.[1].toLowerCase() ?? "", name = file.name;
   if (file.size > 25_000_000) throw new Unread(`${name} is over 25 MB. Use a smaller copy.`);
-  if (file.type.startsWith("image/")) return { name, text: "", pictures: [await picture(file)] };
+  if (file.type.startsWith("image/") || isHeic(file)) return { name, text: "", pictures: [await picture(file)] };
   if (["doc", "xls", "ppt", "rtf", "odt", "pages", "numbers"].includes(kind)) throw new Unread(`${name} is in a format letterly can't read. Save it as a PDF, or as .docx, .xlsx or .pptx, and try again.`);
   const got = kind === "pdf" ? await pdf(file) : { pictures: [] as File[], text: kind === "docx" ? docx(await open(file)) : kind === "xlsx" ? xlsx(await open(file)) : kind === "pptx" ? pptx(await open(file)) : ["csv", "tsv"].includes(kind) ? rowsText(csvRows(await words(file))) : kind === "txt" || kind === "md" || file.type.startsWith("text/") ? await words(file) : "" };
   if (!got.text.trim() && !got.pictures.length) throw new Unread(`Letterly found nothing to read in ${name}. Try a photo, PDF, Word, Excel, PowerPoint, CSV or text file.`);

@@ -10,6 +10,7 @@ import { parseMarkup } from "@/engine/markup";
 import { SNIPPETS } from "./snippets";
 import { BUILT_IN } from "@/engine/fields";
 import type { TemplateField } from "@/engine/types";
+import { PICTURES } from "@/lib/heic";
 import { cn } from "@/lib/utils";
 
 export const B = ({ label, on, children, ...p }: { label: string; on?: boolean } & React.ComponentProps<"button">) => (
@@ -87,7 +88,7 @@ export function Toolbar({ editor, fields, onPhoto, onSign, onAlign, onCheck }: {
         {([["left", "On the left"], ["center", "In the centre"], ["right", "On the right"], ["spread", "Across the page"]] as const).map(([v, l]) => <MenuItem key={v} onSelect={() => c().updateAttributes("signatures", { align: v }).run()}>{l}</MenuItem>)}
       </Menu></>}
       {s.block && s.block !== "photo" && <B label="Remove" onClick={() => c().deleteSelection().run()}><Trash2 /></B>}
-      <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={(e) => { onPhoto?.([...(e.target.files ?? [])]); e.target.value = ""; }} />
+      <input ref={file} type="file" accept={PICTURES} multiple hidden onChange={(e) => { onPhoto?.([...(e.target.files ?? [])]); e.target.value = ""; }} />
     </div>
   );
 }

@@ -38,11 +38,11 @@ export default async function Page({ params }: Props) {
     return { version: v.version, label: v.label, by: v.created_by_name, at: v.created_at, data: { ...data, copies: null, title: String(x.title), content: cleanContent(x.content), values: x.field_values as Values, layout: mergeLayout(x.layout), context: x.context as Context, date: String(x.doc_date), ref: (x.ref_no as string) ?? null } };
   });
   if (can.edit) {
-    const [college, people, signature] = await Promise.all([getCollege(), getPeople(), ownSignature(me.signature_asset_id)]);
+    const [college, people, signature, event] = await Promise.all([getCollege(), getPeople(), ownSignature(me.signature_asset_id), row.event_id ? s.from("events").select("id, name").eq("id", row.event_id).maybeSingle() : null]);
     const back = row.status === "rejected" ? steps?.find((a) => a.status === "rejected") : undefined;
     return <DocumentEditor key={id} id={id} savedAt={row.updated_at} initial={data} signature={signature} links={links} college={college} people={people} photos={await photoLinks(people.map((p) => p.photo_asset_id))} me={me} ai={aiReady()} needsRecipient={row.needs_recipient}
       canDelete={row.status === "draft" && row.round === 0} start={{ recipient_id: row.recipient_id, recipient_to: row.recipient_to, club_id: row.club_id, club2_id: row.club2_id, department_id: row.department_id, letterhead_id: row.letterhead_id }} versions={versions} signs={signs}
-      changes={back ? { who: back.acted_by_name ?? "The reviewer", text: back.comment } : undefined} unstaffed={can.unstaffed} />;
+      event={event?.data ?? undefined} changes={back ? { who: back.acted_by_name ?? "The reviewer", text: back.comment } : undefined} unstaffed={can.unstaffed} />;
   }
   const [owner, signed] = await Promise.all([profileNames([row.owner_id]), getSigned(row, false)]);
   if (signed.sender && row.owner_id === me.id) signed.sender.image = await ownSignature(me.signature_asset_id);

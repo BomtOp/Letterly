@@ -21,7 +21,8 @@ export const getCollege = cache(async (): Promise<College> => {
   return { institution: i.data!, departments: departments.data ?? [], clubs: clubs.data ?? [], letterheads: letterheads.data ?? [], assets: assets.data ?? [] };
 });
 export const getPeople = cache(async () => (await (await db()).from("people").select("*").eq("active", true).order("name")).data ?? []);
-export const getTemplates = cache(async () => (await (await db()).from("templates").select("*").eq("archived", false).order("pinned").order("collection").order("name")).data ?? []);
+/** What people can start from. An event's own papers are made on its page instead. */
+export const getTemplates = cache(async () => (await (await db()).from("templates").select("*").eq("archived", false).is("paper", null).order("pinned").order("collection").order("name")).data ?? []);
 
 /** A template as it would look the moment this person starts writing with it. */
 export function templateData(t: Template, c: College, me: Profile): DocumentData {

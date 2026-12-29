@@ -8,7 +8,7 @@ type Role = "super_admin" | "management" | "hod" | "faculty" | "club_head" | "st
 export type Seed = {
   slug: string; name: string; description: string;
   category: string; collection: string; chain: "hod" | "hod_principal" | "club" | "report" | "principal";
-  recipient?: boolean; /** Where it stands among the few shown first. */ pinned?: number; roles?: Role[]; fields: TemplateField[]; layout?: object; body: string;
+  recipient?: boolean; /** Where it stands among the few shown first. */ pinned?: number; roles?: Role[]; /** One of the papers every event has. These are made from the event, not picked from the library. */ paper?: "letter" | "duty" | "budget" | "report"; fields: TemplateField[]; layout?: object; body: string;
 };
 
 const t = (key: string, label: string, hint = "", required = true): TemplateField => ({ key, label, type: "text", required, hint });
@@ -615,3 +615,86 @@ Start writing here.
 ${OWN_CLOSE}`,
   },
 ];
+
+const MADE_FOR = `| Detail | Information |
+| Event | {{event}} |
+| Date | {{dates}} |
+| Time | {{times}} |
+| Venue | {{venue}} |
+| Expected number of people | {{people}} |`;
+/** What an event is made of. The event fills every blank it can, and keeps them in step when a date or a venue changes. */
+export const EVENT_PAPERS: Seed[] = [
+  {
+    slug: "event-paper-letter", paper: "letter", name: "Event: permission letter", description: "Made from an event. Asks permission to hold it, with its details in a table.", category: "permission", collection: "event", chain: "club",
+    fields: [t("event", "Event name"), t("dates", "Date", "28 April 2027 to 30 April 2027"), t("times", "Time", "10:00 AM to 4:00 PM", false), t("venue", "Venue"), t("people", "Expected number of people", "", false), long("about", "About the event", "What will happen and who it is for."), long("needs", "What you need from the college", "- A projector and two microphones", false), t("total", "Estimated budget", "", false)],
+    body: `${TO}
+
+**Subject: Request for permission to conduct {{event}}**
+
+**Respected Sir/Madam,**
+
+{{club.name}} kindly requests your permission to conduct **{{event}}**. The details are given below.
+
+${MADE_FOR}
+| Estimated budget | {{total}} |
+
+{{about}}
+
+## For the event we request:
+
+{{needs}}
+
+We will take responsibility for discipline, safety and leaving the place as we found it. We shall be grateful for your approval.
+
+${CLUB_CLOSE}`,
+  },
+  {
+    slug: "event-paper-duty", paper: "duty", name: "Event: on-duty attendance list", description: "Made from an event. Asks for on-duty attendance for the students on its list.", category: "on_duty", collection: "event", chain: "hod",
+    fields: [t("event", "Event name"), t("dates", "Date", "28 April 2027 to 30 April 2027"), t("times", "Time", "10:00 AM to 4:00 PM", false), t("venue", "Venue"), long("students", "Students", "One on each line: name, roll number")],
+    body: `${TO}
+
+**Subject: Request for on-duty attendance for {{event}}**
+
+**Respected Sir/Madam,**
+
+We request on-duty attendance for the students listed below, who will be at **{{event}}**. The details are given first.
+
+| Detail | Information |
+| Event | {{event}} |
+| Date | {{dates}} |
+| Time | {{times}} |
+| Venue | {{venue}} |
+
+{{students}}
+
+We request you to kindly treat them as on duty for this period.
+
+${CLUB_CLOSE}`,
+  },
+  {
+    slug: "event-paper-budget", paper: "budget", name: "Event: budget", description: "Made from an event. Its costs in a table, added up.", category: "event_proposal", collection: "event", chain: "club",
+    fields: [t("event", "Event name"), t("dates", "Date", "28 April 2027 to 30 April 2027"), t("venue", "Venue"), t("people", "Expected number of people", "", false), long("items", "Costs", "A table of items, quantities and amounts"), t("total", "Total", "Rs. 21,600")],
+    body: `${TO}
+
+**Subject: Estimated budget for {{event}}**
+
+**Respected Sir/Madam,**
+
+{{club.name}} submits the estimated budget for **{{event}}** for your approval.
+
+| Detail | Information |
+| Event | {{event}} |
+| Date | {{dates}} |
+| Venue | {{venue}} |
+| Expected number of people | {{people}} |
+
+{{items}}
+
+The estimated total is **{{total}}**. We request you to kindly approve this budget.
+
+${CLUB_CLOSE}`,
+  },
+];
+const report = TEMPLATES.find((x) => x.slug === "event-report")!;
+EVENT_PAPERS.push({ ...report, slug: "event-paper-report", paper: "report", pinned: undefined, name: "Event: report", description: "Made from an event once it is over. Its details are already in, so only what happened is left to write.",
+  roles: undefined, fields: report.fields.map((f) => (f.key === "on" ? t("dates", "Event date") : f.key === "at" ? t("times", "Time") : f)), body: report.body.replaceAll("{{on}}", "{{dates}}").replaceAll("{{at}}", "{{times}}").replace("was successfully conducted on **{{dates}}** at **{{times}}** in the", "was successfully conducted (**{{dates}}**, **{{times}}**) in the") });

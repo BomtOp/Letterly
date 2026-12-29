@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Files, House, Landmark, LayoutTemplate, LogOut, Menu as MenuIcon, PenLine, Search, Settings, Shapes, Stamp, UserRound } from "lucide-react";
+import { CalendarDays, Files, House, Landmark, LayoutTemplate, LogOut, Menu as MenuIcon, PenLine, Search, Settings, Shapes, Stamp, UserRound } from "lucide-react";
 import { Jump } from "./jump";
 import { Backers } from "./backers";
 import { ThemeButton } from "./theme";
@@ -23,6 +23,7 @@ const GROUPS = [
     { href: "/home", label: "Home", icon: House, for: all, also: "start dashboard" },
     { href: "/documents", label: "Documents", icon: Files, for: all, also: "letters reports drafts search history" },
     { href: "/approvals", label: "Approvals", icon: Stamp, for: college, also: "review sign waiting sent" },
+    { href: "/events", label: "Events", icon: CalendarDays, for: all, also: "workshop fest budget on duty attendance report permission" },
   ] },
   { name: "College", links: [
     { href: "/templates", label: "Templates", icon: LayoutTemplate, for: canMakeTemplates, also: "wording formats" }, // Everyone else picks from the same ones under New document.

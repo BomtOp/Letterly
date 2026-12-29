@@ -2,9 +2,12 @@ import "server-only";
 import OpenAI from "openai";
 import { z } from "zod";
 import { Problem } from "./action";
+import { aiReady, second } from "./helpers";
+import { watching } from "./live";
+import { soFar } from "./so-far";
 import { db } from "./supabase/server";
 
-export const aiReady = () => !!(process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY);
+export { aiReady };
 const LIMIT = Number(process.env.AI_DAILY_LIMIT) || 60;
 /** Google's free plan counts each model on its own, so when one has had enough for today the next takes over. */
 const GEMINI = process.env.GEMINI_MODEL?.split(",").map((m) => m.trim()).filter(Boolean) ?? ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash"];
@@ -40,16 +43,33 @@ async function askGemini<T>({ name, shape, rules, input, images = [], long, agai
   const start = Date.now(), stop = new AbortController(), patience = again ? PATIENCE / 2 : PATIENCE; // Someone has already waited once before a second try.
   const bell = setTimeout(() => stop.abort(), LONGEST); // Better to hear that it's busy than to wait on.
   const client = new OpenAI({ apiKey: process.env.GEMINI_API_KEY, baseURL: GEMINI_URL, timeout: long ? 50_000 : 25_000, maxRetries: 0 });
+  const watch = long ? watching() : undefined;
+  let shown: string | null = null; // Two models may be writing. The reader follows whichever started first.
   const content = images.length ? [{ type: "text" as const, text: input }, ...images.map((url) => ({ type: "image_url" as const, image_url: { url } }))] : input;
+  /** Reads an answer as it is written, and passes on what there is. */
+  const follow = async (model: string, asked: OpenAI.ChatCompletionCreateParamsNonStreaming, signal: AbortSignal) => {
+    let text = "", why: string | null = null, last = 0;
+    try {
+      for await (const part of await client.chat.completions.create({ ...asked, stream: true }, { signal })) {
+        const c = part.choices[0];
+        text += c?.delta?.content ?? ""; why = c?.finish_reason ?? why;
+        if (text && (shown ??= model) === model && Date.now() - last > 120) { last = Date.now(); watch!.show(soFar(text, watch!.read)); }
+      }
+      if (signal.aborted) throw new Error("stopped before the end");
+    } catch (e) { if (shown === model) shown = null; throw e; }
+    return { text, why };
+  };
   const one = async (model: string): Promise<T> => {
     // Some models refuse a schema they can't follow to the letter. They are asked again with it spelled out.
     for (const strict of [true, false]) {
       try {
-        const r = await client.chat.completions.create({
+        const asked: OpenAI.ChatCompletionCreateParamsNonStreaming = {
           model, max_tokens: long ? 24_000 : 8000, messages: [{ role: "system", content: strict ? rules : `${rules}\n\nAnswer with JSON only, in exactly this shape:\n${JSON.stringify(shape)}` }, { role: "user", content }],
           response_format: strict ? { type: "json_schema", json_schema: { name, strict: true, schema: shape } } : { type: "json_object" },
-        }, { signal: stop.signal });
-        const text = r.choices[0]?.finish_reason === "length" ? "" : r.choices[0]?.message.content;
+        };
+        const got = watch ? await follow(model, asked, AbortSignal.any([stop.signal, AbortSignal.timeout(50_000)]))
+          : await client.chat.completions.create(asked, { signal: stop.signal }).then((r) => ({ text: r.choices[0]?.message.content, why: r.choices[0]?.finish_reason }));
+        const text = got.why === "length" ? "" : got.text;
         if (!text) throw new Error("an empty or unfinished answer");
         return read(text); // An answer in the wrong shape is a failed one, and the next model is asked.
       } catch (e) {
@@ -59,11 +79,15 @@ async function askGemini<T>({ name, shape, rules, input, images = [], long, agai
     }
     throw new Error("unreachable");
   };
-  /** One model after another, and once more round those that were only busy. */
-  const inTurn = async (models: string[]): Promise<T> => {
+  const other = images.length ? null : second(); // Pictures only ever go to Google.
+  /** One model after another, and once more round those that were only busy. Before that round, the second service if there is one. */
+  const inTurn = async (models: string[], spare = false): Promise<T> => {
     let last: unknown, busy: string[] = [];
     for (const round of [1, 2]) {
       const list = round === 1 ? models : busy;
+      if (round === 2 && spare && other && !stop.signal.aborted) {
+        try { return await askSecond(other, { name, shape, rules, input, long }, stop.signal).then(read); } catch (e) { console.warn("ai:", name, other.name, e instanceof Error ? e.message.slice(0, 200) : e); }
+      }
       if (round === 2 && list.length) await wait(2000);
       busy = [];
       for (const model of list) {
@@ -74,13 +98,13 @@ async function askGemini<T>({ name, shape, rules, input, images = [], long, agai
     throw last;
   };
   try {
-    if (!long) return await inTurn(GEMINI);
+    if (!long) return await inTurn(GEMINI, true);
     // A strong model writes the page. If it isn't done in a few seconds a quick one starts a spare, used when the strong one fails or keeps the writer waiting.
     let settled = false;
     const best = inTurn(WRITERS).then((page) => ({ page }), (error: unknown) => ({ error })).finally(() => { settled = true; });
     const early = await Promise.race([best, wait(again ? 0 : Math.min(6000, patience)).then(() => null)]);
     if (early && ("page" in early || keyIsBad(early.error))) { if ("page" in early) return early.page; throw early.error; }
-    const spare = inTurn(GEMINI).then((page) => ({ page }), (error: unknown) => ({ error }));
+    const spare = inTurn(GEMINI, true).then((page) => ({ page }), (error: unknown) => ({ error }));
     const first = await Promise.race([best, spare]);
     if (settled && "page" in first) return first.page;
     const strong = await Promise.race([best, wait(Math.max(0, patience - (Date.now() - start))).then(() => null)]);
@@ -91,6 +115,20 @@ async function askGemini<T>({ name, shape, rules, input, images = [], long, agai
     if ("page" in late) return late.page;
     throw quick.error;
   } finally { clearTimeout(bell); stop.abort(); }
+}
+/** Speaks the same language as Google's service. Its free plan counts the room asked for against each minute, so it is asked for less. */
+async function askSecond(to: NonNullable<ReturnType<typeof second>>, { name, shape, rules, input, long }: Question, signal: AbortSignal): Promise<string> {
+  const client = new OpenAI({ apiKey: to.key, baseURL: to.url, timeout: 40_000, maxRetries: 0 });
+  let last: unknown = new Error("no model");
+  for (const model of to.models) {
+    try {
+      const r = await client.chat.completions.create({ model, max_completion_tokens: long ? 6000 : 3000, messages: [{ role: "system", content: rules }, { role: "user", content: input }], response_format: { type: "json_schema", json_schema: { name, strict: true, schema: shape } } }, { signal });
+      const text = r.choices[0]?.message.content;
+      if (text && r.choices[0].finish_reason !== "length") return text;
+      last = new Error("an empty or unfinished answer");
+    } catch (e) { last = e; if (keyIsBad(e)) break; }
+  }
+  throw last;
 }
 async function askOpenAI({ name, shape, rules, input, images = [], long }: Question): Promise<string> {
   const payload = images.length

@@ -3,7 +3,9 @@ import { cache } from "react";
 import type { Database } from "./database.types";
 import { cleanContent } from "@/engine/clean";
 import { readCopies } from "@/engine/copies";
+import { resolveField } from "@/engine/fields";
 import { mergeLayout, placeMarks } from "@/engine/layout";
+import { plainText } from "@/engine/markup";
 import type { Context, DocumentData, TemplateField, Values } from "@/engine/types";
 import { adminDb, db } from "./supabase/server";
 import { day } from "./utils";
@@ -16,6 +18,12 @@ export function toData(row: DocumentRow, files: DocumentData["files"] = {}, sign
     title: row.title, content: cleanContent(row.content), fields: row.fields as unknown as TemplateField[], values: row.field_values as Values, copies: readCopies(row.copies),
     layout: mergeLayout(row.layout), context: row.context as Context, date: row.doc_date, ref: row.ref_no, files, signed,
   };
+}
+
+/** The words a search looks through. Everyone who got a copy can be found. */
+export function searchText(row: DocumentRow): string {
+  const d = toData(row), names = d.copies?.rows.slice(1).map((r) => r.join(" ")).join(" ") ?? "";
+  return `${plainText(d.content, (k) => resolveField(k, d).text)} ${names}`.trim().slice(0, 40000);
 }
 
 export const getDocument = cache(async (id: string) => {

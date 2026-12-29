@@ -8,21 +8,37 @@ import { Attach, Attached, pack, useFiles } from "../files";
 import { Spoken, VoiceButton } from "../voice";
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/field";
+import { Written } from "../written";
 import { plain } from "@/engine/clean";
 import type { DocContent, TemplateField, Values } from "@/engine/types";
-import { talkOver } from "@/lib/actions/ai";
+import { diffWords } from "@/engine/diff";
+import { toMarkup } from "@/engine/markup";
+import { watch } from "@/lib/watch";
 import { cn } from "@/lib/utils";
 
 export type Who = { recipient_id: string | null; recipient_to: string };
 type Change = { content: DocContent | null; values: Values; to?: Who };
-type Said = { n: number; mine: boolean; text: string; files?: string[]; missing?: string[]; check?: string[]; filled?: string[]; /** A page that is waiting, because the writer kept typing. */ next?: Change; /** How things were before. */ back?: Change; undone?: boolean };
+type Said = { n: number; mine: boolean; text: string; files?: string[]; missing?: string[]; check?: string[]; filled?: string[]; /** A page that is waiting, because the writer kept typing. */ next?: Change; /** How things were before. */ back?: Change; undone?: boolean; /** The page before and after, for showing what changed. */ page?: [string, string] };
 const STARTS = ["Write the whole letter for me", "Put the details in a table", "Make it shorter and more formal"];
 const WITH = ["Write the whole document from this", "Put what's in it in a table", "Add a summary of it to the letter"];
+
+/** What was put in and taken out, word by word, so nobody has to find it by reading the whole page again. */
+function Changes({ page: [before, after], name }: { page: [string, string]; name: (key: string) => string }) {
+  const [open, setOpen] = useState(false);
+  const tidy = (s: string) => s.replace(/\{\{([\w.]+)\}\}/g, (_, k: string) => `[${name(k)}]`).replace(/\*\*/g, "");
+  return (
+    <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className="mt-2 rounded-[11px] border-2 border-line px-2.5 py-1.5">
+      <summary className="rounded-md text-[13px] font-bold">See what changed</summary>
+      {open && <p className="mt-2 max-h-72 overflow-y-auto whitespace-pre-wrap break-words text-[13px] leading-relaxed">{diffWords(tidy(before), tidy(after)).map((p, i) => p.kind === "same" ? <span key={i}>{p.text.length > 180 ? `${p.text.slice(0, 80)} … ${p.text.slice(-80)}` : p.text}</span>
+        : p.kind === "add" ? <ins key={i} className="rounded-[3px] bg-field-ready font-semibold decoration-2 underline-offset-2"><span className="sr-only">Added: </span>{p.text}</ins> : <del key={i} className="text-mute decoration-2"><span className="sr-only">Taken out: </span>{p.text}</del>)}</p>}
+    </details>
+  );
+}
 
 /** A conversation about the open document. Each answer can rewrite the page, and each can be taken back. */
 export function Talk({ id, editor, fields, values, onValues, to, onTo, onSee }: { id: string; editor: Editor | null; fields: TemplateField[]; values: Values; onValues: (v: Values) => void; /** Who it is addressed to. */ to: Who; onTo: (to: Who) => void; onSee: () => void }) {
   const [wish, setWish] = useState(""), [said, setSaid] = useState<Said[]>([]);
-  const files = useFiles(), { busy, run } = useAsk();
+  const files = useFiles(), { busy, run, written, setWritten } = useAsk();
   const box = useRef<HTMLTextAreaElement>(null), end = useRef<HTMLDivElement>(null), count = useRef(0), held = useRef(values), sent = useRef(to);
   useEffect(() => { held.current = values; sent.current = to; });
   useEffect(() => { if (said.length) end.current?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }, [said.length, busy]);
@@ -41,12 +57,12 @@ export function Talk({ id, editor, fields, values, onValues, to, onTo, onSee }: 
     const before = said.slice(-10).map((s) => ({ mine: s.mine, text: s.text.slice(0, 4000) }));
     setSaid((l) => [...l, mine]); setWish("");
     let got = false;
-    void run("talk", async () => talkOver(await pack({ id, wish: t, content: plain(editor.getJSON()), values: held.current, before }, files.list)), (d) => {
+    void run("talk", async () => watch("talk", await pack({ id, wish: t, content: plain(editor.getJSON()), values: held.current, before }, files.list), setWritten), (d) => {
       got = true;
       const next: Change = { content: d.content, values: d.values, ...(d.to && d.to !== sent.current.recipient_to ? { to: { recipient_id: null, recipient_to: d.to } } : {}) }, any = !!d.content || next.to !== undefined || Object.keys(d.values).length > 0, free = !d.content || editor.state.doc.eq(was);
       const filled = Object.keys(d.values).filter((k) => d.values[k] !== held.current[k]).map((k) => fields.find((f) => f.key === k)?.label ?? k).concat(next.to ? "To" : []);
       const n = ++count.current, put: Partial<Said> = any ? (free ? { back: apply(next) } : { next }) : {};
-      setSaid((l) => [...l, { n, mine: false, text: d.reply || "Done.", missing: d.missing, check: d.check, filled, ...put }]);
+      setSaid((l) => [...l, { n, mine: false, page: d.content && free ? [toMarkup(plain(was.toJSON())), toMarkup(d.content)] : undefined, text: d.reply || "Done.", missing: d.missing, check: d.check, filled, ...put }]);
       tellLearned(d.learned);
     }).then(() => { if (!got) { setSaid((l) => l.filter((s) => s !== mine)); setWish((w) => w || t); } });
   };
@@ -64,9 +80,11 @@ export function Talk({ id, editor, fields, values, onValues, to, onTo, onSee }: 
           {!!s.check?.length && <div className="mt-2"><Checks notes={s.check} /></div>}
           {!!s.missing?.length && <><p className="mt-1.5 text-[13px] font-bold">Still needed</p><ul className="grid list-disc gap-0.5 pl-4 text-[13px]">{s.missing.map((m) => <li key={m}>{m}</li>)}</ul></>}
           {s.next && <><p className="mt-1.5 text-[13px] font-semibold">You changed the page while it was writing, so nothing was replaced.</p><Button size="sm" variant="solid" className="mt-2" onClick={() => { const back = apply(s.next!); patch(s.n, { back, next: undefined }); }}>Use its version</Button></>}
+          {s.page && !s.undone && <Changes page={s.page} name={(k) => fields.find((f) => f.key === k)?.label ?? k} />}
           {s.undone ? <p className="mt-1.5 text-[13px] text-mute">Taken back</p> : s === last && !on && <div className="mt-2 flex flex-wrap gap-2"><Button size="sm" onClick={() => undo(s)}><Undo2 aria-hidden />Take it back</Button><Button size="sm" className="lg:hidden" onClick={onSee}><Eye aria-hidden />See the page</Button></div>}
         </li>))}</ol>}
       <p role="status" className={on ? "flex items-center gap-2 text-sm font-semibold" : "sr-only"}>{on && <><Sparkles aria-hidden className="size-4 motion-safe:animate-pulse" />{files.list.length ? "Reading your files and writing. This can take half a minute." : "Working on it. A whole letter can take half a minute."}</>}</p>
+      <Written text={written} />
       <div ref={end} />
       <form className="grid gap-2.5" onSubmit={(e) => { e.preventDefault(); go(); }}>
         <Attached files={files} disabled={on} />

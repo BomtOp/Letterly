@@ -17,6 +17,7 @@ import { FieldInput, fieldsDone, PersonPicker } from "./fields-panel";
 import { LayoutPanel, Section } from "./layout-panel";
 import { WritePanel } from "./write-panel";
 import { Describe, LeftOver } from "../ai";
+import { PICTURES } from "@/lib/heic";
 import { writeAnswer } from "@/lib/actions/ai";
 import { HistoryPanel, type Version } from "./history-panel";
 import { ThemeButton } from "../theme";
@@ -43,13 +44,13 @@ import { isMember, isOffice } from "@/lib/words";
 
 type Props = {
   id: string; /** When it was last saved. */ savedAt: string; initial: DocumentData; signature?: string; links: Record<string, string>; college: College; people: Person[]; photos: Record<string, string>; me: Profile; ai: boolean; needsRecipient: boolean; canDelete: boolean;
-  start: { recipient_id: string | null; recipient_to: string; club_id: string | null; club2_id: string | null; department_id: string | null; letterhead_id: string | null }; versions: Version[]; signs: { list: SignedCopy[]; canAdd: boolean }; changes?: { who: string; text: string }; unstaffed?: string | null;
+  start: { recipient_id: string | null; recipient_to: string; club_id: string | null; club2_id: string | null; department_id: string | null; letterhead_id: string | null }; versions: Version[]; signs: { list: SignedCopy[]; canAdd: boolean }; changes?: { who: string; text: string }; /** The event this paper is written from. */ event?: { id: string; name: string }; unstaffed?: string | null;
 };
 type Patch = Omit<Parameters<typeof saveDocument>[0], "id">;
 const TABS = [{ id: "fill", label: "Fill in", icon: TextCursorInput }, { id: "page", label: "Page", icon: FileText }, { id: "write", label: "AI help", icon: Sparkles }, { id: "layout", label: "Layout", icon: PanelsTopLeft }, { id: "history", label: "History", icon: History }] as const;
 type Tab = (typeof TABS)[number]["id"];
 
-export function DocumentEditor({ id, savedAt, initial, signature, links: firstLinks, college, people, photos, me, ai, needsRecipient, canDelete, start, versions, signs, changes, unstaffed }: Props) {
+export function DocumentEditor({ id, savedAt, initial, signature, links: firstLinks, college, people, photos, me, ai, needsRecipient, canDelete, start, versions, signs, changes, event, unstaffed }: Props) {
   const router = useRouter();
   const [title, setTitle] = useState(initial.title);
   const [content, setContent] = useState<DocContent>(initial.content);
@@ -304,7 +305,8 @@ export function DocumentEditor({ id, savedAt, initial, signature, links: firstLi
               return <button key={t.id} role="tab" aria-selected={on} onClick={() => setTab(t.id)} className={cn("h-8.5 flex-1 rounded-[9px] px-2 text-sm font-semibold text-mute hover:text-ink", on && "bg-sand text-ink shadow-[inset_0_0_0_2px_var(--ink)] hover:bg-sand")}>{t.label}</button>;
             })}
           </div>
-          <div className="relative min-h-0 flex-1 overflow-y-auto">
+          <div className="bigger relative min-h-0 flex-1 overflow-y-auto">
+            {event && <p className="m-4 mb-0 rounded-[14px] border-2 border-ink bg-field-say px-3.5 py-2.5 text-sm">Written from <Link href={`/events/${event.id}`} className="font-bold underline underline-offset-4 [overflow-wrap:anywhere]">{event.name}</Link>. Change its date, venue or budget there and every paper follows.</p>}
             {changes && <div className="m-4 mb-0 flex gap-3 rounded-[16px] border-2 border-ink bg-sand-soft p-4"><TriangleAlert className="mt-0.5 size-5 shrink-0" /><p className="text-sm"><b className="block">{changes.who} asked for changes</b>{changes.text}</p></div>}
             <div hidden={tab !== "fill" && tab !== "page"}>
               <div className="grid gap-4.5 p-5">
@@ -327,7 +329,7 @@ export function DocumentEditor({ id, savedAt, initial, signature, links: firstLi
                   <p className="text-sm font-bold">Photographs{photoCount > 0 && <span className="font-medium text-mute">, {photoCount} on the page</span>}</p>
                   <p className="mb-3 mt-0.5 text-sm text-mute">{photoCount ? "Drag one anywhere on any page, and drag its corners to any size. The bar above it lays them all out neatly again." : "They go on their own pages at the end."}</p>
                   <Button size="sm" onClick={() => pictures.current?.click()}><ImagePlus />{photoCount ? "Add more" : "Add photographs"}</Button>
-                  <input ref={pictures} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={(e) => { void addPhotos([...(e.target.files ?? [])], true); e.target.value = ""; }} />
+                  <input ref={pictures} type="file" accept={PICTURES} multiple hidden onChange={(e) => { void addPhotos([...(e.target.files ?? [])], true); e.target.value = ""; }} />
                 </div>}
                 <Field label="Date on the letter">{(p) => <Input {...p} data-field="date" type="date" value={date} onChange={(e) => { if (!e.target.value) return; setDate(e.target.value); change({ date: e.target.value }); }} />}</Field>
                 {!named.includes("club") && clubField}

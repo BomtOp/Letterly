@@ -5,6 +5,7 @@ import { FileCheck2, ImageUp, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { PICTURES } from "@/lib/heic";
 import { addSignedCopy, removeSignedCopy } from "@/lib/actions/documents";
 import { shrink } from "@/lib/shrink";
 import { day } from "@/lib/utils";
@@ -41,7 +42,7 @@ export function SignedCopies({ id, list, canAdd }: { id: string; list: SignedCop
       {canAdd && <>
         {!list.length && <p className="text-sm text-mute">Signed on paper? Add a scan or a photo and it stays with this letter.</p>}
         <Button size="sm" busy={busy} className="justify-self-start" onClick={() => input.current?.click()}>{!busy && <ImageUp />}Add the signed copy</Button>
-        <input ref={input} type="file" accept="application/pdf,image/png,image/jpeg,image/webp" multiple hidden onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ""; if (f.length) void add(f); }} />
+        <input ref={input} type="file" accept={`application/pdf,${PICTURES}`} multiple hidden onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ""; if (f.length) void add(f); }} />
       </>}
       <Dialog open={!!drop} onOpenChange={(o) => !o && setDrop(null)} title="Remove this signed copy?" description="The scan is deleted for good. The letter stays."
         footer={<><Button onClick={() => setDrop(null)}>Keep it</Button><Button variant="danger" busy={busy} onClick={async () => { setBusy(true); const r = await removeSignedCopy({ id: drop!.id }); setBusy(false); setDrop(null); if (r.ok) router.refresh(); else toast.error(r.error); }}>Remove</Button></>} />

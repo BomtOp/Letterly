@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Mic, MicOff } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "./ui/button";
+import { cn } from "@/lib/utils";
 
 type SpeechRecognitionLike = {
   continuous: boolean;
@@ -28,7 +29,10 @@ export function Spoken() {
 }
 
 /** Dictation by the browser. Chrome sends the sound to Google to turn it into words, which `Spoken` says beside it. */
-export function VoiceButton({ onText, disabled }: { onText: (text: string) => void; disabled?: boolean }) {
+const TONGUES = [["en-IN", "English"], ["te-IN", "తెలుగు"], ["hi-IN", "हिन्दी"]] as const, TONGUE = "letterly-speech";
+export function VoiceButton({ onText, disabled, size = "sm" }: { onText: (text: string) => void; disabled?: boolean; size?: "sm" | "md" }) {
+  const [tongue, setTongue] = useState<string>("en-IN");
+  useEffect(() => { const t = setTimeout(() => { try { const kept = localStorage.getItem(TONGUE); if (TONGUES.some(([k]) => k === kept)) setTongue(kept!); } catch { /* English then. */ } }); return () => clearTimeout(t); }, []);
   const supported = useSyncExternalStore(() => () => {}, can, () => false);
   const [listening, setListening] = useState(false);
   const recRef = useRef<SpeechRecognitionLike | null>(null);
@@ -50,7 +54,7 @@ export function VoiceButton({ onText, disabled }: { onText: (text: string) => vo
     const rec = new Ctor();
     rec.continuous = true;
     rec.interimResults = false;
-    rec.lang = "en-IN";
+    rec.lang = tongue;
     rec.onresult = (e) => {
       let chunk = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -61,6 +65,8 @@ export function VoiceButton({ onText, disabled }: { onText: (text: string) => vo
     rec.onerror = (e) => {
       setListening(false);
       if (e.error === "not-allowed") toast.error("Allow microphone access in your browser to dictate.");
+      else if (e.error === "language-not-supported") toast.error("This browser can't listen in that language. Try English, or Chrome.");
+      else if (e.error === "network" || e.error === "service-not-allowed") toast.error("This browser's listening service isn't answering. Type it instead, or try Chrome.");
     };
     rec.onend = () => setListening(false);
     recRef.current = rec;
@@ -73,9 +79,10 @@ export function VoiceButton({ onText, disabled }: { onText: (text: string) => vo
   };
 
   return (
+    <span className="inline-flex items-center gap-1.5">
     <Button
       type="button"
-      size="sm"
+      size={size}
       variant={listening ? "lead" : "plain"}
       disabled={disabled}
       onClick={toggle}
@@ -85,5 +92,7 @@ export function VoiceButton({ onText, disabled }: { onText: (text: string) => vo
       {listening ? <MicOff aria-hidden className="motion-safe:animate-pulse" /> : <Mic aria-hidden />}
       <span className="max-sm:sr-only">{listening ? "Listening…" : "Speak"}</span>
     </Button>
+    <select aria-label="Language you speak" value={tongue} disabled={disabled || listening} onChange={(e) => { setTongue(e.target.value); try { localStorage.setItem(TONGUE, e.target.value); } catch { /* Kept for now only. */ } }} className={cn("rounded-[11px] border-2 border-ink bg-surface px-1.5 text-[13px] font-semibold text-ink disabled:opacity-45", size === "md" ? "h-10" : "h-8.5")}>{TONGUES.map(([k, l]) => <option key={k} value={k} lang={k}>{l}</option>)}</select>
+    </span>
   );
 }

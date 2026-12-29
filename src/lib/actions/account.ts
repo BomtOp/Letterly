@@ -16,7 +16,7 @@ const said = (code: string | undefined) => ({
   email_not_confirmed: "Open the link we sent to your email first. Look in spam if you can't find it.",
   over_request_rate_limit: "Too many tries. Wait a few minutes and try again.",
   weak_password: "That password is too easy to guess. Try a longer one.",
-  over_email_send_rate_limit: "Too many emails have gone out this hour. Try again later, or continue with Google.",
+  over_email_send_rate_limit: "An email went out a moment ago, or too many have gone out this hour. Look in your inbox and spam, or try again later.",
   email_address_invalid: "That email address can't be used. Check it and try again.",
   email_address_not_authorized: "We couldn't send your confirmation email. Continue with Google instead, or tell whoever runs letterly.",
   user_already_exists: "That email already has an account. Sign in instead.",
@@ -49,6 +49,17 @@ export async function signUp(input: { name: string; email: string; password: str
   if (data.session) redirect("/home");
   // The same answer whether or not the address already has an account, so nobody can find out who is here.
   return { ok: true, data: { email: p.data.email } };
+}
+/** Sends a link that lets somebody choose a new password. The answer is the same whether or not the address has an account. */
+export async function forgotPassword(input: { email: string }): Promise<Result<{ email: string }>> {
+  const p = email.safeParse(input.email);
+  if (!p.success) return { ok: false, error: p.error.issues[0].message };
+  if (!(await joining()).mail) return { ok: false, error: "Letterly can't send email just now. Ask whoever runs it for a new password." };
+  const back = await callback("/reset");
+  back.searchParams.set("from", "reset");
+  const { error } = await (await db()).auth.resetPasswordForEmail(p.data, { redirectTo: back.href });
+  if (error) { console.error("reset:", error.code, error.message); if (error.code !== "user_not_found") return { ok: false, error: said(error.code) }; }
+  return { ok: true, data: { email: p.data } };
 }
 /** Sends someone to Google. They come back to /auth/callback, signed in. */
 export async function continueWithGoogle(input: { next?: string }): Promise<Result> {
@@ -99,3 +110,6 @@ const opening = action(z.object({ open: z.boolean().optional(), email: z.boolean
   revalidatePath("/", "layout");
 });
 export async function setOpenSignup(input: { open?: boolean; email?: boolean }) { return opening(input); }
+
+const alerts = action(z.object({ on: z.boolean() }), async (p) => { check((await (await db()).rpc("set_mail_alerts", { p_on: p.on })).error); revalidatePath("/account"); });
+export async function setMailAlerts(input: { on: boolean }) { return alerts(input); }
