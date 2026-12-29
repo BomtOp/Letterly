@@ -27,4 +27,6 @@ export const isOffice = (r: Role) => r === "super_admin" || r === "management";
 export const isStaff = (r: Role) => isOffice(r) || r === "hod" || r === "faculty";
 /** Signed up from outside the college: their own letters only, no directory or approvals, and a smaller share of AI help. */
 export const isMember = (r: Role) => r === "member";
+/** Who may give certificates for an event: staff, and the head of the club holding it. The database checks the same. */
+export const mayCertify = (me: { role: Role; club_id: string | null }, club: string | null) => isStaff(me.role) || (me.role === "club_head" && !!club && club === me.club_id);
 export const canMakeTemplates = (r: Role) => isOffice(r) || r === "hod" || r === "club_head";

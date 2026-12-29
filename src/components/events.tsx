@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
-import { CalendarDays, Check, ChevronRight, FilePlus2, Plus, Sparkles, X } from "lucide-react";
+import { Award, CalendarDays, Check, ChevronRight, FilePlus2, Plus, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { Checks, Kept, leave, LeftOver, useAsk, Working } from "./ai";
 import { Attach, Attached, pack, useFiles } from "./files";
@@ -41,7 +41,7 @@ export function EventAsk() {
   );
 }
 
-const NONE: Facts = { name: "", starts_on: null, ends_on: null, start_time: "", end_time: "", venue: "", people: null, participants: "", speaker: "", speaker_post: "", purpose: "", about: "", needs: "", budget: [], students: [], club_id: null };
+const NONE: Facts = { name: "", starts_on: null, ends_on: null, start_time: "", end_time: "", venue: "", people: null, participants: "", speaker: "", speaker_post: "", purpose: "", about: "", needs: "", budget: [], students: [], club_id: null, attended: null, spent: null };
 export function NewEvent({ club, lead }: { club: string | null; lead: boolean }) {
   const [open, setOpen] = useState(false);
   return <><Button variant={lead ? "lead" : "plain"} onClick={() => setOpen(true)}><Plus aria-hidden />New event</Button><Dialog open={open} onOpenChange={setOpen} title="New event" description="Only the name is needed now. The rest can come later.">{open && <Quick club={club} />}</Dialog></>;
@@ -94,7 +94,7 @@ const num = (s: string) => Number(s.replace(/,/g, "")) || 0;
 const worked = (list: Row[]) => list.filter((r) => r.item.trim() || r.each.trim()).map((r) => ({ item: r.item.trim(), qty: r.qty.trim() ? num(r.qty) : 1, each: num(r.each) }));
 
 /** The facts of an event. Saving them brings every draft made from them into step. */
-export function EventForm({ id, start, papers, clubs, today, noReport }: { id: string; start: Facts; papers: PaperRow[]; clubs: { id: string; name: string }[]; today: string; noReport: boolean }) {
+export function EventForm({ id, start, papers, clubs, today, noReport, given }: { given: number | null; id: string; start: Facts; papers: PaperRow[]; clubs: { id: string; name: string }[]; today: string; noReport: boolean }) {
   const router = useRouter(), [f, setF] = useState(start), [costs, setCosts] = useState(() => rows(start)), [names, setNames] = useState(() => writeStudents(start.students));
   const [busy, setBusy] = useState(false), [moved, setMoved] = useState<Moved[] | null>(null), [going, setGoing] = useState(false), [asked, setAsked] = useState(false);
   const last = useRef<HTMLDivElement>(null);
@@ -162,11 +162,19 @@ export function EventForm({ id, start, papers, clubs, today, noReport }: { id: s
             <h2 className="mb-3 text-[25px]">Students on duty</h2>
             <Field label="One student to a line" hint={names.trim() ? `Letterly reads ${count} ${count === 1 ? "student" : "students"} here${count >= LIMITS.students ? ", which is as many as a list holds" : ""}.` : "Name, roll number, year and section. You can paste the rows from Excel."}>{(p) => <Textarea {...p} rows={6} value={names} onChange={(e) => setNames(e.target.value)} placeholder="Asha Rao, 22XX1A0501, III CSE A" />}</Field>
           </section>
+          <section className="panel grid gap-4 p-6">
+            <div><h2 className="text-[25px]">Afterwards</h2><p className="mt-1 text-sm text-mute">For the club&rsquo;s yearly record. Its head and the college office see these there, with the event&rsquo;s name, date, venue, speaker, expected headcount and budget total.</p></div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="People who came">{(p) => <Input {...p} type="number" inputMode="numeric" min={0} max={100000} step={1} value={f.attended ?? ""} onChange={(e) => set("attended", e.target.value ? Math.round(Number(e.target.value)) : null)} />}</Field>
+              <Field label="Spent in all, Rs." hint={now.budget.length ? `The budget was ${money(total(now.budget))}.` : undefined}>{(p) => <Input {...p} type="number" inputMode="decimal" min={0} max={1e9} step="0.01" value={f.spent ?? ""} onChange={(e) => set("spent", e.target.value ? Math.round(Number(e.target.value) * 100) / 100 : null)} />}</Field>
+            </div>
+          </section>
         </form>
         <aside className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:sticky lg:top-6" aria-label="Papers">
           <div className="grid gap-3"><h2 className="tape justify-self-start">Its papers</h2>
             {moved && <MovedList list={moved} />}
             <Papers event={id} list={papers} unsaved={async () => !dirty || save()} over={over} /></div>
+          {given !== null && <div className="panel grid gap-3 px-5 py-4"><div><h3 className="font-sans text-base font-bold tracking-normal">Certificates</h3><p className="mt-0.5 text-sm text-mute">{given ? `${given} made.` : "One for everybody who came, from a list of names."}</p></div><Button size="sm" className="justify-self-start" onClick={async () => { if (!dirty || (await save())) router.push(`/events/${id}/certificates`); }}><Award aria-hidden />{given ? "Open certificates" : "Make certificates"}</Button></div>}
           <div className="flex flex-wrap gap-2.5">
             {!papers.some((p) => p.paper === "report") && (over || noReport) && <Button size="sm" variant="ghost" onClick={() => void tried(setNoReport({ id, off: !noReport })).then((r) => (r.ok ? toast(noReport ? "Letterly will remind you about the report." : "No reminder for this one.") : toast.error(r.error)))}>{noReport ? "Remind me about the report" : "No report needed"}</Button>}
             <Button size="sm" variant="ghost" onClick={() => setAsked(true)}>Delete this event</Button>
@@ -174,7 +182,7 @@ export function EventForm({ id, start, papers, clubs, today, noReport }: { id: s
         </aside>
       </div>
       <div className={`sticky bottom-4 z-20 mt-6 flex items-center justify-between gap-4 rounded-[18px] border-[2.5px] border-ink bg-surface px-4 py-3 shadow-press max-lg:bottom-28 ${dirty || busy ? "" : "hidden"}`}><p role="status" className="text-sm font-semibold">{dirty ? "Not saved yet. Your drafts follow when you save." : ""}</p><Button type="submit" form="facts" variant="lead" busy={busy} disabled={!f.name.trim()}>Save</Button></div>
-      <Dialog open={asked} onOpenChange={setAsked} title="Delete this event?" description="Its facts, budget and student list go for good. The papers already written stay in your documents." footer={<><Button variant="ghost" onClick={() => setAsked(false)}>Keep it</Button><Button variant="danger" busy={going} onClick={async () => { setGoing(true); const r = await tried(deleteEvent({ id })); if (r.ok) { toast("Event deleted"); router.push("/events"); } else { toast.error(r.error); setGoing(false); } }}>Delete</Button></>} />
+      <Dialog open={asked} onOpenChange={setAsked} title="Delete this event?" description="Its facts, budget and student list go for good. The papers already written stay in your documents. Certificates already given keep checking out, but you can no longer print them or take them back." footer={<><Button variant="ghost" onClick={() => setAsked(false)}>Keep it</Button><Button variant="danger" busy={going} onClick={async () => { setGoing(true); const r = await tried(deleteEvent({ id })); if (r.ok) { toast("Event deleted"); router.push("/events"); } else { toast.error(r.error); setGoing(false); } }}>Delete</Button></>} />
     </>
   );
 }

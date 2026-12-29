@@ -8,7 +8,7 @@ import { today } from "./utils";
 export type EventRow = Database["public"]["Tables"]["events"]["Row"];
 export const facts = (e: EventRow): Facts => ({
   name: e.name, starts_on: e.starts_on, ends_on: e.ends_on, start_time: e.start_time, end_time: e.end_time, venue: e.venue, people: e.people, participants: e.participants,
-  speaker: e.speaker, speaker_post: e.speaker_post, purpose: e.purpose, about: e.about, needs: e.needs, budget: e.budget as unknown as Cost[], students: e.students as unknown as Student[], club_id: e.club_id,
+  speaker: e.speaker, speaker_post: e.speaker_post, purpose: e.purpose, about: e.about, needs: e.needs, budget: e.budget as unknown as Cost[], students: e.students as unknown as Student[], club_id: e.club_id, attended: e.attended, spent: e.spent,
 });
 /** Events that are over and still have no finished report, the latest first. */
 export async function reportsDue(me: string) {

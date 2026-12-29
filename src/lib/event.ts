@@ -8,6 +8,8 @@ export type Student = { name: string; roll: string; section: string };
 export type Facts = {
   name: string; starts_on: string | null; ends_on: string | null; start_time: string; end_time: string; venue: string; people: number | null;
   participants: string; speaker: string; speaker_post: string; purpose: string; about: string; needs: string; budget: Cost[]; students: Student[]; club_id: string | null;
+  /** What it came to, once it is over. */
+  attended: number | null; spent: number | null;
 };
 export const PAPERS = ["letter", "duty", "budget", "report"] as const;
 export type EventPaper = (typeof PAPERS)[number];
@@ -54,7 +56,7 @@ export const differs = (paper: EventPaper, a: Facts, b: Facts) => { const x = an
 
 const ROLL = /^(?=.*\d)[A-Za-z0-9/-]{5,}$/;
 /** Students from a pasted list: a table from Excel, or one to a line as name, roll number, year and section, in any order. */
-export function readStudents(src: string): Student[] {
+export function readStudents(src: string, most: number = LIMITS.students): Student[] {
   const rows = readTable(src), head = rows.length > 1 && (hasHeadings(rows) || rows[0].some((c) => /^(student )?name\b/i.test(c))) ? rows[0].map((h) => h.toLowerCase()) : null;
   const at = (like: RegExp) => head?.findIndex((h) => like.test(h)) ?? -1, name = at(/name/), roll = at(/roll|reg|hall|id\b/), section = at(/section|year|branch|class|dep/);
   return (head ? rows.slice(1) : rows).map((r) => {
@@ -63,7 +65,7 @@ export function readStudents(src: string): Student[] {
     const cells = (r.length > 1 && /^\d{1,3}[.)]?$/.test(r[0]) ? r.slice(1) : r).map((c) => c.replace(/^(?:[-•*]|\d{1,3}[.)])\s+/, "").trim()).filter(Boolean);
     const id = cells.findIndex((c, i) => i > 0 && ROLL.test(c)), rest = cells.filter((_, i) => i !== id);
     return { name: rest[0] ?? "", roll: id > 0 ? cells[id] : "", section: rest.slice(1).join(", ") };
-  }).filter((s) => s.name).map((s) => ({ name: s.name.slice(0, 120), roll: s.roll.slice(0, 40), section: s.section.slice(0, 60) })).slice(0, LIMITS.students);
+  }).filter((s) => s.name).map((s) => ({ name: s.name.slice(0, 120), roll: s.roll.slice(0, 40), section: s.section.slice(0, 60) })).slice(0, most);
 }
 export const writeStudents = (list: Student[]) => list.map((s) => [s.name, s.roll, s.section].join(", ").replace(/(, )+$/, "")).join("\n");
 

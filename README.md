@@ -45,6 +45,8 @@ None of this is in the code. Names, logos and signatures live only in your datab
 ## Easy to miss
 
 - **One for each person.** In a certificate, or any template with blanks, choose "Make one for each person" and paste names from Excel. The PDF holds a copy for every row, up to 100. The list is approved with the document.
+- **Certificates for an event.** Open an event and choose "Make certificates". Use letterly's design, or add your own as a PDF or picture and drag the name to its place, then paste the names or add an Excel file. Each certificate has a code that anyone can check at `/certificate`. Staff can give them, and a club's head can for that club's events.
+- **Yearly record.** Under an event's Afterwards, note who came and what was spent. Events, "Yearly record" puts a club's whole year in one PDF.
 - **Student lists.** Rows pasted from a spreadsheet into a letter or a long answer become a table.
 - **Signed on paper.** Add a scan or photo under History. It stays with the letter, and Documents can show only the signed ones.
 - **Share.** On devices that can share files, "Share the PDF" sends it to WhatsApp, Mail and the like.

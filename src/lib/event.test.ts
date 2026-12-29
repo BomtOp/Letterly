@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { answers, costTable, differs, follow, readStudents, reportDue, studentTable, total, writeStudents, type Facts } from "./event";
 import { parseMarkup } from "@/engine/markup";
 
-const day: Facts = { name: "Web Workshop", starts_on: "2027-04-28", ends_on: "2027-04-30", start_time: "10:00", end_time: "16:00", venue: "Seminar Hall 2", people: 80, participants: "Second year students", speaker: "", speaker_post: "", purpose: "", about: "A workshop.", needs: "", budget: [{ item: "Lunch", qty: 80, each: 90 }, { item: "Prints", qty: 3, each: 33.35 }], students: [{ name: "Asha", roll: "AB1234", section: "" }], club_id: null };
+const day: Facts = { name: "Web Workshop", starts_on: "2027-04-28", ends_on: "2027-04-30", start_time: "10:00", end_time: "16:00", venue: "Seminar Hall 2", people: 80, participants: "Second year students", speaker: "", speaker_post: "", purpose: "", about: "A workshop.", needs: "", budget: [{ item: "Lunch", qty: 80, each: 90 }, { item: "Prints", qty: 3, each: 33.35 }], students: [{ name: "Asha", roll: "AB1234", section: "" }], club_id: null, attended: null, spent: null };
 
 describe("an event's papers", () => {
   it("writes its days, hours and sums", () => {

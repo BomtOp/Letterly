@@ -26,6 +26,7 @@ const day = z.iso.date("Choose a date.").nullable(), time = z.string().regex(/^(
 const event = z.object({
   name: line(160).min(1, "Give the event a name."), starts_on: day, ends_on: day, start_time: time, end_time: time, venue: line(200), people: z.number().int().min(1).max(100000).nullable(),
   participants: line(300), speaker: line(200), speaker_post: line(300), purpose: line(400), about: line(6000), needs: line(4000), club_id: z.uuid().nullable(),
+  attended: z.number().int().min(0).max(100000).nullable(), spent: z.number().min(0).max(1e9).nullable(),
   budget: z.array(z.object({ item: line(200).min(1, "Name each cost, or take its row away."), qty: z.number().min(0).max(1e6), each: z.number().min(0).max(1e8) })).max(LIMITS.costs, `A budget holds ${LIMITS.costs} rows.`),
   students: z.array(z.object({ name: line(120).min(1), roll: line(40), section: line(60) })).max(LIMITS.students, `The list holds ${LIMITS.students} students.`),
 }).refine((e) => !e.ends_on || (e.starts_on && e.ends_on >= e.starts_on), "The last day comes before the first.");
@@ -126,7 +127,7 @@ const plan = action(z.instanceof(FormData), async (form, me) => {
   const told = `${p.description}\n${files.text}`, source = [told, w.tell(w.about)].join("\n"), read = (x: string, max: number) => checkPage(text(x, max), { source, said: told, today: today(), keys: [], pictures: images.length > 0 }), about = read(got.about, 6000), needs = read(got.needs, 4000);
   const f: Facts = {
     name: titled(text(got.name, 160)) || "New event", starts_on: first, ends_on: first && last && last > first ? last : null, start_time: hour(got.start_time), end_time: hour(got.end_time), venue: text(got.venue, 200), people: people && people >= 1 && people <= 100000 ? Math.round(people) : null,
-    participants: text(got.participants, 300), speaker: text(got.speaker, 200), speaker_post: text(got.speaker_post, 300), purpose: text(got.purpose, 400), about: about.markup.trim(), needs: needs.markup.trim(), club_id: (club && clubs?.find((c) => c.name.toLowerCase() === club)?.id) || me.club_id,
+    participants: text(got.participants, 300), speaker: text(got.speaker, 200), speaker_post: text(got.speaker_post, 300), purpose: text(got.purpose, 400), about: about.markup.trim(), needs: needs.markup.trim(), club_id: (club && clubs?.find((c) => c.name.toLowerCase() === club)?.id) || me.club_id, attended: null, spent: null,
     budget: got.budget.map((b) => ({ item: text(b.item, 200), qty: number(b.qty) ?? 1, each: number(b.each) ?? 0 })).filter((b) => b.item && !/^(grand |sub ?-?)?total\b/i.test(b.item) && b.qty <= 1e6 && b.each <= 1e8).slice(0, LIMITS.costs),
     students: got.students.map((x) => ({ name: text(x.name, 120), roll: text(x.roll, 40), section: text(x.section, 60) })).filter((x) => x.name).slice(0, LIMITS.students),
   };
