@@ -11,7 +11,6 @@ import { Doodle } from "@/components/doodle";
 import { Lively } from "@/components/lively";
 import { TodaysThrows } from "@/components/play";
 import { Person } from "@/components/person";
-import { Squiggle } from "@/components/squiggle";
 import { StatusMark } from "@/components/status";
 import { aiReady } from "@/lib/ai";
 import { reportsDue } from "@/lib/events";
@@ -54,13 +53,12 @@ export default async function Home() {
 
   return (
     <>
-      <Lively role="group" aria-label="Today" className="panel halftone relative mb-6 min-h-56 overflow-hidden !bg-field-sand px-6 pb-8 pt-7 sm:px-9">
+      <Lively role="group" aria-label="Today" className="panel halftone relative mb-5 min-h-44 overflow-hidden !bg-field-sand px-6 py-5 sm:px-8">
         <p className="relative font-bold">{hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"}, {first}</p>
-        <h1 className="shout relative mt-2.5 max-w-[11ch] text-[clamp(2.6rem,6.4vw,4.4rem)] max-sm:max-w-[8ch]">{reviews?.length ? `${reviews.length} ${reviews.length === 1 ? "letter needs" : "letters need"} your yes` : count("rejected") ? "A letter needs changes" : "What are you writing today?"}</h1>
-        <Squiggle className="relative mt-4 w-24 text-trouble" />
-        <Person who={me.role === "student" ? "hod" : "student"} holding says="Need a hand?" className="!absolute bottom-3 right-56 w-31 max-lg:hidden" />
-        <Person who={me.role === "student" ? "student" : me.role === "hod" || me.role === "faculty" ? "hod" : me.role === "club_head" ? "club" : "principal"} wave says="Let's write!" late={90} className="!absolute bottom-3 right-4 w-31 sm:right-14 sm:w-37" />
-        <Doodle of="plane" depth={26} late={160} className="right-[25rem] top-6 w-15 max-xl:hidden" /><Doodle of="spark" depth={12} late={260} className="right-5 top-5 w-11 max-sm:hidden" /><Doodle of="pen" depth={18} late={340} className="bottom-6 right-[27rem] w-14 max-xl:hidden" />
+        <h1 className="shout relative mt-2 max-w-[15ch] text-[clamp(2.1rem,4.4vw,3.2rem)] max-sm:max-w-[12ch]">{reviews?.length ? `${reviews.length} ${reviews.length === 1 ? "letter needs" : "letters need"} your yes` : count("rejected") ? "A letter needs changes" : "What are you writing today?"}</h1>
+        <Person who={me.role === "student" ? "hod" : "student"} holding says="Need a hand?" className="!absolute bottom-3 right-40 w-18 max-lg:hidden" />
+        <Person who={me.role === "student" ? "student" : me.role === "hod" || me.role === "faculty" ? "hod" : me.role === "club_head" ? "club" : "principal"} wave says="Let's write!" late={90} className="!absolute bottom-3 right-4 w-20 sm:right-12" />
+        <Doodle of="plane" depth={26} late={160} className="right-[19rem] top-5 w-13 max-xl:hidden" /><Doodle of="spark" depth={12} late={260} className="right-5 top-5 w-11 max-sm:hidden" /><Doodle of="pen" depth={18} late={340} className="bottom-5 right-[21rem] w-11 max-xl:hidden" />
       </Lively>
 
       {aiReady() && <div className="mb-11"><AskBox as={signature(me, { department: c.departments.find((d) => d.id === me.department_id)?.name, club: c.clubs.find((x) => x.id === me.club_id)?.name })} lacks={lacking(me)} /></div>}
