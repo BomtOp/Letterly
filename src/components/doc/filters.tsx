@@ -8,7 +8,7 @@ import { Select } from "../ui/select";
 import { CATEGORIES } from "@/lib/words";
 
 type V = { q: string; status: string; category: string; club: string; department: string; whose: string; signed: string };
-export function DocumentFilters({ value, clubs, departments }: { value: V; clubs: { id: string; name: string }[]; departments: { id: string; name: string }[] }) {
+export function DocumentFilters({ value, clubs, departments, people }: { /** For a Super Admin, who can pick anyone. */ people: { id: string; name: string }[]; value: V; clubs: { id: string; name: string }[]; departments: { id: string; name: string }[] }) {
   const router = useRouter();
   const [busy, go] = useTransition();
   const [q, setQ] = useState(value.q);
@@ -25,7 +25,7 @@ export function DocumentFilters({ value, clubs, departments }: { value: V; clubs
           <Select aria-label="Kind" className="sm:w-42" value={value.category} none="Every kind" onChange={(category) => set({ category })} options={Object.entries(CATEGORIES).map(([value, label]) => ({ value, label }))} />
           {clubs.length > 0 && <Select aria-label="Club" className="sm:w-38" value={value.club} none="Every club" onChange={(club) => set({ club })} options={clubs.map((c) => ({ value: c.id, label: c.name }))} />}
           {departments.length > 1 && <Select aria-label="Department" className="sm:w-42" value={value.department} none="Every department" onChange={(department) => set({ department })} options={departments.map((c) => ({ value: c.id, label: c.name }))} />}
-          <Select aria-label="Written by" className="sm:w-32" value={value.whose} none="Everyone's" onChange={(whose) => set({ whose })} options={[{ value: "mine", label: "Mine" }]} />
+          <Select aria-label="Written by" className="sm:w-32" value={value.whose} none="Everyone's" onChange={(whose) => set({ whose })} options={[{ value: "mine", label: "Mine" }, ...people.map((p) => ({ value: p.id, label: p.name }))]} />
         </div>
       </div>
     </div>

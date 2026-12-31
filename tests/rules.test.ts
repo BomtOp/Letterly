@@ -283,6 +283,23 @@ describe.skipIf(!local)("who may do what", () => {
     ok(await as.hod.from("attendance").delete().eq("event_id", id).select("id")); expect(await count()).toBeNull();
     ok(await admin.from("events").delete().in("id", [id, theirs]).select("id"));
   });
+  it("lets a Super Admin read everyone's drafts once their writer has been told, and nobody else", async () => {
+    const mine = ok(await as.mate.from("documents").insert({ template_id: template, title: "Quiet", content: { type: "doc", content: [] } } as never).select("id").single())!.id;
+    const seen = async (who: string) => (await as[who].from("documents").select("id").eq("id", mine)).data?.length, row = async () => ok(await as.root.rpc("everyone"))!.find((p) => p.id === ids.mate)!;
+    expect(await seen("root")).toBe(0); expect(await row()).toMatchObject({ letters: 1, drafts: 1, hidden: 1 });
+    expect((await as.root.from("profiles").update({ told_at: new Date().toISOString() } as never).eq("id", ids.mate).select("id")).data ?? []).toEqual([]);
+    ok(await as.mate.rpc("told_about_admin")); ok(await as.mate.rpc("save_version", { p_document: mine }));
+    expect(await seen("root")).toBe(1); expect(await row()).toMatchObject({ letters: 1, drafts: 1, hidden: 0 });
+    expect((await as.root.from("document_versions").select("id").eq("document_id", mine)).data?.length).toBeGreaterThan(0);
+    for (const who of ["boss", "hod", "student", "wrong"]) { expect(await seen(who)).toBe(0); expect((await as[who].rpc("everyone")).error?.message).toContain("Only a Super Admin"); }
+    // To read, and no more.
+    expect(ok(await as.root.rpc("document_abilities", { p_document: mine }))).toMatchObject({ edit: false, review: false, override: false, issue: false, withdraw: false });
+    expect((await as.root.from("documents").update({ title: "Mine now" }).eq("id", mine).select("id")).data ?? []).toEqual([]); expect((await as.root.from("documents").delete().eq("id", mine).select("id")).data ?? []).toEqual([]);
+    expect((await as.root.rpc("submit_document", { p_document: mine })).error).not.toBeNull(); expect((await as.root.from("proof_links").insert({ document_id: mine } as never)).error).not.toBeNull();
+    expect((await admin.from("documents").select("title").eq("id", mine).single()).data).toEqual({ title: "Quiet" });
+    const out = createClient<Database>(url, pub); expect((await out.rpc("everyone")).error).not.toBeNull(); expect((await out.rpc("told_about_admin")).error).not.toBeNull();
+    ok(await admin.from("documents").delete().eq("id", mine).select("id"));
+  });
   it("shows the calendar to the college, and not to people who joined by themselves", async () => {
     const id = ok(await as.hod.from("events").insert({ name: `K ${tag}`, starts_on: "2031-03-30", ends_on: "2031-04-02", venue: "Hall", about: "private" }).select("id").single())!.id;
     const seen = async (c: Db, from = "2031-04-01", to = "2031-04-30") => ((await c.rpc("calendar_between", { p_from: from, p_to: to })).data ?? []).filter((e) => e.id === id);

@@ -32,7 +32,7 @@ export default async function Page({ params }: Props) {
     fileLinks(files), s.from("document_versions").select("*").eq("document_id", id).order("version", { ascending: false }).limit(30),
     s.from("approvals").select("*").eq("document_id", id).eq("round", row.round).order("position"), s.from("document_events").select("*").eq("document_id", id).order("id", { ascending: false }).limit(60), getSignedCopies(id),
   ]);
-  const data = toData(row, files), signs = { list: signedCopies, canAdd: row.owner_id === me.id || isOffice(me.role) };
+  const data = toData(row, files), signs = { list: signedCopies, canAdd: row.owner_id === me.id || (isOffice(me.role) && row.status !== "draft") };
   const versions: Version[] = (vs ?? []).map((v) => {
     const x = v.snapshot as Record<string, unknown>;
     return { version: v.version, label: v.label, by: v.created_by_name, at: v.created_at, data: { ...data, copies: null, title: String(x.title), content: cleanContent(x.content), values: x.field_values as Values, layout: mergeLayout(x.layout), context: x.context as Context, date: String(x.doc_date), ref: (x.ref_no as string) ?? null } };

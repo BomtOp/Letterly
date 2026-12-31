@@ -50,7 +50,7 @@ export default async function Home() {
         <div className="mx-auto flex h-16 max-w-[1180px] items-center justify-between px-5 sm:px-8"><div className="flex items-center gap-3 sm:gap-5"><Link href="/" className="rounded-md"><Wordmark /></Link><Backers of={maker} plain className="h-9 max-sm:gap-1.5 sm:h-11" /></div><div className="flex items-center gap-1 sm:gap-2"><ThemeButton /><Door size="sm" open={open} both /></div></div>
       </header>
       <Front college={f.college} context={f.context} layout={f.base} date={f.date} shelf={f.shelf} maker={maker} open={open} />
-      <footer className="border-t-[3px] border-ink bg-surface"><div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-4 px-5 py-8 text-sm text-mute sm:px-8"><div className="grid gap-2"><Wordmark className="text-lg" /><MadeBy maker={maker} /></div><p>{open ? "Your letters are private to you." : <>Private to {f.college || "one college"}. Ask whoever runs letterly for an account.</>}</p></div></footer>
+      <footer className="border-t-[3px] border-ink bg-surface"><div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-4 px-5 py-8 text-sm text-mute sm:px-8"><div className="grid gap-2"><Wordmark className="text-lg" /><MadeBy maker={maker} /></div><p>{open ? "Other people can't open your letters. Whoever runs letterly can." : <>Private to {f.college || "one college"}. Ask whoever runs letterly for an account.</>}</p></div></footer>
     </div>
   );
 }

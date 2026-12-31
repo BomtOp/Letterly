@@ -12,5 +12,5 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const s = await db();
   const [{ data: reviews }, { data: i }, { count }, maker] = await Promise.all([s.rpc("my_reviews"), s.from("institution").select("short_name").single(), s.from("departments").select("id", { count: "exact", head: true }), getMaker()]);
   if (!me.welcomed || !me.full_name || (!me.department_id && count && !isOffice(me.role) && !isMember(me.role))) redirect("/welcome");
-  return <AiWho value={helpers()}><Shell ai={aiReady()} me={{ name: me.full_name, role: me.role }} waiting={reviews?.length ?? 0} college={i?.short_name ?? ""} maker={maker}>{children}</Shell></AiWho>;
+  return <AiWho value={helpers()}><Shell ai={aiReady()} me={{ name: me.full_name, role: me.role }} untold={!me.told_at && me.role !== "super_admin"} waiting={reviews?.length ?? 0} college={i?.short_name ?? ""} maker={maker}>{children}</Shell></AiWho>;
 }

@@ -2,7 +2,7 @@
 
 Every document. Effortlessly.
 
-A private writing desk for one college: letters, permissions, circulars, certificates and event reports, on the official letterhead, as PDF or Word. The administrator adds the people at the college. If a Super Admin turns it on, anyone else can join with Google as a member: they can use the college header, every club's logo and the shared templates, and they see only their own letters.
+A private writing desk for one college: letters, permissions, circulars, certificates and event reports, on the official letterhead, as PDF or Word. The administrator adds the people at the college. If a Super Admin turns it on, anyone else can join with Google as a member: they can use the college header, every club's logo and the shared templates, and they see only their own letters. A Super Admin can open and download everyone's letters, drafts included, but not change them; people are told so in the app, and nobody's drafts open up until they have been.
 
 ## Let people join with Google
 
