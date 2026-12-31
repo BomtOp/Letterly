@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { CalendarDays, Files, House, Landmark, LayoutTemplate, LogOut, Menu as MenuIcon, PenLine, Rocket, Search, Settings, Shapes, Stamp, UserRound } from "lucide-react";
+import { CalendarDays, Files, House, Landmark, LayoutTemplate, LogOut, Menu as MenuIcon, PenLine, Rocket, Search, Settings, Shapes, Stamp, UserRound, Users } from "lucide-react";
 import { Jump } from "./jump";
 import { Backers } from "./backers";
 import { ThemeButton } from "./theme";
@@ -12,6 +12,7 @@ import { Wordmark } from "./wordmark";
 import { Button } from "./ui/button";
 import { Avatar } from "./ui/bits";
 import { Menu, MenuItem, MenuLine } from "./ui/menu";
+import { Told } from "./told";
 import type { Maker } from "@/lib/maker";
 import { signOut } from "@/lib/actions/account";
 import type { Sticker } from "@/lib/stickers";
@@ -31,6 +32,7 @@ const GROUPS = [
     { href: "/templates", label: "Templates", icon: LayoutTemplate, for: canMakeTemplates, also: "wording formats" }, // Everyone else picks from the same ones under New document.
     { href: "/brand", label: "Logos", icon: Shapes, for: all, also: "brand letterheads header club" },
     { href: "/directory", label: "Directory", icon: Landmark, for: college, also: "people principal hod recipients" },
+    { href: "/everyone", label: "Everyone", icon: Users, for: (r: Role) => r === "super_admin", also: "people work saved making admin all letters" },
     { href: "/settings", label: "Settings", icon: Settings, for: isOffice, also: "departments clubs routes people accounts" },
   ] },
   { name: "You", links: [{ href: "/account", label: "Your details", icon: UserRound, for: all, also: "signature profile password dark mode appearance name doodles" }, { href: "/play", label: "Play", icon: Rocket, for: all, also: "game paper plane stickers fun break" }] },
@@ -40,12 +42,13 @@ const Count = ({ n }: { n: number }) => n ? <span className="tnum ml-auto grid h
 
 /** The search shortcut, as this person's own keyboard writes it. */
 const Keys = () => useSyncExternalStore(() => () => {}, () => (/Mac|iP(hone|ad)/.test(navigator.platform) ? "⌘ K" : "Ctrl K"), () => "Ctrl K");
-export function Shell({ me, waiting, college: short, maker, ai, children }: { ai: boolean; me: Who; waiting: number; college: string; maker: Maker | null; children: React.ReactNode }) {
+export function Shell({ me, waiting, college: short, maker, ai, untold, children }: { ai: boolean; untold: boolean; me: Who; waiting: number; college: string; maker: Maker | null; children: React.ReactNode }) {
   const path = usePathname(), router = useRouter();
   // A page fetched early can be older than a letter that was just being written.
   useEffect(() => { const again = () => router.refresh(); addEventListener("letter-saved", again); return () => removeEventListener("letter-saved", again); }, [router]);
   const groups = GROUPS.map((g) => ({ ...g, links: g.links.filter((l) => l.for(me.role)) })), links = groups.flatMap((g) => g.links);
   const bar = [links[0], links[1], null, links[2]], more = links.slice(3);
+  const [tell] = useState(untold); // Stays up for this visit, though the server stops asking for it.
   const [seek, setSeek] = useState(false);
   useEffect(() => { const key = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") { e.preventDefault(); setSeek((x) => !x); } }; addEventListener("keydown", key); return () => removeEventListener("keydown", key); }, []);
   const on = (href: string) => path === href || path.startsWith(`${href}/`) || (href === "/brand" && path.startsWith("/letterheads"));
@@ -80,7 +83,7 @@ export function Shell({ me, waiting, college: short, maker, ai, children }: { ai
         <div className="flex items-center"><Button variant="ghost" size="icon" aria-label="Search" onClick={() => setSeek(true)}><Search /></Button><ThemeButton /></div>
       </header>
 
-      <main id="main" className="mx-auto w-full max-w-[1120px] px-5 pb-32 pt-8 sm:px-8 lg:pb-20 lg:pt-11">{children}</main>
+      <main id="main" className="mx-auto w-full max-w-[1120px] px-5 pb-32 pt-8 sm:px-8 lg:pb-20 lg:pt-11">{tell && <Told />}{children}</main>
 
       <nav aria-label="Main" className="panel fixed inset-x-3 bottom-[max(0.9rem,env(safe-area-inset-bottom))] z-30 grid grid-cols-5 gap-0.5 p-1.5 lg:hidden">
         {bar.map((l) => l ? (

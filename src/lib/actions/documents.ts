@@ -188,16 +188,16 @@ export async function addPhoto(form: FormData): Promise<Result<{ id: string; pat
   }
 }
 
-/** Whoever wrote a letter, or works in the office, keeps its signed paper copy. Anyone else who can open the letter can only look. */
-const keeper = (me: Profile, owner: string) => owner === me.id || isOffice(me.role);
+/** Whoever wrote a letter, or works in the office once it has been sent, keeps its signed paper copy. Anyone else who can open the letter can only look. */
+const keeper = (me: Profile, d: { owner_id: string; status: string }) => d.owner_id === me.id || (isOffice(me.role) && d.status !== "draft");
 
 export async function addSignedCopy(form: FormData): Promise<Result> {
   try {
     const me = await getMe();
     const docId = id.parse(form.get("id"));
     const file = form.get("file");
-    const { data: d } = await (await db()).from("documents").select("id, owner_id").eq("id", docId).maybeSingle();
-    if (!me?.active || !d || !keeper(me, d.owner_id)) throw new Problem("Only the writer or the office can add a signed copy.");
+    const { data: d } = await (await db()).from("documents").select("id, owner_id, status").eq("id", docId).maybeSingle();
+    if (!me?.active || !d || !keeper(me, d)) throw new Problem("Only the writer or the office can add a signed copy.");
     if (!(file instanceof File) || !file.size) throw new Problem("Choose a scan or a photo first.");
     const admin = adminDb();
     const { count } = await admin.from("signed_copies").select("id", { count: "exact", head: true }).eq("document_id", docId);
@@ -223,8 +223,8 @@ export async function addSignedCopy(form: FormData): Promise<Result> {
   }
 }
 const unsign = action(z.object({ id }), async (p, me) => {
-  const { data: c } = await (await db()).from("signed_copies").select("document_id, path, name, document:documents(owner_id)").eq("id", p.id).maybeSingle();
-  if (!c?.document || !keeper(me, c.document.owner_id)) throw new Problem("Only the writer or the office can remove a signed copy.");
+  const { data: c } = await (await db()).from("signed_copies").select("document_id, path, name, document:documents(owner_id, status)").eq("id", p.id).maybeSingle();
+  if (!c?.document || !keeper(me, c.document)) throw new Problem("Only the writer or the office can remove a signed copy.");
   const admin = adminDb();
   check((await admin.from("signed_copies").delete().eq("id", p.id)).error);
   await admin.storage.from("documents").remove([c.path]);

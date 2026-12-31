@@ -67,7 +67,7 @@ export function SignUpForm({ doors }: { doors: Doors }) {
   );
   return (
     <>
-      <Title under="Write on the college letterhead with any club's logo. Your letters stay private to you.">Make your account</Title>
+      <Title under="Write on the college letterhead with any club's logo. Other people can't open your letters. Whoever runs letterly can.">Make your account</Title>
       <div className="mb-4 empty:hidden"><Problem>{wrong || f.error}</Problem></div>
       {doors.google && <GoogleButton onError={setWrong} />}
       {doors.google && doors.email && <Or>or with your email</Or>}

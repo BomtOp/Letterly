@@ -53,7 +53,7 @@ export function Viewer({ id, data, links, status, can, owner, steps, events, ver
   return (
     <div className="relative flex h-dvh flex-col overflow-clip bg-surface">
       <header className="flex h-16 shrink-0 items-center gap-2 border-b-[2.5px] border-ink bg-surface pl-2 pr-3 sm:gap-3 sm:pl-3">
-        <Button asChild variant="ghost" className="shrink-0 px-2.5"><Link href={mine ? "/documents" : "/approvals"}><ArrowLeft aria-hidden /><span className="max-md:sr-only"><span className="sr-only">Back to </span>{mine ? "Documents" : "Approvals"}</span></Link></Button><span aria-hidden className="h-6 w-0.5 shrink-0 rounded-full bg-line max-md:hidden" />
+        <Button asChild variant="ghost" className="shrink-0 px-2.5"><Link href={mine || status === "draft" ? "/documents" : "/approvals"}><ArrowLeft aria-hidden /><span className="max-md:sr-only"><span className="sr-only">Back to </span>{mine || status === "draft" ? "Documents" : "Approvals"}</span></Link></Button><span aria-hidden className="h-6 w-0.5 shrink-0 rounded-full bg-line max-md:hidden" />
         <div className="min-w-0 flex-1 leading-tight"><h1 className="quiet truncate text-[17px] leading-snug tracking-[-0.012em]">{data.title}</h1><p className="truncate text-[13px] text-mute">{owner}{data.ref && <span className="tnum">, {data.ref}</span>}</p></div>
         <StatusTag status={status} className="mr-1 hidden sm:inline-flex" />
         <ThemeButton className="max-sm:hidden" /><Menu trigger={<Button variant="ghost" size="icon" aria-label="More" busy={busy === "copy"}>{busy !== "copy" && <Ellipsis />}</Button>}>

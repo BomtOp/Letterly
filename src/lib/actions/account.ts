@@ -111,5 +111,9 @@ const opening = action(z.object({ open: z.boolean().optional(), email: z.boolean
 });
 export async function setOpenSignup(input: { open?: boolean; email?: boolean }) { return opening(input); }
 
+const told = action(z.object({}), async () => { check((await (await db()).rpc("told_about_admin")).error); });
+/** This person has been shown that a Super Admin can open their letters. */
+export async function toldAboutAdmin() { return told({}); }
+
 const alerts = action(z.object({ on: z.boolean() }), async (p) => { check((await (await db()).rpc("set_mail_alerts", { p_on: p.on })).error); revalidatePath("/account"); });
 export async function setMailAlerts(input: { on: boolean }) { return alerts(input); }

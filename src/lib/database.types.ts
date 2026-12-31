@@ -505,14 +505,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "active": boolean,"club_id": string | null,"created_at": string,"department_id": string | null,"designation": string,"email": string,"full_name": string,"id": string,"mail_alerts": boolean,"phone": string,"role": Database["public"]['Enums']["app_role"],"roll_no": string,"signature_asset_id": string | null,"welcomed": boolean,"year_section": string
+                    "active": boolean,"club_id": string | null,"created_at": string,"department_id": string | null,"designation": string,"email": string,"full_name": string,"id": string,"mail_alerts": boolean,"phone": string,"role": Database["public"]['Enums']["app_role"],"roll_no": string,"signature_asset_id": string | null,"told_at": string | null,"welcomed": boolean,"year_section": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"club_id"?: string | null,"created_at"?: string,"department_id"?: string | null,"designation"?: string,"email": string,"full_name"?: string,"id": string,"mail_alerts"?: boolean,"phone"?: string,"role"?: Database["public"]['Enums']["app_role"],"roll_no"?: string,"signature_asset_id"?: string | null,"welcomed"?: boolean,"year_section"?: string
+                    "active"?: boolean,"club_id"?: string | null,"created_at"?: string,"department_id"?: string | null,"designation"?: string,"email": string,"full_name"?: string,"id": string,"mail_alerts"?: boolean,"phone"?: string,"role"?: Database["public"]['Enums']["app_role"],"roll_no"?: string,"signature_asset_id"?: string | null,"told_at"?: string | null,"welcomed"?: boolean,"year_section"?: string
                   }
                   Update: {
-                    "active"?: boolean,"club_id"?: string | null,"created_at"?: string,"department_id"?: string | null,"designation"?: string,"email"?: string,"full_name"?: string,"id"?: string,"mail_alerts"?: boolean,"phone"?: string,"role"?: Database["public"]['Enums']["app_role"],"roll_no"?: string,"signature_asset_id"?: string | null,"welcomed"?: boolean,"year_section"?: string
+                    "active"?: boolean,"club_id"?: string | null,"created_at"?: string,"department_id"?: string | null,"designation"?: string,"email"?: string,"full_name"?: string,"id"?: string,"mail_alerts"?: boolean,"phone"?: string,"role"?: Database["public"]['Enums']["app_role"],"roll_no"?: string,"signature_asset_id"?: string | null,"told_at"?: string | null,"welcomed"?: boolean,"year_section"?: string
                   }
                   Relationships: [
                     {
@@ -650,6 +650,11 @@ isOneToOne: false
               "attended": number,"certificates": number,"ends_on": string,"id": string,"mine": boolean,"name": string,"people": number,"planned": number,"speaker": string,"spent": number,"starts_on": string,"venue": string,"written_by": string
             }[]
                            },
+"everyone":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "active": boolean,"drafts": number,"email": string,"full_name": string,"hidden": number,"id": string,"last_at": string,"letters": number,"role": Database["public"]['Enums']["app_role"]
+            }[]
+                           },
 "expect_account":
 { Args: { "p_email": string }; Returns: undefined
                            },
@@ -723,6 +728,9 @@ isOneToOne: false
                            },
 "take_ai_turn":
 { Args: { "p_daily_limit": number }; Returns: boolean
+                           },
+"told_about_admin":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "waiting_on":
 { Args: { "p_document": string }; Returns: {
